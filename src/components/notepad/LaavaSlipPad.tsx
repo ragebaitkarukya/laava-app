@@ -31,7 +31,7 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
   // When pad becomes visible and has no content, trigger generation from screen context
   useEffect(() => {
     if (!visible) return;
-    if (content && content.nodes.length > 0) return;
+    if (content) return;
 
     const reqId = ++activeReqRef.current;
     setIsGenerating(true);
@@ -49,7 +49,7 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
           setIsGenerating(false);
         }
       });
-  }, [visible, screenContext, content]);
+  }, [visible]);
 
   const handleAskPrompt = async (promptText: string) => {
     const query = promptText.trim();

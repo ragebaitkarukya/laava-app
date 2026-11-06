@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { SlipPadContent, DiagramNode } from '../../lib/slippad-service';
 import { PenNib } from './PenNib';
-import { PythagoreanSketch } from './PythagoreanSketch';
+import { DynamicSvgSketch } from './DynamicSvgSketch';
 import { RotateCcw, FastForward } from 'lucide-react';
 
 interface HandwritingCanvasProps {
@@ -60,11 +60,7 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
   className = '',
   autoPlay = true,
 }) => {
-  const { title, subtitle, contextTag, nodes, arrows, handwrittenNotes, marginDoodle, dateStr, diagramType } = content;
-
-  const isPythagorean =
-    diagramType === 'geometry-pythagorean' ||
-    /(pythagor|a\^2\s*\+\s*b\^2|hypotenuse)/i.test(title + ' ' + subtitle);
+  const { title, subtitle, contextTag, nodes, arrows, handwrittenNotes, marginDoodle, dateStr } = content;
 
   // Ink Color
   const [inkColor, setInkColor] = useState<string>('#1E3A8A'); // Classic Fountain Blue
@@ -87,6 +83,13 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
     visible: autoPlay,
     isWriting: autoPlay,
   });
+
+  // Track diagram pen coordinates reported by DynamicSvgSketch
+  const diagramPenRef = useRef<{ x: number; y: number; visible: boolean }>({ x: 50, y: 50, visible: false });
+
+  const handleSketchPenMove = useCallback((coords: { x: number; y: number; visible: boolean }) => {
+    diagramPenRef.current = coords;
+  }, []);
 
   const animTimerRef = useRef<number | null>(null);
 
@@ -150,51 +153,13 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
         const p = Math.min(1, diagElapsed / DIAG_DUR);
         setDiagramProgress(p);
 
-        if (isPythagorean) {
-          // Diagram SVG origin offset on canvas: left ~28px, top ~132px (scale ~1.14)
-          const ox = 28;
-          const oy = 132;
-          const s = 1.14;
-
-          let sx = 112;
-          let sy = 112;
-
-          if (p < 0.15) {
-            // Leg a (C to A)
-            const sub = p / 0.15;
-            sx = 112 + 60 * sub;
-            sy = 112;
-          } else if (p < 0.25) {
-            // Leg b (C to B)
-            const sub = (p - 0.15) / 0.10;
-            sx = 112;
-            sy = 112 - 45 * sub;
-          } else if (p < 0.35) {
-            // Hypotenuse c (B to A)
-            const sub = (p - 0.25) / 0.10;
-            sx = 112 + 60 * sub;
-            sy = 67 + 45 * sub;
-          } else if (p < 0.50) {
-            // Square a perimeter
-            const sub = (p - 0.35) / 0.15;
-            sx = 172;
-            sy = 112 + 60 * sub;
-          } else if (p < 0.65) {
-            // Square c perimeter
-            const sub = (p - 0.50) / 0.15;
-            sx = 112 + 105 * sub;
-            sy = 7 + 45 * sub;
-          } else {
-            // Theorem Proof Card on right side
-            const sub = (p - 0.65) / 0.35;
-            sx = 255 + 60 * sub;
-            sy = 50 + 65 * sub;
-          }
-
+        if (content.sketchSvg) {
+          // Dynamic AI vector drawing coordinate tracking
+          const dPos = diagramPenRef.current;
           setPen({
-            x: Math.round(ox + sx * s),
-            y: Math.round(oy + sy * s),
-            visible: true,
+            x: Math.round(24 + dPos.x * 1.15),
+            y: Math.round(130 + dPos.y * 1.15),
+            visible: dPos.visible,
             isWriting: true,
           });
         } else {
@@ -425,14 +390,16 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
       {/* ── 2. Real Curves & Vector Strokes Diagram Section ── */}
       <div className="relative w-full my-1 rounded-xl bg-[#F6F1E5]/45 border border-[#E3DCCE]/60 p-2 overflow-hidden shadow-2xs shrink-0">
         <span className="absolute top-2 right-3 font-mono text-[9px] uppercase tracking-widest text-[#9C927F] z-10">
-          {isPythagorean ? 'Geometric Proof Sketch' : 'Hand-Sketched Map'}
+          {content.sketchSvg ? 'Live Concept Sketch' : 'Hand-Sketched Map'}
         </span>
 
-        {isPythagorean ? (
-          /* Specialized Animated Pythagorean Theorem Geometry */
-          <PythagoreanSketch
+        {content.sketchSvg ? (
+          /* Universal Dynamic AI SVG Sketch */
+          <DynamicSvgSketch
+            svgMarkup={content.sketchSvg}
             strokeProgress={diagramProgress}
             inkColor={inkColor}
+            onPenPosition={handleSketchPenMove}
           />
         ) : (
           /* General Procedural Flowchart Diagram with Animated Strokes */

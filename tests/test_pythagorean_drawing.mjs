@@ -72,9 +72,12 @@ const artifactDir = 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-92
   await quickPill.waitFor({ state: 'visible', timeout: 5000 });
   await quickPill.click();
 
-  // 4. Capture drawing mid-progress (Active Fountain Pen Nib drawing real curves)
+  // 4. Wait for AI to return dynamic notes & SVG, then capture drawing in progress
+  console.log('Waiting for AI to generate dynamic notes & vector sketch...');
+  await page.waitForSelector('[data-testid="handwritten-canvas"]', { timeout: 25000 });
+
   console.log('Capturing real-time drawing in progress with fountain pen nib...');
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1200);
   await page.screenshot({
     path: `${artifactDir}/pythagorean_1_drawing_in_progress.png`,
     fullPage: false,
@@ -83,7 +86,7 @@ const artifactDir = 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-92
 
   // 5. Wait for full drawing and cursive steps to complete
   console.log('Waiting for complete geometric proof and handwritten steps...');
-  await page.waitForTimeout(3200);
+  await page.waitForTimeout(3600);
 
   // Scroll canvas to top to ensure complete view of diagram and steps
   await page.evaluate(() => {

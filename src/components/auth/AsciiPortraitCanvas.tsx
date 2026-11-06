@@ -31,8 +31,8 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
     };
 
     const cellSize = 9;
-    const contrast = 1.58; // 158 normalized
-    const animIntensity = 0.6; // 60 normalized
+    const contrast = 1.58;
+    const animIntensity = 0.6;
 
     // 4x4 Bayer Dither Matrix
     const bayer4x4 = [
@@ -53,6 +53,7 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
     };
 
     window.addEventListener('resize', resize);
+    resize();
 
     const render = () => {
       if (!isLoaded) {
@@ -70,7 +71,6 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
 
       time += 0.03;
 
-      // Create off-screen canvas to sample the image at cell resolution
       const offscreen = document.createElement('canvas');
       const offCtx = offscreen.getContext('2d');
       if (!offCtx) return;
@@ -78,7 +78,7 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
       offscreen.width = Math.ceil(width / cellSize);
       offscreen.height = Math.ceil(height / cellSize);
 
-      // Cover crop image calculation
+      // Cover crop image calculation to fill canvas edge-to-edge
       const imgRatio = img.width / img.height;
       const targetRatio = width / height;
       let sx = 0, sy = 0, sw = img.width, sh = img.height;
@@ -95,8 +95,8 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
       const imgData = offCtx.getImageData(0, 0, offscreen.width, offscreen.height);
       const data = imgData.data;
 
-      // Clear main canvas with deep slate background matching Claude style
-      ctx.fillStyle = '#141413';
+      // Clean paper background
+      ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, width, height);
 
       const cols = offscreen.width;
@@ -115,12 +115,15 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
           // Luminance calculation
           let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 
+          // Invert for light theme: darker areas on photo draw darker ink dots
+          lum = 1 - lum;
+
           // Apply contrast adjustment (contrast: 158)
           lum = (lum - 0.5) * contrast + 0.5;
           lum = Math.max(0, Math.min(1, lum));
 
           // Shimmer animation wave perturbation
-          const shimmer = Math.sin(x * 0.15 + y * 0.1 + time * 2.5) * animIntensity * 0.08;
+          const shimmer = Math.sin(x * 0.15 + y * 0.1 + time * 2.5) * animIntensity * 0.07;
           const adjustedLum = Math.max(0, Math.min(1, lum + shimmer));
 
           // Bayer matrix comparison
@@ -131,12 +134,11 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
             const posX = x * cellSize;
             const posY = y * cellSize;
 
-            // Warm amber-paper highlight or subtle tinted monochrome
             const dotSize = Math.max(1, (adjustedLum * cellSize * 0.85));
             const offset = (cellSize - dotSize) / 2;
 
-            // Tint with subtle warm parchment hue
-            ctx.fillStyle = `rgba(235, 235, 230, ${0.45 + adjustedLum * 0.55})`;
+            // Deep ink dots on white canvas
+            ctx.fillStyle = `rgba(29, 29, 29, ${0.35 + adjustedLum * 0.65})`;
             ctx.fillRect(posX + offset, posY + offset, dotSize, dotSize);
           }
         }
@@ -154,10 +156,8 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
   }, [sourceImage]);
 
   return (
-    <div className={`relative w-full h-full overflow-hidden rounded-2xl bg-[#141413] ${className}`}>
+    <div className={`w-full h-full overflow-hidden bg-white ${className}`}>
       <canvas ref={canvasRef} className="w-full h-full block" />
-      {/* Subtle vignette overlay */}
-      <div className="absolute inset-0 pointer-events-none rounded-2xl shadow-[inset_0_0_60px_rgba(0,0,0,0.6)]" />
     </div>
   );
 };

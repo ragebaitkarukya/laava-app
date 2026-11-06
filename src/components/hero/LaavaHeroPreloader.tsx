@@ -1,140 +1,114 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { LaavaMountainCanvas } from './LaavaMountainCanvas';
+import React, { useRef, useState } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { ArrowRight } from 'lucide-react';
-
-function cubicBezier(p1x: number, p1y: number, p2x: number, p2y: number) {
-  return function (t: number) {
-    if (t <= 0) return 0;
-    if (t >= 1) return 1;
-    let u = t;
-    for (let i = 0; i < 5; i++) {
-      const currentSlope = 3 * (1 - u) * (1 - u) * p1x + 6 * (1 - u) * u * (p2x - p1x) + 3 * u * u * (1 - p2x);
-      if (currentSlope === 0) break;
-      const currentX = 3 * (1 - u) * (1 - u) * u * p1x + 3 * (1 - u) * u * u * p2x + u * u * u - t;
-      u -= currentX / currentSlope;
-      u = Math.max(0, Math.min(1, u));
-    }
-    return 3 * (1 - u) * (1 - u) * u * p1y + 3 * (1 - u) * u * u * p2y + u * u * u;
-  };
-}
-
-const ease1 = cubicBezier(0.5, 0, 0.3, 1);
-const ease2 = cubicBezier(0.45, 0, 0.3, 1);
-const ease3 = cubicBezier(0.4, 0, 0.2, 1);
 
 interface LaavaHeroPreloaderProps {
   onContinue: () => void;
 }
 
 export const LaavaHeroPreloader: React.FC<LaavaHeroPreloaderProps> = ({ onContinue }) => {
-  const [progress, setProgress] = useState(0);
-  const [showWelcome, setShowWelcome] = useState(false);
-  const [showContinue, setShowContinue] = useState(false);
-  const animRef = useRef<number | null>(null);
-  const startTimeRef = useRef<number | null>(null);
-  const duration = 2100;
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const pillRef = useRef<HTMLDivElement | null>(null);
+  const askRef = useRef<HTMLSpanElement | null>(null);
+  const laavaRef = useRef<HTMLSpanElement | null>(null);
+  const welcomeRef = useRef<HTMLDivElement | null>(null);
+  const continueBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  const runAnimation = useCallback(() => {
-    const step = (timestamp: number) => {
-      if (!startTimeRef.current) startTimeRef.current = timestamp;
-      const elapsed = timestamp - startTimeRef.current;
-      const rawProgress = Math.min(1, Math.max(0, elapsed / duration));
-      setProgress(rawProgress);
+  const [canContinue, setCanContinue] = useState(false);
 
-      if (rawProgress < 1) {
-        animRef.current = requestAnimationFrame(step);
-      } else {
-        // Animation finished -> reveal "welcome" then fade into continue button
-        setShowWelcome(true);
-        setTimeout(() => {
-          setShowContinue(true);
-        }, 800);
-      }
-    };
-    animRef.current = requestAnimationFrame(step);
-  }, [duration]);
+  useGSAP(
+    () => {
+      // Timeline using GSAP best practices
+      const tl = gsap.timeline();
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      runAnimation();
-    }, 150);
-    return () => {
-      clearTimeout(timer);
-      if (animRef.current) cancelAnimationFrame(animRef.current);
-    };
-  }, [runAnimation]);
+      // Initial state
+      gsap.set(pillRef.current, {
+        width: '0.012em',
+        clipPath: 'inset(50% 0% round 9999px)',
+      });
+      gsap.set(welcomeRef.current, { autoAlpha: 0, y: 14 });
+      gsap.set(continueBtnRef.current, { autoAlpha: 0, scale: 0.95 });
 
-  const p = progress;
-
-  // Pill Width calculations matching website
-  let pillWidthEm = 0.012;
-  let pillClipInsetY = 50;
-
-  if (p <= 0.14) {
-    const t = p / 0.14;
-    pillWidthEm = 0.012;
-    pillClipInsetY = 50 * (1 - t);
-  } else if (p <= 0.30) {
-    const t = (p - 0.14) / (0.30 - 0.14);
-    const easedT = ease1(t);
-    pillWidthEm = 0.012 + (0.16 - 0.012) * easedT;
-    pillClipInsetY = 0;
-  } else if (p <= 0.58) {
-    const t = (p - 0.30) / (0.58 - 0.30);
-    const easedT = ease2(t);
-    pillWidthEm = 0.16 + (1.81 - 0.16) * easedT;
-    pillClipInsetY = 0;
-  } else {
-    const t = (p - 0.58) / (1.0 - 0.58);
-    const easedT = ease3(t);
-    pillWidthEm = 1.81 + (3.62 - 1.81) * easedT;
-    pillClipInsetY = 0;
-  }
-
-  // Word Gap calculations
-  let wordGapEm = 0.03;
-  if (p <= 0.14) {
-    wordGapEm = 0.03;
-  } else if (p <= 0.58) {
-    const t = (p - 0.14) / (0.58 - 0.14);
-    wordGapEm = 0.03 + (0.10 - 0.03) * t;
-  } else {
-    const t = (p - 0.58) / (1.0 - 0.58);
-    wordGapEm = 0.10 + (0.19 - 0.10) * t;
-  }
+      // 1. Expand pill from vertical sliver to full width
+      tl.to(pillRef.current, {
+        clipPath: 'inset(0% 0% round 9999px)',
+        duration: 0.35,
+        ease: 'power2.out',
+      })
+        .to(
+          pillRef.current,
+          {
+            width: '3.62em',
+            duration: 1.75,
+            ease: 'power3.inOut',
+          },
+          '-=0.1'
+        )
+        // 2. Word gap separation between ASK and LAAVA
+        .to(
+          askRef.current,
+          {
+            x: '-0.15em',
+            duration: 1.75,
+            ease: 'power3.inOut',
+          },
+          '<'
+        )
+        .to(
+          laavaRef.current,
+          {
+            x: '0.15em',
+            duration: 1.75,
+            ease: 'power3.inOut',
+          },
+          '<'
+        )
+        // 3. Welcome text fades in below centerpiece
+        .to(welcomeRef.current, {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.8,
+          ease: 'power2.out',
+        })
+        // Hold for breath
+        .to({}, { duration: 0.9 })
+        // Smoothly fade away welcome
+        .to(welcomeRef.current, {
+          autoAlpha: 0,
+          y: -10,
+          duration: 0.7,
+          ease: 'power2.in',
+        })
+        // 4. Continue button appears smoothly at the bottom-right
+        .to(continueBtnRef.current, {
+          autoAlpha: 1,
+          scale: 1,
+          duration: 0.6,
+          ease: 'back.out(1.4)',
+          onComplete: () => setCanContinue(true),
+        });
+    },
+    { scope: containerRef }
+  );
 
   return (
     <div
+      ref={containerRef}
       className="relative w-screen h-screen overflow-hidden select-none flex flex-col items-center justify-center bg-white text-[#1D1D1D]"
       style={{
-        ['--fs' as string]: 'clamp(44px, min(14vh, 7.2vw), 100px)',
+        ['--fs' as string]: 'clamp(48px, min(14vh, 7.5vw), 110px)',
         fontSize: 'var(--fs)',
-        fontFamily: "'Clash Display', 'Cabinet Grotesk', sans-serif",
+        fontFamily: "'Clash Display', sans-serif",
       }}
     >
-      {/* Ridgeline Mountain Canvas in background */}
-      <LaavaMountainCanvas
-        className="absolute bottom-0 left-0 w-full h-[38vh] overflow-visible pointer-events-none"
-        paper="#ffffff"
-        seed={42}
-        ridges={6}
-        pixel={2}
-        mist={0.76}
-        drift={0.9}
-        radius={140}
-        interactive={false}
-        altimeter={false}
-      />
-
-      {/* Brand Top Header */}
-      <header className="absolute top-0 left-0 w-full px-8 py-8 flex items-center justify-between z-30 pointer-events-none">
-        <div className="flex items-center gap-3">
-          <img
-            src="/logo.png"
-            alt="Laava"
-            className="w-7 h-auto object-contain opacity-90"
-          />
-        </div>
+      {/* Top Left: Logo Only */}
+      <header className="absolute top-0 left-0 w-full px-8 py-8 flex items-center z-30 pointer-events-none">
+        <img
+          src="/logo.png"
+          alt="Laava Logo"
+          className="w-7 h-auto object-contain"
+        />
       </header>
 
       {/* Hero Centerpiece: ASK · [ Expanding Pill ] · LAAVA */}
@@ -145,54 +119,52 @@ export const LaavaHeroPreloader: React.FC<LaavaHeroPreloaderProps> = ({ onContin
           letterSpacing: '-0.04em',
         }}
       >
-        <span>ASK</span>
+        <span ref={askRef} className="will-change-transform inline-block">
+          ASK
+        </span>
 
         <div
+          ref={pillRef}
           className="relative flex items-center justify-center overflow-hidden rounded-full mx-2"
           style={{
-            width: `${pillWidthEm}em`,
             height: '1.24em',
-            margin: `0 ${wordGapEm}em`,
-            clipPath: `inset(${pillClipInsetY}% 0% round 9999px)`,
             backgroundColor: '#000000',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.18)',
-            transition: 'clip-path 0.05s linear',
+            boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
           }}
         >
           <img
             src="/1st-frame.png"
-            alt="Laava Fire Particle"
+            alt="Laava Flame"
             className="w-full h-full object-cover scale-110"
           />
         </div>
 
-        <span>LAAVA</span>
+        <span ref={laavaRef} className="will-change-transform inline-block">
+          LAAVA
+        </span>
       </div>
 
-      {/* Welcome & Continue CTA container below centerpiece */}
-      <div className="absolute bottom-[28vh] z-30 flex flex-col items-center justify-center transition-all duration-700">
-        {!showContinue && (
-          <div
-            className={`transition-opacity duration-700 text-center font-body ${
-              showWelcome ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
-            }`}
-          >
-            <span className="text-sm sm:text-base font-mono tracking-widest uppercase text-[#1D1D1D]/70">
-              Welcome
-            </span>
-          </div>
-        )}
-
-        {showContinue && (
-          <button
-            onClick={onContinue}
-            className="tactile-btn !px-8 !py-3 text-sm font-body tracking-wide flex items-center gap-2 shadow-tactile animate-fade-in hover:scale-105 transition-transform"
-          >
-            <span>Continue</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        )}
+      {/* Welcome text smoothly appears and fades away */}
+      <div
+        ref={welcomeRef}
+        className="absolute bottom-[36vh] z-20 text-center font-body pointer-events-none"
+      >
+        <span className="text-sm font-mono tracking-widest uppercase text-[#1D1D1D]/70">
+          welcome
+        </span>
       </div>
+
+      {/* Continue Button — Bottom Right */}
+      <button
+        ref={continueBtnRef}
+        onClick={() => {
+          if (canContinue) onContinue();
+        }}
+        className="fixed bottom-10 right-10 z-40 tactile-btn !px-7 !py-3.5 text-sm font-body tracking-wide flex items-center gap-2 shadow-tactile hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+      >
+        <span>Continue</span>
+        <ArrowRight className="w-4 h-4" />
+      </button>
     </div>
   );
 };

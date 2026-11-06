@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <!-- Sky background circle/square -->
+  <rect width="32" height="32" rx="8" fill="#D6E4F0" />
+  <!-- Pixel Cat Ears -->
+  <rect x="7" y="7" width="5" height="5" fill="#F4A261" />
+  <rect x="20" y="7" width="5" height="5" fill="#F4A261" />
+  <rect x="9" y="9" width="3" height="3" fill="#FFB5A7" />
+  <rect x="20" y="9" width="3" height="3" fill="#FFB5A7" />
+  <!-- Cat Head -->
+  <rect x="7" y="11" width="18" height="13" fill="#F4A261" />
+  <!-- Cat Cheeks/Belly -->
+  <rect x="11" y="19" width="10" height="5" fill="#FFF1E6" />
+  <!-- Eyes -->
+  <rect x="10" y="14" width="3" height="3" fill="#1B2E4A" />
+  <rect x="19" y="14" width="3" height="3" fill="#1B2E4A" />
+  <!-- Eye sparkles -->
+  <rect x="10" y="14" width="1" height="1" fill="#FFFFFF" />
+  <rect x="19" y="14" width="1" height="1" fill="#FFFFFF" />
+  <!-- Nose/Mouth -->
+  <rect x="15" y="17" width="2" height="2" fill="#FFB5A7" />
+  <rect x="14" y="19" width="1" height="1" fill="#1B2E4A" />
+  <rect x="17" y="19" width="1" height="1" fill="#1B2E4A" />
+</svg>

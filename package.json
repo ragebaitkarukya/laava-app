@@ -12,9 +12,10 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
     "@tauri-apps/api": "^2.2.0",
-    "@tauri-apps/plugin-opener": "^2.2.5",
     "@tauri-apps/plugin-deep-link": "^2.2.0",
+    "@tauri-apps/plugin-opener": "^2.2.5",
     "clsx": "^2.1.1",
+    "gsap": "^3.15.1",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

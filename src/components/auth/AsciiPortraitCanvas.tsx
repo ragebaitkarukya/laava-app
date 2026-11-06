@@ -6,22 +6,10 @@ interface AsciiPortraitCanvasProps {
   cellSize?: number;
 }
 
-// 8x8 Bayer Matrix for 64-level smooth photographic dither gradation
-const BAYER_8X8 = [
-  [ 0, 32,  8, 40,  2, 34, 10, 42],
-  [48, 16, 56, 24, 50, 18, 58, 26],
-  [12, 44,  4, 36, 14, 46,  6, 38],
-  [60, 28, 52, 20, 62, 30, 54, 22],
-  [ 3, 35, 11, 43,  1, 33,  9, 41],
-  [51, 19, 59, 27, 49, 17, 57, 25],
-  [15, 47,  7, 39, 13, 45,  5, 37],
-  [63, 31, 55, 23, 61, 29, 53, 21]
-].map(row => row.map(v => (v + 0.5) / 64));
-
 export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
   className = '',
   sourceImage = '/auth0pic.jpg',
-  cellSize = 3.5, // High definition: over 5x more pixels than 9px cells
+  cellSize = 7, // Reverted to original style with pixel count increased only by a bit (from 9 down to 7)
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animFrameRef = useRef<number | null>(null);
@@ -29,7 +17,7 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d', { willReadFrequently: false });
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
 
     const img = new Image();
@@ -38,26 +26,35 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
 
     let isLoaded = false;
     let time = 0;
-    let gridCols = 0;
-    let gridRows = 0;
-    let lumMap: Float32Array | null = null;
 
     const contrast = 1.58;
     const animIntensity = 0.6;
 
-    const computeLuminanceGrid = (width: number, height: number) => {
-      gridCols = Math.ceil(width / cellSize);
-      gridRows = Math.ceil(height / cellSize);
+    // Original 4x4 Bayer Dither Matrix from 21st.dev
+    const bayer4x4 = [
+      [ 0,  8,  2, 10],
+      [12,  4, 14,  6],
+      [ 3, 11,  1,  9],
+      [15,  7, 13,  5]
+    ].map(row => row.map(v => v / 16));
 
-      if (gridCols <= 0 || gridRows <= 0) return;
+    let offscreenData: Uint8ClampedArray | null = null;
+    let cols = 0;
+    let rows = 0;
+
+    const computeSampling = (width: number, height: number) => {
+      cols = Math.ceil(width / cellSize);
+      rows = Math.ceil(height / cellSize);
+
+      if (cols <= 0 || rows <= 0) return;
 
       const offscreen = document.createElement('canvas');
-      offscreen.width = gridCols;
-      offscreen.height = gridRows;
+      offscreen.width = cols;
+      offscreen.height = rows;
       const offCtx = offscreen.getContext('2d', { willReadFrequently: true });
       if (!offCtx) return;
 
-      // Cover crop calculation
+      // Cover crop image calculation to fill canvas edge-to-edge
       const imgRatio = img.width / img.height;
       const targetRatio = width / height;
       let sx = 0, sy = 0, sw = img.width, sh = img.height;
@@ -70,45 +67,22 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
         sy = (img.height - sh) / 2;
       }
 
-      offCtx.drawImage(img, sx, sy, sw, sh, 0, 0, gridCols, gridRows);
-      const imgData = offCtx.getImageData(0, 0, gridCols, gridRows);
-      const data = imgData.data;
-
-      lumMap = new Float32Array(gridCols * gridRows);
-
-      for (let i = 0; i < gridCols * gridRows; i++) {
-        const idx = i * 4;
-        const r = data[idx];
-        const g = data[idx + 1];
-        const b = data[idx + 2];
-        const a = data[idx + 3];
-
-        if (a < 10) {
-          lumMap[i] = -1; // transparent/empty
-          continue;
-        }
-
-        // Standard luminance
-        let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-        // Invert for light theme paper: dark subject areas -> higher ink density
-        let ink = 1 - lum;
-        // Contrast 158
-        ink = (ink - 0.5) * contrast + 0.5;
-        lumMap[i] = Math.max(0, Math.min(1, ink));
-      }
+      offCtx.drawImage(img, sx, sy, sw, sh, 0, 0, cols, rows);
+      const imgData = offCtx.getImageData(0, 0, cols, rows);
+      offscreenData = imgData.data;
     };
 
     const resize = () => {
       const parent = canvas.parentElement;
       if (!parent) return;
       const rect = parent.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(rect.width * dpr);
-      canvas.height = Math.round(rect.height * dpr);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       if (isLoaded) {
-        computeLuminanceGrid(rect.width, rect.height);
+        computeSampling(rect.width, rect.height);
       }
     };
 
@@ -121,49 +95,67 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
     resize();
 
     const render = () => {
-      if (!isLoaded || !lumMap) {
+      if (!isLoaded || !offscreenData) {
         animFrameRef.current = requestAnimationFrame(render);
         return;
       }
 
-      const rect = canvas.getBoundingClientRect();
-      const width = rect.width;
-      const height = rect.height;
+      const width = canvas.width / (window.devicePixelRatio || 1);
+      const height = canvas.height / (window.devicePixelRatio || 1);
 
       if (width <= 0 || height <= 0) {
         animFrameRef.current = requestAnimationFrame(render);
         return;
       }
 
-      time += 0.025;
+      time += 0.03;
 
       // Clean paper background
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, width, height);
 
-      // Ink color
-      ctx.fillStyle = '#1D1D1D';
+      const data = offscreenData;
 
-      for (let y = 0; y < gridRows; y++) {
-        const bayerRow = BAYER_8X8[y % 8];
-        const rowOffset = y * gridCols;
+      for (let y = 0; y < rows; y++) {
+        const rowOffset = y * cols;
+        const bayerRow = bayer4x4[y % 4];
         const posY = y * cellSize;
 
-        for (let x = 0; x < gridCols; x++) {
-          const ink = lumMap[rowOffset + x];
-          if (ink < 0) continue;
+        for (let x = 0; x < cols; x++) {
+          const idx = (rowOffset + x) * 4;
+          const r = data[idx];
+          const g = data[idx + 1];
+          const b = data[idx + 2];
+          const a = data[idx + 3];
 
-          // Shimmer wave perturbation
-          const shimmer = Math.sin(x * 0.07 + y * 0.05 + time * 2.2) * animIntensity * 0.06;
-          const adjustedInk = Math.max(0, Math.min(1, ink + shimmer));
+          if (a < 10) continue;
 
-          const bayerThreshold = bayerRow[x % 8];
+          // Luminance calculation
+          let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 
-          if (adjustedInk > bayerThreshold) {
+          // Invert for light theme: darker areas on photo draw darker ink dots
+          lum = 1 - lum;
+
+          // Apply contrast adjustment (contrast: 158)
+          lum = (lum - 0.5) * contrast + 0.5;
+          lum = Math.max(0, Math.min(1, lum));
+
+          // Shimmer animation wave perturbation
+          const shimmer = Math.sin(x * 0.15 + y * 0.1 + time * 2.5) * animIntensity * 0.07;
+          const adjustedLum = Math.max(0, Math.min(1, lum + shimmer));
+
+          // Bayer matrix comparison
+          const bayerValue = bayerRow[x % 4];
+          const isDitherOn = adjustedLum > bayerValue;
+
+          if (isDitherOn) {
             const posX = x * cellSize;
-            // Draw fine micro-pixel dot with definition proportional to ink density
-            const dotSize = Math.max(1, adjustedInk * cellSize * 0.95);
+
+            const dotSize = Math.max(1, (adjustedLum * cellSize * 0.85));
             const offset = (cellSize - dotSize) / 2;
+
+            // Deep ink dots on white canvas
+            ctx.fillStyle = `rgba(29, 29, 29, ${0.35 + adjustedLum * 0.65})`;
             ctx.fillRect(posX + offset, posY + offset, dotSize, dotSize);
           }
         }

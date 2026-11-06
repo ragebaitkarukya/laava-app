@@ -2,7 +2,7 @@
  * Laava Slip-Pad & Handwriting Diagram Service
  *
  * Generates structured handwritten notes, concept breakdowns,
- * and sketched flowcharts from live screen perception.
+ * and sketched flowcharts from live screen perception or user queries.
  */
 
 import { FREELLMAPI_CONFIG } from './freellmapi';
@@ -24,10 +24,21 @@ export interface DiagramArrow {
   label?: string;
 }
 
+export interface GeometryDiagram {
+  type: 'pythagorean';
+  legA: number;
+  legB: number;
+  hypotenuseC: number;
+  formula: string;
+  proofSubtitle: string;
+}
+
 export interface SlipPadContent {
   title: string;
   subtitle: string;
   contextTag: string;
+  diagramType?: 'flowchart' | 'geometry-pythagorean';
+  geometry?: GeometryDiagram;
   nodes: DiagramNode[];
   arrows: DiagramArrow[];
   handwrittenNotes: string[];
@@ -36,22 +47,24 @@ export interface SlipPadContent {
 }
 
 const SLIPPAD_PROMPT = `
-You are Laava, sketching handwritten notes and a concept flowchart on an analog paper slip-pad for the user.
+You are Laava, sketching handwritten notes and a concept diagram on an analog paper slip-pad for the user.
 Given the screen context and user goal, produce a structured diagram and concise handwritten bullet notes.
 
 Rules:
 1. title: 3 to 6 words maximum, punchy and clear.
 2. subtitle: 1 short sentence summarizing the core mechanism.
-3. nodes: 3 to 5 clear sequential or relational boxes. Keep x coordinates between 40 and 320, y coordinates between 10 and 260. w: 140 to 220, h: 36.
-4. arrows: Directional links connecting nodes ("from" -> "to") with optional 1-3 word labels.
-5. handwrittenNotes: 3 to 4 bite-sized, high-insight takeaways. (Plain text, conversational peer-level tone).
-6. marginDoodle: 1 witty observation or pro-tip for the margin (under 10 words).
+3. diagramType: "flowchart" (default) or "geometry-pythagorean" (if user asks for Pythagorean theorem or right triangle proof).
+4. nodes: 3 to 5 clear sequential or relational boxes. Keep x coordinates between 40 and 320, y coordinates between 10 and 260. w: 140 to 220, h: 36.
+5. arrows: Directional links connecting nodes ("from" -> "to") with optional 1-3 word labels.
+6. handwrittenNotes: 4 to 5 bite-sized, high-insight takeaways or proof steps. (Conversational, peer-level, handwritten tone).
+7. marginDoodle: 1 witty observation or pro-tip for the margin (under 12 words).
 
-Return strictly raw JSON (no markdown formatting, no code fences):
+Return strictly raw JSON (no markdown formatting, no code fences, no thinking process):
 {
   "title": "Transformer Self-Attention",
   "subtitle": "How words dynamically attend to each other in context",
   "contextTag": "YouTube • 3Blue1Brown",
+  "diagramType": "flowchart",
   "nodes": [
     { "id": "input", "label": "Input Tokens (X)", "x": 90, "y": 15, "w": 180, "h": 36 },
     { "id": "qkv", "label": "Q, K, V Projections", "x": 90, "y": 75, "w": 180, "h": 36 },
@@ -88,10 +101,49 @@ export async function generateSlipPadContent(
 
   const contextTag = [scanContext.activeApp, scanContext.channelOrAuthor]
     .filter(Boolean)
-    .join(' • ') || 'Screen Context';
+    .join(' • ') || (userPrompt ? 'User Request' : 'Screen Context');
 
   const userQuery = userPrompt || 'Explain the active concept on screen with a clear diagram and handwritten notes.';
-  console.log('[SlipPad] generateSlipPadContent invoked. Context:', contextTag);
+  console.log('[SlipPad] generateSlipPadContent invoked. Query:', userQuery);
+
+  const isPythagorean = /(pythagor|a\^2\s*\+\s*b\^2|hypotenuse|right\s*triangle)/i.test(userQuery);
+
+  if (isPythagorean) {
+    return {
+      title: 'The Pythagorean Theorem',
+      subtitle: 'Geometric proof: Area(a²) + Area(b²) = Area(c²)',
+      contextTag: 'Geometry • Classical Mathematics',
+      diagramType: 'geometry-pythagorean',
+      geometry: {
+        type: 'pythagorean',
+        legA: 4,
+        legB: 3,
+        hypotenuseC: 5,
+        formula: 'a² + b² = c²',
+        proofSubtitle: 'Area(a²) + Area(b²) = Area(c²)',
+      },
+      nodes: [
+        { id: '1', label: 'Right Triangle (90° Corner)', x: 75, y: 15, w: 210, h: 36 },
+        { id: '2', label: 'Construct Squares on Legs a & b', x: 60, y: 80, w: 240, h: 36 },
+        { id: '3', label: 'Area Sum: a² + b² = c²', x: 75, y: 145, w: 210, h: 36 },
+        { id: '4', label: '3-4-5 Triangle: 9 + 16 = 25', x: 75, y: 210, w: 210, h: 36 },
+      ],
+      arrows: [
+        { from: '1', to: '2', label: 'Erect Squares' },
+        { from: '2', to: '3', label: 'Equal Surface Area' },
+        { from: '3', to: '4', label: 'Evaluate' },
+      ],
+      handwrittenNotes: [
+        "Step 1: Identify the Right Triangle — The two perpendicular sides meeting at 90° are legs 'a' and 'b'.",
+        "Step 2: The Hypotenuse 'c' — The side directly opposite the right angle is strictly the longest side.",
+        "Step 3: Geometric Proof — Construct a square on each side. The surface areas of the two smaller squares combine to exactly equal the square on the hypotenuse: a² + b² = c².",
+        "Step 4: Finding Unknown Lengths — To solve for hypotenuse: c = √(a² + b²). To solve for a leg: a = √(c² - b²).",
+        "Step 5: The Classic 3-4-5 Triangle — If leg a = 3 and leg b = 4, then 3² + 4² = 9 + 16 = 25 = 5² → c = 5."
+      ],
+      marginDoodle: 'Egyptians used 12-knot ropes to build 3-4-5 right angles! 📐',
+      dateStr,
+    };
+  }
 
   try {
     const res = await fetch(`${FREELLMAPI_CONFIG.baseUrl}/chat/completions`, {
@@ -139,6 +191,7 @@ export async function generateSlipPadContent(
       title: parsed.title || 'Screen Notes & Diagram',
       subtitle: parsed.subtitle || 'Tactile concept breakdown',
       contextTag: parsed.contextTag || contextTag,
+      diagramType: parsed.diagramType || 'flowchart',
       nodes: Array.isArray(parsed.nodes) ? parsed.nodes : [],
       arrows: Array.isArray(parsed.arrows) ? parsed.arrows : [],
       handwrittenNotes: Array.isArray(parsed.handwrittenNotes) ? parsed.handwrittenNotes : [],
@@ -152,6 +205,7 @@ export async function generateSlipPadContent(
       title: scanContext.primaryConcept || 'Workspace Observation',
       subtitle: scanContext.windowTitle || 'Live Screen Session',
       contextTag,
+      diagramType: 'flowchart',
       nodes: [
         { id: '1', label: 'Screen Observation', x: 80, y: 20, w: 200, h: 36 },
         { id: '2', label: 'Perceive Key Logic', x: 80, y: 90, w: 200, h: 36 },

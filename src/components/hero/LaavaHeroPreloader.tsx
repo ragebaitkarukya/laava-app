@@ -64,21 +64,33 @@ export const LaavaHeroPreloader: React.FC<LaavaHeroPreloaderProps> = ({ onContin
           },
           '<'
         )
-        // 3. Welcome text fades in at bottom center
+        // 3. Welcome text and Continue button enter at the EXACT same time, aligned on the same X-axis
         .to(welcomeRef.current, {
           autoAlpha: 1,
           y: 0,
           duration: 0.8,
           ease: 'power2.out',
         })
-        // 4. Continue button appears smoothly at the bottom-right
-        .to(continueBtnRef.current, {
-          autoAlpha: 1,
-          scale: 1,
-          duration: 0.6,
-          ease: 'back.out(1.4)',
-          onComplete: () => setCanContinue(true),
-        }, '+=0.2');
+        .to(
+          continueBtnRef.current,
+          {
+            autoAlpha: 1,
+            scale: 1,
+            duration: 0.8,
+            ease: 'back.out(1.2)',
+            onComplete: () => setCanContinue(true),
+          },
+          '<'
+        )
+        // 4. Hold momentarily so user sees Welcome and Continue together
+        .to({}, { duration: 1.2 })
+        // 5. Welcome text smoothly fades away
+        .to(welcomeRef.current, {
+          autoAlpha: 0,
+          y: -10,
+          duration: 0.7,
+          ease: 'power2.inOut',
+        });
     },
     { scope: containerRef }
   );
@@ -145,27 +157,30 @@ export const LaavaHeroPreloader: React.FC<LaavaHeroPreloaderProps> = ({ onContin
         </span>
       </div>
 
-      {/* Welcome text — bold, uppercase, solid black, bottom-center */}
-      <div
-        ref={welcomeRef}
-        className="absolute bottom-12 left-1/2 -translate-x-1/2 z-20 text-center pointer-events-none select-none"
-      >
-        <span className="text-xl sm:text-2xl font-black tracking-[0.22em] uppercase text-black">
-          WELCOME
-        </span>
-      </div>
+      {/* Bottom Center Container: Both Welcome and Continue aligned on the same central X-axis */}
+      <div className="absolute bottom-10 sm:bottom-12 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center justify-center">
+        {/* Welcome text — bold, uppercase, solid black, aligned directly on the same X-axis, above Continue */}
+        <div
+          ref={welcomeRef}
+          className="absolute bottom-full mb-4 sm:mb-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-center pointer-events-none select-none"
+        >
+          <span className="text-xl sm:text-2xl font-black tracking-[0.22em] uppercase text-black">
+            WELCOME
+          </span>
+        </div>
 
-      {/* Continue Button — Bottom Right, solid black with white text */}
-      <button
-        ref={continueBtnRef}
-        onClick={() => {
-          if (canContinue) onContinue();
-        }}
-        className="fixed bottom-10 right-10 z-40 bg-black text-white hover:bg-neutral-900 border border-black/80 px-7 py-3.5 rounded-full text-sm font-bold tracking-wide flex items-center gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
-      >
-        <span>Continue</span>
-        <ArrowRight className="w-4 h-4 text-white" />
-      </button>
+        {/* Continue Button — centered on the exact same X-axis, solid black with white text */}
+        <button
+          ref={continueBtnRef}
+          onClick={() => {
+            if (canContinue) onContinue();
+          }}
+          className="bg-black text-white hover:bg-neutral-900 border border-black/80 px-8 py-3.5 rounded-full text-sm font-bold tracking-wide flex items-center gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+        >
+          <span>Continue</span>
+          <ArrowRight className="w-4 h-4 text-white" />
+        </button>
+      </div>
     </div>
   );
 };

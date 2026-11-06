@@ -460,7 +460,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           {/* Bottom AI Chat Input - Seamless floating capsule (No separation line) */}
           <div
             ref={inputContainerRef}
-            className="p-3 sm:p-4 pt-1 flex justify-center items-center shrink-0"
+            className="p-3 sm:p-4 pt-1 flex flex-col justify-center items-center shrink-0"
           >
             <PromptInput
               onSubmit={handleSendMessage}
@@ -477,6 +477,10 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
               placeholder={`Ask ${companionName}... (Enter to send)`}
               className="w-full"
             />
+            {/* Disclaimer line below input */}
+            <p className="text-[10px] sm:text-[11px] text-neutral-500 font-normal text-center mt-2 select-none tracking-tight">
+              {(companionName && companionName !== 'Laava' ? companionName : 'AskLaava')} is AI and can make mistakes.
+            </p>
           </div>
         </div>
       </div>

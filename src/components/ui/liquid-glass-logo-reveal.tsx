@@ -77,7 +77,7 @@ const LIGHT: Settings = {
   specular: 1, halo: 0, shadow: 1, ripple: 1,
   bounce: 0, response: 0.42, startSize: 0.2, startZoom: 2.6, glide: 2.3, present: 2.4, drift: 0.12, swell: 0.5, focus: 1,
   sheen: 1, lightTurn: 0.9,
-  hold: 1, background: "#ffffff", plateColor: "#ffffff", logoColor: "#0e1428",
+  hold: 1, background: "#ffffff", plateColor: "#ffffff", logoColor: "#000000",
 }
 
 const LOOKS: Record<Look, Settings> = {
@@ -1125,10 +1125,10 @@ export function GlassRevealLaava({
   tuning,
   look = "light",
   background = "#ffffff",
-  logoColor = "#1D1D1D",
-  tileSize = 110,
-  logoScale = 0.44,
-  finalScale = 0.54,
+  logoColor = "#000000",
+  tileSize = 140,
+  logoScale = 0.65,
+  finalScale = 0.82,
   ...props
 }: GlassRevealLaavaProps) {
   return (
@@ -1143,8 +1143,9 @@ export function GlassRevealLaava({
       tileSize={tileSize}
       {...props}
       tuning={{
-        dispersion: 0.85,
-        colorBleed: 0.6,
+        dispersion: 0.0,
+        colorBleed: 0.0,
+        halo: 0.0,
         opticalDepth: 0.9,
         startZoom: 2.1,
         ...tuning,

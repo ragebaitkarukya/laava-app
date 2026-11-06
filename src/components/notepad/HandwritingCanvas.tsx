@@ -8,6 +8,7 @@ interface HandwritingCanvasProps {
   content: SlipPadContent;
   className?: string;
   autoPlay?: boolean;
+  onSelectClarification?: (choice: string) => void;
 }
 
 /**
@@ -59,8 +60,9 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
   content,
   className = '',
   autoPlay = true,
+  onSelectClarification,
 }) => {
-  const { title, subtitle, contextTag, nodes, arrows, handwrittenNotes, marginDoodle, dateStr } = content;
+  const { title, subtitle, contextTag, nodes, arrows, handwrittenNotes, clarification, marginDoodle, dateStr } = content;
 
   // Ink Color
   const [inkColor, setInkColor] = useState<string>('#1E3A8A'); // Classic Fountain Blue
@@ -261,7 +263,7 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
       data-testid="handwritten-canvas"
       className={`relative w-full h-full p-4 sm:p-5 flex flex-col gap-2.5 overflow-y-auto select-none ${className}`}
       style={{
-        fontFamily: "'Caveat', 'Cedarville Cursive', 'Kalam', cursive",
+        fontFamily: "'Kalam', 'Caveat', cursive",
         // Classic notebook horizontal blue-gray ruled lines aligned with writing
         backgroundImage: `
           repeating-linear-gradient(
@@ -348,12 +350,13 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
         </div>
       </div>
 
-      {/* ── 1. Hand-Lettered Main Title in Cursive ── */}
+      {/* ── 1. Hand-Lettered Main Title in Crisp Handwriting ── */}
       <div className="flex flex-col gap-1 pl-3 shrink-0">
         <h2
           className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight min-h-[2.2rem] transition-colors"
           style={{
-            fontFamily: "'Cedarville Cursive', 'Caveat', cursive",
+            fontFamily: "'Caveat', 'Kalam', cursive",
+            fontWeight: 700,
             color: inkColor,
           }}
         >
@@ -362,23 +365,24 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
         </h2>
 
         {/* Real-time Hand-Drawn Wavy Underline */}
-        <svg className="w-36 h-2 -mt-1" viewBox="0 0 140 8" fill="none">
+        <svg className="w-40 h-2 -mt-1" viewBox="0 0 160 8" fill="none">
           <path
-            d="M 2 4 Q 35 1 70 5 T 138 4"
+            d="M 2 4 Q 40 1 80 5 T 158 4"
             stroke="#C45E3B"
             strokeWidth="2.2"
             strokeLinecap="round"
-            strokeDasharray="140"
-            strokeDashoffset={titleChars > 0 ? Math.max(0, 140 - (titleChars / title.length) * 140) : 140}
+            strokeDasharray="160"
+            strokeDashoffset={titleChars > 0 ? Math.max(0, 160 - (titleChars / title.length) * 160) : 160}
           />
         </svg>
 
-        {/* Handwritten Subtitle / Core Thesis */}
+        {/* Handwritten Subtitle / Core Principle */}
         {subtitle && (
           <p
             className="text-base sm:text-lg leading-snug font-normal mt-0.5 min-h-[1.5rem]"
             style={{
-              fontFamily: "'Caveat', cursive",
+              fontFamily: "'Kalam', 'Caveat', cursive",
+              fontWeight: 400,
               color: '#374151',
             }}
           >
@@ -387,12 +391,8 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
         )}
       </div>
 
-      {/* ── 2. Real Curves & Vector Strokes Diagram Section ── */}
-      <div className="relative w-full my-1 rounded-xl bg-[#F6F1E5]/45 border border-[#E3DCCE]/60 p-2 overflow-hidden shadow-2xs shrink-0">
-        <span className="absolute top-2 right-3 font-mono text-[9px] uppercase tracking-widest text-[#9C927F] z-10">
-          {content.sketchSvg ? 'Live Concept Sketch' : 'Hand-Sketched Map'}
-        </span>
-
+      {/* ── 2. Real Curves & Vector Strokes Diagram Section (Directly on Paper) ── */}
+      <div className="relative w-full my-1 overflow-visible shrink-0">
         {content.sketchSvg ? (
           /* Universal Dynamic AI SVG Sketch */
           <DynamicSvgSketch
@@ -441,7 +441,7 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
                       y={midY}
                       fill="#64748B"
                       fontSize="12"
-                      fontFamily="'Caveat', cursive"
+                      fontFamily="'Kalam', 'Caveat', cursive"
                       textAnchor="middle"
                       className="bg-white px-1 select-none"
                     >
@@ -483,7 +483,7 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
                     fill={inkColor}
                     fontSize="15"
                     fontWeight="600"
-                    fontFamily="'Caveat', cursive"
+                    fontFamily="'Kalam', 'Caveat', cursive"
                   >
                     {node.label}
                   </text>
@@ -494,12 +494,12 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
         )}
       </div>
 
-      {/* ── 3. Handwritten Step-by-Step Notes (Ruled Line Flow) ── */}
+      {/* ── 3. Detailed Handwritten Step-by-Step Derivations ── */}
       {handwrittenNotes.length > 0 && (
         <div className="flex flex-col gap-2 mt-1 pl-3 shrink-0">
           <div className="flex items-center gap-2">
             <span className="font-mono text-[10px] uppercase tracking-widest text-[#84755F]">
-              Step-by-Step Intuition & Takeaways
+              Step-by-Step Mathematical Derivations & Calculations
             </span>
             <div className="flex-1 border-t border-dashed border-[#D6CEBE]" />
           </div>
@@ -511,17 +511,16 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
 
               return (
                 <div key={i} className="flex items-start gap-2.5 leading-snug">
-                  {/* Organic circular hand-drawn ink bullet */}
+                  {/* Clean numbered handwriting badge */}
                   <span
-                    className="text-lg select-none leading-none mt-0.5"
-                    style={{ color: '#C45E3B' }}
+                    className="text-xs font-bold font-mono px-1.5 py-0.5 rounded bg-black/5 text-[#C45E3B] select-none mt-0.5 shrink-0"
                   >
-                    •
+                    {i + 1}
                   </span>
                   <span
-                    className="text-lg font-normal leading-relaxed transition-colors"
+                    className="text-base sm:text-lg font-normal leading-relaxed transition-colors"
                     style={{
-                      fontFamily: "'Caveat', cursive",
+                      fontFamily: "'Kalam', 'Caveat', cursive",
                       color: currentChars < note.length ? inkColor : '#1F2937',
                     }}
                   >
@@ -535,14 +534,40 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
         </div>
       )}
 
-      {/* ── 4. Margin Washi Tape Sticky Doodle ── */}
+      {/* ── 4. Clarification Protocol (Interactive Chips if Ambiguous or Deepening) ── */}
+      {clarification && doodleVisible && (
+        <div className="flex flex-col gap-2 mt-2 p-3 rounded-xl bg-[#FAF2DE]/80 border border-dashed border-[#D6C4A5] shrink-0 ml-3">
+          <div className="flex items-center gap-1.5 text-xs text-[#7A6440] font-mono uppercase tracking-wider">
+            <span>❓ Laava Asks / Clarification & Next Steps</span>
+          </div>
+          <p
+            className="text-base sm:text-lg text-[#2E2820] font-normal leading-snug"
+            style={{ fontFamily: "'Kalam', 'Caveat', cursive" }}
+          >
+            {clarification.question}
+          </p>
+          <div className="flex flex-wrap gap-1.5 mt-1">
+            {clarification.options.map((opt, idx) => (
+              <button
+                key={idx}
+                onClick={() => onSelectClarification?.(opt)}
+                className="px-2.5 py-1 rounded-full text-xs font-medium bg-white/90 hover:bg-[#C45E3B] hover:text-white border border-[#D0C3AC] text-[#4A3E31] transition-all cursor-pointer shadow-2xs font-sans"
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── 5. Margin Washi Tape Sticky Doodle ── */}
       {marginDoodle && doodleVisible && (
         <div className="mt-auto pt-3 flex justify-end pl-3 shrink-0">
           <div className="relative px-3.5 py-1.5 rounded-sm bg-[#FFF8CC] border border-[#E6DC99] text-[#7A6E24] text-sm transform rotate-[-1.5deg] shadow-xs max-w-[280px]">
             {/* Washi tape strip on top */}
             <div className="absolute -top-2 left-6 w-12 h-3.5 bg-amber-200/50 transform -rotate-2" />
             <span className="font-bold mr-1">✎</span>
-            <span style={{ fontFamily: "'Caveat', cursive", fontSize: '15px' }}>
+            <span style={{ fontFamily: "'Caveat', cursive", fontSize: '15px', fontWeight: 600 }}>
               {marginDoodle}
             </span>
           </div>

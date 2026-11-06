@@ -123,8 +123,8 @@ ${content.handwrittenNotes.map((note) => `- ${note}`).join('\n')}
   if (!visible && !content) return null;
 
   // Calculate position adjacent to the floating mascot dockPosition
-  const padWidth = 480;
-  const padHeight = 700;
+  const padWidth = 510;
+  const padHeight = 720;
   const screenW = typeof window !== 'undefined' ? window.innerWidth : 1440;
   const screenH = typeof window !== 'undefined' ? window.innerHeight : 900;
 
@@ -263,7 +263,11 @@ ${content.handwrittenNotes.map((note) => `- ${note}`).join('\n')}
               </span>
             </div>
           ) : content ? (
-            <HandwritingCanvas content={content} autoPlay={true} />
+            <HandwritingCanvas
+              content={content}
+              autoPlay={true}
+              onSelectClarification={(choice) => handleAskPrompt(choice)}
+            />
           ) : null}
         </div>
 

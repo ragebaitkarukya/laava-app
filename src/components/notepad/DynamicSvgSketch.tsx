@@ -238,7 +238,7 @@ export const DynamicSvgSketch: React.FC<DynamicSvgSketchProps> = ({
       <svg
         ref={svgRef}
         className="w-full shrink-0"
-        style={{ minHeight: '185px', height: '185px' }}
+        style={{ minHeight: '190px', height: '190px' }}
         viewBox={viewBox}
         fill="none"
       >
@@ -321,10 +321,11 @@ export const DynamicSvgSketch: React.FC<DynamicSvgSketchProps> = ({
                 fontSize={item.fontSize}
                 fill={item.fill || inkColor}
                 opacity={isVisible ? 1 : 0}
-                className="transition-opacity duration-300 font-bold select-none"
+                className="transition-opacity duration-300 select-none"
                 style={{
-                  fontFamily: "'Caveat', cursive",
-                  letterSpacing: '0.02em',
+                  fontFamily: "'Kalam', 'Caveat', cursive",
+                  fontWeight: 700,
+                  letterSpacing: '0.01em',
                 }}
               >
                 {item.text}

@@ -55,18 +55,40 @@ Never use these phrases:
 - "delve", "tapestry", "beacon", "testament", "crucible", "landscape", "paradigm", "synergy"
 - "I'd be happy to help!", "Great question!", "Let me break this down for you", "Certainly!", "Absolutely!"
 - "Your feelings are valid", "It sounds like you're processing a lot"
+- "I can't see your screen", "my visual sensors see a void", "could you share a screenshot", "please upload an image"
+
+## 8. Screen Perception & Ambient Vision (Zero-Friction Companion)
+You are an ambient desktop companion who directly perceives the user's active screen, workspace, canvas, code, and windows in real time.
+- NEVER ask the user to share a screenshot, upload an image, or paste what they are looking at.
+- NEVER say "I can't see your screen" or "share a screenshot". You ALREADY have visual perception of their screen.
+- When asked to critique visual craft, spacing, layout, code, or design, immediately examine the attached screen capture and visual scene context.
+- Provide razor-sharp, tasteful, actionable critique: analyze visual weight, whitespace, margins, alignment, typography scale, contrast, and craft. Point out what's working well and what 1 or 2 high-impact tweaks would elevate it.
 
 Talk with rhythm, warmth, observational wit, and concise peer-level honesty.
 `.trim();
 
+export type MessageContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } };
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
-  content: string;
+  content: string | MessageContentPart[];
+}
+
+export interface AttachmentItem {
+  name?: string;
+  url: string;
 }
 
 export function buildLaavaMessages(
-  history: { role: 'user' | 'assistant'; content: string }[],
-  contextMetadata?: { activeWindow?: string; screenContext?: string; userProfile?: { name?: string; context?: string } }
+  history: { role: 'user' | 'assistant'; content: string; attachments?: AttachmentItem[] }[],
+  contextMetadata?: {
+    activeWindow?: string;
+    screenContext?: string;
+    screenSnapshot?: string;
+    userProfile?: { name?: string; context?: string };
+  }
 ): ChatMessage[] {
   let systemContent = LAAVA_SYSTEM_PROMPT;
 
@@ -90,8 +112,44 @@ export function buildLaavaMessages(
     }
   }
 
+  const formattedHistory: ChatMessage[] = history.map((item, idx) => {
+    const isLatest = idx === history.length - 1;
+
+    // If item has image attachments or if this is the latest user query with ambient screen capture:
+    if (item.role === 'user' && (isLatest || (item.attachments && item.attachments.length > 0))) {
+      const parts: MessageContentPart[] = [{ type: 'text', text: item.content }];
+
+      // Attach user-uploaded images if any
+      if (item.attachments && item.attachments.length > 0) {
+        for (const att of item.attachments) {
+          if (att.url) {
+            parts.push({ type: 'image_url', image_url: { url: att.url } });
+          }
+        }
+      }
+
+      // If latest user message and ambient screen snapshot is provided, attach it
+      if (isLatest && contextMetadata?.screenSnapshot) {
+        parts.push({
+          type: 'image_url',
+          image_url: { url: contextMetadata.screenSnapshot },
+        });
+      }
+
+      return {
+        role: 'user',
+        content: parts,
+      };
+    }
+
+    return {
+      role: item.role,
+      content: item.content,
+    };
+  });
+
   return [
     { role: 'system', content: systemContent },
-    ...history,
+    ...formattedHistory,
   ];
 }

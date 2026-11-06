@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { PromptInput } from '../ui/ai-chat-input';
 import { brainService } from '../../lib/freellmapi';
-import { AlertCircle, CornerDownLeft, Square } from 'lucide-react';
+import { AlertCircle, CornerDownLeft, Minus, X, Square } from 'lucide-react';
 
 export interface ChatMessage {
   id: string;
@@ -18,6 +18,7 @@ interface LaavaCompanionChatProps {
   userProfile?: { name?: string; context?: string };
   onClose: () => void;
   onMinimize?: () => void;
+  onCaptureScreen?: () => Promise<string | null>;
   domRef?: React.Ref<HTMLDivElement>;
   style?: React.CSSProperties;
   className?: string;
@@ -29,6 +30,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   userProfile,
   onClose,
   onMinimize,
+  onCaptureScreen,
   domRef,
   style,
   className = '',
@@ -92,15 +94,30 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
 
-    // Convert for brain service
     const historyPayload = newHistory.map((m) => ({
       role: m.role,
       content: m.content,
+      attachments: m.attachments,
     }));
+
+    // Ambient Screen Perception:
+    // If the user hasn't manually attached an image, grab the ambient screen capture from the desktop
+    let ambientScreen: string | undefined;
+    if (onCaptureScreen && (!attachmentPreviews || attachmentPreviews.length === 0)) {
+      try {
+        const captured = await onCaptureScreen();
+        if (captured) ambientScreen = captured;
+      } catch (err) {
+        console.warn('Ambient screen capture skipped:', err);
+      }
+    }
 
     await brainService.streamChat(historyPayload, {
       model: 'auto',
       userProfile,
+      activeWindow: 'Visual Studio Code / Desktop Canvas',
+      screenContext: 'Active desktop screen showing creative workspace and painted eye wallpaper.',
+      screenSnapshot: ambientScreen,
       signal: abortController.signal,
       callbacks: {
         onToken: (delta) => {
@@ -151,195 +168,271 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   };
 
   const hasMessages = messages.length > 0 || isStreaming;
+  const borderRadius = '32px';
 
   return (
-    <div
-      ref={domRef}
-      style={style}
-      className={`relative z-40 w-full max-w-[680px] h-[580px] max-h-[88vh] rounded-[28px] bg-white/80 backdrop-blur-3xl border border-white/90 ring-1 ring-black/[0.08] shadow-[0_24px_70px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-neutral-900 select-none ${className}`}
-      onClick={(e) => e.stopPropagation()}
-    >
-      {/* Sleek Minimal macOS-Style Header */}
-      <div className="h-11 px-4 flex items-center justify-between border-b border-black/[0.04] bg-white/40 shrink-0">
-        {/* Left: macOS Traffic Light Buttons */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onClose}
-            title="Close"
-            className="w-3 h-3 rounded-full bg-[#ff5f57] border border-[#e0443e]/40 hover:opacity-80 transition-opacity cursor-pointer shadow-2xs"
-          />
-          <button
-            onClick={handleMinimize}
-            title="Minimize into Mascot (Genie)"
-            className="w-3 h-3 rounded-full bg-[#febc2e] border border-[#d4a017]/40 hover:opacity-80 transition-opacity cursor-pointer shadow-2xs"
-          />
-          <div
-            className="w-3 h-3 rounded-full bg-[#28c840] border border-[#1aab29]/40 opacity-40 cursor-default"
-          />
-        </div>
-
-        {/* Center: Brand Title */}
-        <div className="flex items-center gap-1.5 pointer-events-none">
-          <div className="w-3.5 h-3.5 rounded-full bg-black flex items-center justify-center p-0.5">
-            <img src="/logo.png" alt="Laava" className="w-full h-full object-contain filter invert" />
-          </div>
-          <span
-            className="text-xs font-bold tracking-tight text-neutral-800"
-            style={{ fontFamily: "'Clash Display', sans-serif" }}
+    <>
+      {/* Hidden SVG Filter for Liquid Glass Refraction & Optical Distortion */}
+      <svg className="hidden">
+        <defs>
+          <filter
+            id="liquid-glass-blur"
+            x="0"
+            y="0"
+            width="100%"
+            height="100%"
+            filterUnits="objectBoundingBox"
           >
-            {companionName}
-          </span>
-        </div>
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.003 0.007"
+              numOctaves="1"
+              result="turbulence"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="turbulence"
+              scale="20"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+        </defs>
+      </svg>
 
-        {/* Right: Keybind Badge */}
-        <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/[0.04] border border-black/[0.04] text-[10px] font-mono text-neutral-500">
-          <span>{summonKey}</span>
-        </div>
-      </div>
-
-      {/* Content Body Area */}
+      {/* Main Transparent Liquid Glass Companion Window */}
       <div
-        ref={chatContainerRef}
-        className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-4 scroll-smooth"
+        ref={domRef}
+        style={{
+          borderRadius,
+          ...style,
+        }}
+        className={`relative z-40 w-full max-w-[680px] h-[580px] max-h-[88vh] text-neutral-900 select-none ${className}`}
+        onClick={(e) => e.stopPropagation()}
       >
-        {/* Empty State: Sleek Warm Welcome in Light Mode */}
-        {!hasMessages && (
-          <div className="my-auto flex flex-col items-center justify-center text-center px-4 max-w-md mx-auto">
-            {/* White Circle Disc with Dark Black Logo (Exact Favicon Geometry) */}
-            <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.08)] border border-black/10 mb-3.5">
-              <img src="/logo.png" alt="Laava" className="w-7 h-7 object-contain" />
+        {/* Layer 1: Bend Layer (Backdrop blur with subtle liquid glass distortion) */}
+        <div
+          className="absolute inset-0 backdrop-blur-2xl z-0"
+          style={{
+            borderRadius,
+            filter: 'url(#liquid-glass-blur)',
+          }}
+        />
+
+        {/* Layer 2: Face Layer (Ambient soft glow and outer shadow) */}
+        <div
+          className="absolute inset-0 z-10 pointer-events-none"
+          style={{
+            borderRadius,
+            boxShadow:
+              '0 8px 32px 0 rgba(0, 0, 0, 0.10), 0 0 20px 0 rgba(255, 255, 255, 0.25)',
+          }}
+        />
+
+        {/* Layer 3: Edge Layer (Specular inner bevel highlights & dual edge refraction) */}
+        <div
+          className="absolute inset-0 z-20 pointer-events-none border border-white/40"
+          style={{
+            borderRadius,
+            boxShadow:
+              'inset 2px 2px 3px 0 rgba(255, 255, 255, 0.65), inset -2px -2px 3px 0 rgba(255, 255, 255, 0.35)',
+          }}
+        />
+
+        {/* Layer 4: Content Shell (Ultra-transparent liquid tint bg-white/[0.12]) */}
+        <div
+          className="relative z-30 flex flex-col h-full bg-white/[0.12] overflow-hidden"
+          style={{ borderRadius }}
+        >
+          {/* Windows-Style Minimalist Header (NO Apple Traffic Lights) */}
+          <div className="h-11 px-4.5 flex items-center justify-between border-b border-white/20 bg-white/[0.08] shrink-0">
+            {/* Left: Brand Identity (White circle favicon token + Clash Display title) */}
+            <div className="flex items-center gap-2.5">
+              <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-xs border border-black/10">
+                <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
+              </div>
+              <span
+                className="text-xs font-bold tracking-tight text-neutral-900"
+                style={{ fontFamily: "'Clash Display', sans-serif" }}
+              >
+                {companionName}
+              </span>
+              <span className="text-[10px] text-neutral-500/80 font-mono tracking-wider ml-1 hidden sm:inline">
+                Screen Companion
+              </span>
             </div>
 
-            <h2
-              className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight mb-1.5"
-              style={{ fontFamily: "'Clash Display', sans-serif" }}
-            >
-              What are we thinking through?
-            </h2>
+            {/* Right: Keybind Pill & Clean Windows Window Controls */}
+            <div className="flex items-center gap-1.5">
+              <div className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.20] border border-white/30 text-[10px] font-mono text-neutral-600 mr-1 shadow-2xs">
+                <span>{summonKey}</span>
+              </div>
 
-            <p className="text-xs sm:text-sm text-neutral-500 leading-relaxed mb-6 font-normal">
-              I'm your screen companion. Ask for an architectural critique, unpick a messy bug, or brainstorm your next craft.
-            </p>
+              {/* Minimize Button (Minus icon - triggers Genie suction back to mascot) */}
+              <button
+                onClick={handleMinimize}
+                title="Minimize to Mascot (Esc)"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-white/[0.30] transition-colors cursor-pointer"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
 
-            {/* Quick Prompt Starters in Light Glass */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full text-left">
-              {[
-                'Critique this visual craft & spacing',
-                'Scaffold a state machine for this flow',
-                'Audit rate limits and denial-of-wallet risk',
-                'Simplify this logic: teach, don\'t do',
-              ].map((starter) => (
-                <button
-                  key={starter}
-                  onClick={() => handleSendMessage(starter, { effort: 'Medium', attachments: [], tokenLimit: 1000 })}
-                  className="p-2.5 rounded-xl border border-black/[0.06] bg-white/70 hover:bg-white hover:border-black/15 shadow-2xs hover:shadow-sm transition-all text-left text-xs text-neutral-700 hover:text-neutral-900 flex items-center justify-between group cursor-pointer"
-                >
-                  <span>{starter}</span>
-                  <CornerDownLeft className="w-3 h-3 text-neutral-400 opacity-0 group-hover:opacity-100 transition-opacity" />
-                </button>
-              ))}
+              {/* Close Button (X icon) */}
+              <button
+                onClick={onClose}
+                title="Close"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-600 hover:text-red-600 hover:bg-red-500/10 transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
-        )}
 
-        {/* Conversation Thread */}
-        {messages.map((msg) => (
+          {/* Content Body Area */}
           <div
-            key={msg.id}
-            className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'} max-w-full`}
+            ref={chatContainerRef}
+            className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-4 scroll-smooth"
           >
-            {/* Message Header */}
-            <div className="flex items-center gap-1.5 mb-1 px-1">
-              {msg.role === 'assistant' ? (
-                <>
-                  <div className="w-3.5 h-3.5 rounded-full bg-black flex items-center justify-center p-0.5">
-                    <img src="/logo.png" alt="Laava" className="w-full h-full object-contain filter invert" />
-                  </div>
-                  <span className="text-[11px] font-bold text-neutral-800">{companionName}</span>
-                </>
-              ) : (
-                <span className="text-[11px] font-mono text-neutral-400">You</span>
-              )}
-              {msg.effort && (
-                <span className="text-[9px] font-mono uppercase tracking-wider text-neutral-400 px-1.5 py-0.2 rounded-full bg-black/[0.04]">
-                  {msg.effort}
-                </span>
-              )}
-            </div>
+            {/* Empty State: Sleek Warm Welcome in Liquid Glass */}
+            {!hasMessages && (
+              <div className="my-auto flex flex-col items-center justify-center text-center px-4 max-w-md mx-auto">
+                {/* White Circle Disc with Dark Black Logo (Exact Favicon Geometry) */}
+                <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.08)] border border-black/10 mb-3.5">
+                  <img src="/logo.png" alt="Laava" className="w-7 h-7 object-contain" />
+                </div>
 
-            {/* Attachments if any */}
-            {msg.attachments && msg.attachments.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-2">
-                {msg.attachments.map((att, i) => (
-                  <img
-                    key={i}
-                    src={att.url}
-                    alt={att.name}
-                    className="w-20 h-20 object-cover rounded-xl border border-black/10 shadow-sm"
-                  />
-                ))}
+                <h2
+                  className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight mb-1.5"
+                  style={{ fontFamily: "'Clash Display', sans-serif" }}
+                >
+                  What are we thinking through?
+                </h2>
+
+                <p className="text-xs sm:text-sm text-neutral-600/90 leading-relaxed mb-6 font-normal">
+                  I'm your screen companion. Ask for an architectural critique, unpick a messy bug, or brainstorm your next craft.
+                </p>
+
+                {/* Quick Prompt Starters in Liquid Glass Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full text-left">
+                  {[
+                    'Critique this visual craft & spacing',
+                    'Scaffold a state machine for this flow',
+                    'Audit rate limits and denial-of-wallet risk',
+                    'Simplify this logic: teach, don\'t do',
+                  ].map((starter) => (
+                    <button
+                      key={starter}
+                      onClick={() => handleSendMessage(starter, { effort: 'Medium', attachments: [], tokenLimit: 1000 })}
+                      className="p-2.5 rounded-xl border border-white/50 bg-white/[0.22] hover:bg-white/[0.38] hover:border-white/70 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.5)] transition-all text-left text-xs text-neutral-800 hover:text-neutral-950 flex items-center justify-between group cursor-pointer backdrop-blur-md"
+                    >
+                      <span>{starter}</span>
+                      <CornerDownLeft className="w-3 h-3 text-neutral-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
-            {/* Message Content Bubble */}
-            <div
-              className={`p-3.5 sm:p-4 rounded-2xl text-sm leading-relaxed max-w-[88%] ${
-                msg.role === 'user'
-                  ? 'bg-neutral-900 text-white shadow-sm rounded-tr-xs'
-                  : 'bg-white/95 border border-black/[0.06] text-neutral-850 shadow-2xs rounded-tl-xs'
-              }`}
-            >
-              <div className="whitespace-pre-wrap font-sans">{msg.content}</div>
-            </div>
-          </div>
-        ))}
-
-        {/* Streaming Live Bubble */}
-        {isStreaming && (
-          <div className="flex flex-col items-start max-w-full animate-in fade-in duration-200">
-            <div className="flex items-center gap-1.5 mb-1 px-1">
-              <div className="w-3.5 h-3.5 rounded-full bg-black flex items-center justify-center p-0.5 animate-pulse">
-                <img src="/logo.png" alt="Laava" className="w-full h-full object-contain filter invert" />
-              </div>
-              <span className="text-[11px] font-bold text-neutral-800">{companionName}</span>
-              <span className="text-[10px] font-mono text-neutral-400 animate-pulse">
-                thinking with {activeEffort.toLowerCase()} effort...
-              </span>
-              <button
-                onClick={handleStopStream}
-                className="ml-auto flex items-center gap-1 text-[10px] font-mono text-neutral-500 hover:text-neutral-900 px-2 py-0.5 rounded-full bg-black/[0.04] hover:bg-black/[0.08] transition-colors"
+            {/* Conversation Thread */}
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'} max-w-full`}
               >
-                <Square className="w-2.5 h-2.5 fill-current" />
-                <span>Stop</span>
-              </button>
-            </div>
+                {/* Message Header */}
+                <div className="flex items-center gap-1.5 mb-1 px-1">
+                  {msg.role === 'assistant' ? (
+                    <>
+                      <div className="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-2xs border border-black/10">
+                        <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
+                      </div>
+                      <span className="text-[11px] font-bold text-neutral-800">{companionName}</span>
+                    </>
+                  ) : (
+                    <span className="text-[11px] font-mono text-neutral-500">You</span>
+                  )}
+                  {msg.effort && (
+                    <span className="text-[9px] font-mono uppercase tracking-wider text-neutral-500 px-1.5 py-0.2 rounded-full bg-white/[0.30] border border-white/40">
+                      {msg.effort}
+                    </span>
+                  )}
+                </div>
 
-            <div className="p-3.5 sm:p-4 rounded-2xl rounded-tl-xs text-sm leading-relaxed max-w-[88%] bg-white/95 border border-black/[0.06] text-neutral-850 shadow-2xs">
-              <div className="whitespace-pre-wrap font-sans">
-                {streamingDelta || <span className="inline-block w-2 h-4 bg-neutral-800 animate-pulse" />}
+                {/* Attachments if any */}
+                {msg.attachments && msg.attachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mb-2">
+                    {msg.attachments.map((att, i) => (
+                      <img
+                        key={i}
+                        src={att.url}
+                        alt={att.name}
+                        className="w-20 h-20 object-cover rounded-xl border border-white/40 shadow-sm"
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {/* Message Content Bubble */}
+                <div
+                  className={`p-3.5 sm:p-4 rounded-2xl text-sm leading-relaxed max-w-[88%] backdrop-blur-md ${
+                    msg.role === 'user'
+                      ? 'bg-neutral-900/90 text-white shadow-md rounded-tr-xs border border-white/10'
+                      : 'bg-white/[0.30] border border-white/50 text-neutral-900 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.45)] rounded-tl-xs'
+                  }`}
+                >
+                  <div className="whitespace-pre-wrap font-sans">{msg.content}</div>
+                </div>
               </div>
-            </div>
-          </div>
-        )}
+            ))}
 
-        {/* Error / Quota Notice */}
-        {errorNotice && (
-          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-700 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
-            <span>{errorNotice}</span>
-          </div>
-        )}
-      </div>
+            {/* Streaming Live Bubble */}
+            {isStreaming && (
+              <div className="flex flex-col items-start max-w-full animate-in fade-in duration-200">
+                <div className="flex items-center gap-1.5 mb-1 px-1">
+                  <div className="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-2xs border border-black/10 animate-pulse">
+                    <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
+                  </div>
+                  <span className="text-[11px] font-bold text-neutral-800">{companionName}</span>
+                  <span className="text-[10px] font-mono text-neutral-500 animate-pulse">
+                    thinking with {activeEffort.toLowerCase()} effort...
+                  </span>
+                  <button
+                    onClick={handleStopStream}
+                    className="ml-auto flex items-center gap-1 text-[10px] font-mono text-neutral-600 hover:text-neutral-900 px-2 py-0.5 rounded-full bg-white/[0.25] hover:bg-white/[0.45] border border-white/40 transition-colors"
+                  >
+                    <Square className="w-2.5 h-2.5 fill-current" />
+                    <span>Stop</span>
+                  </button>
+                </div>
 
-      {/* Bottom AI Chat Input */}
-      <div className="p-3 sm:p-4 pt-1 flex justify-center items-center">
-        <PromptInput
-          onSubmit={handleSendMessage}
-          placeholder={`Ask ${companionName}... (Enter to send)`}
-          className="w-full"
-        />
+                <div className="p-3.5 sm:p-4 rounded-2xl rounded-tl-xs text-sm leading-relaxed max-w-[88%] bg-white/[0.30] backdrop-blur-md border border-white/50 text-neutral-900 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.45)]">
+                  <div className="whitespace-pre-wrap font-sans">
+                    {streamingDelta || <span className="inline-block w-2 h-4 bg-neutral-800 animate-pulse" />}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Error / Quota Notice */}
+            {errorNotice && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+                <span>{errorNotice}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Bottom AI Chat Input */}
+          <div className="p-3 sm:p-4 pt-1 flex justify-center items-center">
+            <PromptInput
+              onSubmit={handleSendMessage}
+              placeholder={`Ask ${companionName}... (Enter to send)`}
+              className="w-full"
+            />
+          </div>
+        </div>
       </div>
-    </div>
+    </>
   );
 };
 

@@ -39,12 +39,35 @@ export interface QuotaStatus {
 
 /**
  * Estimate token count using Byte-Pair Encoding heuristic (approx. 1 token = 3.6 chars).
+ * Automatically handles base64 image URLs by counting them as standard vision tiles (~258 tokens)
+ * instead of raw string characters.
  */
-export function estimateTokens(text: string): number {
-  if (!text) return 0;
+export function estimateTokens(input: string | any[]): number {
+  if (!input) return 0;
+  if (Array.isArray(input)) {
+    let sum = 0;
+    for (const item of input) {
+      if (typeof item === 'string') {
+        sum += estimateTokens(item);
+      } else if (item && typeof item === 'object') {
+        if (item.type === 'text' && typeof item.text === 'string') {
+          sum += estimateTokens(item.text);
+        } else if (item.type === 'image_url') {
+          sum += 258; // Standard vision tile
+        } else if (item.content) {
+          sum += estimateTokens(item.content);
+        }
+      }
+    }
+    return Math.max(1, sum);
+  }
+
+  // Strip base64 image data URLs if stringified to avoid false TPM explosions
+  const sanitized = input.replace(/data:image\/[a-zA-Z]+;base64,[A-Za-z0-9+/=]+/g, ' [IMAGE_TOKEN_258] ');
+
   // BPE heuristic for English + markdown: ~3.6 characters per token + word-boundary buffer
-  const words = text.trim().split(/\s+/).length;
-  const chars = text.length;
+  const words = sanitized.trim().split(/\s+/).length;
+  const chars = sanitized.length;
   return Math.max(1, Math.ceil((chars / 3.6 + words) / 2));
 }
 

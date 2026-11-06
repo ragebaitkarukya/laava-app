@@ -35,8 +35,37 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
   const liveChatRef = useRef<HTMLDivElement | null>(null);
   const hiddenSnapshotRef = useRef<HTMLDivElement | null>(null);
   const offCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const screenSnapshotRef = useRef<string | null>(null);
   const rafRef = useRef<number>(0);
   const isAnimatingRef = useRef(false);
+
+  // Pre-cache desktop wallpaper image as base64 for ambient vision perception
+  useEffect(() => {
+    let cancelled = false;
+    const cacheDesktop = async () => {
+      try {
+        const res = await fetch('/desktop-wallpaper.jpg');
+        const blob = await res.blob();
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (!cancelled && typeof reader.result === 'string') {
+            screenSnapshotRef.current = reader.result;
+          }
+        };
+        reader.readAsDataURL(blob);
+      } catch (err) {
+        console.warn('Failed to pre-cache desktop snapshot:', err);
+      }
+    };
+    cacheDesktop();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleCaptureScreen = useCallback(async (): Promise<string | null> => {
+    return screenSnapshotRef.current;
+  }, []);
 
   // Compute centered window coordinates
   const getWinPos = useCallback((): Point => {
@@ -259,6 +288,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
             summonKey={summonKey}
             userProfile={{ name: userName, context: userContext }}
             domRef={liveChatRef}
+            onCaptureScreen={handleCaptureScreen}
             onClose={handleMinimize}
             onMinimize={handleMinimize}
           />

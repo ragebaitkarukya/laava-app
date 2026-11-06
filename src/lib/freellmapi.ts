@@ -87,11 +87,12 @@ export class FreeLLMAPIService {
    * Employs the Estimate-Admit-Reconcile pattern + Circuit Breaker failover.
    */
   async streamChat(
-    history: { role: 'user' | 'assistant'; content: string }[],
+    history: { role: 'user' | 'assistant'; content: string; attachments?: { url: string; name?: string }[] }[],
     options: {
       model?: string;
       activeWindow?: string;
       screenContext?: string;
+      screenSnapshot?: string;
       userProfile?: { name?: string; context?: string };
       callbacks: StreamCallbacks;
       signal?: AbortSignal;
@@ -101,12 +102,18 @@ export class FreeLLMAPIService {
       model: preferredModel = FREELLMAPI_CONFIG.defaultModel,
       activeWindow,
       screenContext,
+      screenSnapshot,
       userProfile,
       callbacks,
       signal,
     } = options;
 
-    const messages = buildLaavaMessages(history, { activeWindow, screenContext, userProfile });
+    const messages = buildLaavaMessages(history, {
+      activeWindow,
+      screenContext,
+      screenSnapshot,
+      userProfile,
+    });
 
     // 1. ESTIMATE: Calculate prompt tokens using local tokenizer heuristic
     const promptText = JSON.stringify(messages);

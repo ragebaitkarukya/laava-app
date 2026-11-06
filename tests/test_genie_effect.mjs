@@ -71,7 +71,7 @@ const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pn
   console.log('Sent prompt. Streaming response...');
 
   // Wait for streaming tokens to flow in
-  await page.waitForTimeout(6000);
+  await page.waitForTimeout(9000);
 
   await page.screenshot({
     path: 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-9219-d9623839f3d8/genie_4_active_conversation.png'
@@ -92,8 +92,8 @@ const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pn
   });
   console.log('Saved genie_5_input_expanded_lightmode.png');
 
-  // ── Step 6: Click Yellow Minimize Button to trigger macOS Genie Suction ──
-  const minimizeBtn = page.locator('.z-40 button[title="Minimize into Mascot (Genie)"]').first();
+  // ── Step 6: Click Minimize Button to trigger macOS Genie Suction ──
+  const minimizeBtn = page.locator('.z-40 button[title*="Minimize"]').first();
   await minimizeBtn.click();
 
   // Capture mid-genie suction

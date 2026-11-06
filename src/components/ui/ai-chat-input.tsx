@@ -711,7 +711,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
               overflow: expanded ? "visible" : "hidden",
             }}
             className={cn(
-              "relative w-full border border-white/10 bg-[#16161A]/95 backdrop-blur-xl shadow-[0_12px_40px_rgba(0,0,0,0.5)] focus-within:border-white/25 focus-within:ring-1 focus-within:ring-white/10 hover:border-white/15 z-10 text-white",
+              "relative w-full border border-black/10 bg-white/80 backdrop-blur-xl shadow-[0_4px_24px_rgba(0,0,0,0.06)] focus-within:border-black/25 focus-within:ring-1 focus-within:ring-black/5 hover:border-black/15 z-10 text-neutral-900 transition-colors",
               expanded ? "cursor-text" : "cursor-default"
             )}
           >
@@ -739,7 +739,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                   : "opacity 0.3s ease-out, transform 0.3s ease-out, height 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)"
               }}
               className={cn(
-                "prompt-scrollbar absolute top-0 inset-x-0 z-[1] w-full resize-none bg-transparent pl-4 pr-12 py-3.5 text-sm leading-[22px] text-white/90 outline-none placeholder:font-medium placeholder:text-white/35 cursor-text font-sans",
+                "prompt-scrollbar absolute top-0 inset-x-0 z-[1] w-full resize-none bg-transparent pl-4 pr-12 py-3.5 text-sm leading-[22px] text-neutral-900 outline-none placeholder:font-medium placeholder:text-neutral-400 cursor-text font-sans",
                 expanded ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 -translate-y-1 pointer-events-none",
                 isScrolling ? "overflow-y-auto" : "overflow-y-hidden",
                 isRecording && "pointer-events-none"
@@ -748,11 +748,11 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
 
             <div
               ref={topFadeRef}
-              className="absolute left-4 right-12 top-0 z-[2] h-8 bg-gradient-to-b from-[#16161A] to-transparent pointer-events-none"
+              className="absolute left-4 right-12 top-0 z-[2] h-8 bg-gradient-to-b from-white/95 to-transparent pointer-events-none"
             />
             <div
               ref={bottomFadeRef}
-              className="absolute left-4 right-12 z-[2] h-8 bg-gradient-to-t from-[#16161A] to-transparent pointer-events-none"
+              className="absolute left-4 right-12 z-[2] h-8 bg-gradient-to-t from-white/95 to-transparent pointer-events-none"
               style={{
                 opacity: 0,
                 top: `${textareaHeight - 32}px`,
@@ -765,13 +765,15 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
               onClick={expand}
               style={{ transition: isSmoothResize ? "none" : "all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)" }}
               className={cn(
-                "absolute inset-x-0 top-0 z-[1] cursor-text pl-4 pr-12 py-[15px] text-left text-sm font-medium leading-[17px] text-white/45 outline-none flex items-center gap-2",
+                "absolute inset-x-0 top-0 z-[1] cursor-text pl-4 pr-12 py-[15px] text-left text-sm font-medium leading-[17px] text-neutral-500 hover:text-neutral-700 outline-none flex items-center gap-2.5",
                 !expanded ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-105 translate-y-1 pointer-events-none"
               )}
               aria-label="Open prompt input"
             >
-              <img src="/logo.png" alt="Laava" className="w-4 h-4 object-contain filter invert opacity-60" />
-              <span>{placeholder}</span>
+              <div className="w-5 h-5 rounded-full bg-black flex items-center justify-center p-1 shadow-xs">
+                <img src="/logo.png" alt="Laava" className="w-full h-full object-contain filter invert" />
+              </div>
+              <span className="text-neutral-500 font-normal">{placeholder}</span>
             </button>
 
             {/* Bottom Actions Bar */}
@@ -782,10 +784,10 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
               )}
             >
               {/* Permanent Brand Pill: Laava Logo (NO model dropdown) */}
-              <div className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-white/80 bg-white/5 border border-white/5 select-none text-xs font-semibold">
-                {/* Crisp White Circle Favicon Bean Token */}
-                <div className="w-4 h-4 rounded-full bg-white flex items-center justify-center p-0.5">
-                  <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
+              <div className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-neutral-800 bg-black/[0.05] border border-black/5 select-none text-xs font-semibold shadow-xs">
+                {/* Crisp Dark Logo Mark */}
+                <div className="w-4 h-4 rounded-full bg-black flex items-center justify-center p-0.5">
+                  <img src="/logo.png" alt="Laava" className="w-full h-full object-contain filter invert" />
                 </div>
                 <span>Laava</span>
               </div>
@@ -795,7 +797,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={cycleEffort}
-                className="group flex items-center gap-1.5 rounded-full px-2.5 py-1 text-white/60 transition-all duration-200 hover:bg-white/10 hover:text-white outline-none cursor-pointer border border-transparent hover:border-white/5"
+                className="group flex items-center gap-1.5 rounded-full px-2.5 py-1 text-neutral-600 transition-all duration-200 hover:bg-black/5 hover:text-neutral-900 outline-none cursor-pointer border border-transparent hover:border-black/5"
                 title="Reasoning effort & token budget"
               >
                 <DynamicBarsIcon level={efforts[effortIndex]} />
@@ -810,7 +812,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={openFileChooser}
                 disabled={attachments.length >= maxAttachments}
-                className="ml-auto flex size-7 items-center justify-center rounded-full text-white/50 transition-all duration-200 hover:bg-white/10 hover:text-white outline-none cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
+                className="ml-auto flex size-7 items-center justify-center rounded-full text-neutral-500 transition-all duration-200 hover:bg-black/5 hover:text-neutral-900 outline-none cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
                 aria-label="Add image attachment"
               >
                 <PlusIcon />
@@ -827,7 +829,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
               {audioData.map((val, i) => (
                 <div
                   key={i}
-                  className="w-1 rounded-full bg-white transition-[height] duration-75 ease-out"
+                  className="w-1 rounded-full bg-neutral-800 transition-[height] duration-75 ease-out"
                   style={{ height: `${Math.max(4, val * 24)}px` }}
                 />
               ))}
@@ -840,7 +842,14 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
               onClick={onActionButtonClick}
               aria-label={showArrow ? "Send prompt" : showStop ? "Stop recording" : "Use voice input"}
               style={{ borderRadius: 9999 }}
-              className="absolute right-2 bottom-2 z-[10] flex h-8 w-8 items-center justify-center bg-white text-black transition-all duration-300 hover:scale-105 active:scale-95 outline-none cursor-pointer shadow-md"
+              className={cn(
+                "absolute right-2 bottom-2 z-[10] flex h-8 w-8 items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 outline-none cursor-pointer shadow-sm",
+                showStop
+                  ? "bg-red-500 text-white"
+                  : showArrow
+                  ? "bg-neutral-900 text-white hover:bg-black"
+                  : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+              )}
             >
               <span className="relative flex h-full w-full items-center justify-center">
                 <span className={cn("absolute inset-0 flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.175,0.885,0.32,1.275)]", showArrow ? "opacity-100 scale-100 rotate-0 blur-none" : "opacity-0 scale-50 rotate-45 blur-[1px] pointer-events-none")}>

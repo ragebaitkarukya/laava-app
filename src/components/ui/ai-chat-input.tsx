@@ -276,6 +276,7 @@ export interface PromptInputProps {
   ) => void;
   isStreaming?: boolean;
   onStop?: () => void;
+  onExpandedChange?: (expanded: boolean) => void;
   placeholder?: string;
   className?: string;
   efforts?: ('Low' | 'Medium' | 'Max Effort')[];
@@ -291,6 +292,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
       onSubmit,
       isStreaming = false,
       onStop,
+      onExpandedChange,
       placeholder = "Ask Laava anything...",
       className,
       efforts = ["Low", "Medium", "Max Effort"],
@@ -303,6 +305,10 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
   ) => {
     const [expanded, setExpanded] = useState(false);
     const [isSmoothResize, setIsSmoothResize] = useState(false);
+
+    useEffect(() => {
+      onExpandedChange?.(expanded);
+    }, [expanded, onExpandedChange]);
     const [localValue, setLocalValue] = useState(defaultValue);
     const [effortIndex, setEffortIndex] = useState(1); // Default to Medium
 

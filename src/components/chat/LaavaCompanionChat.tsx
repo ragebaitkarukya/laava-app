@@ -44,7 +44,26 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const inputContainerRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Smoothly move the entire chat upward as the input capsule expands or resizes
+  useEffect(() => {
+    const el = inputContainerRef.current;
+    if (!el) return;
+
+    const ro = new ResizeObserver(() => {
+      if (chatContainerRef.current) {
+        chatContainerRef.current.scrollTo({
+          top: chatContainerRef.current.scrollHeight,
+          behavior: 'smooth',
+        });
+      }
+    });
+
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Dynamic Time Sense & Autonomous Greeting (No pre-scripted)
   const resolvedUserName = userProfile?.name?.trim() || 'GC';
@@ -438,12 +457,23 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             )}
           </div>
 
-          {/* Bottom AI Chat Input - Directly at the separation */}
-          <div className="p-3 sm:p-4 border-t border-white/20 bg-white/[0.04] flex justify-center items-center shrink-0">
+          {/* Bottom AI Chat Input - Seamless floating capsule (No separation line) */}
+          <div
+            ref={inputContainerRef}
+            className="p-3 sm:p-4 pt-1 flex justify-center items-center shrink-0"
+          >
             <PromptInput
               onSubmit={handleSendMessage}
               isStreaming={isStreaming}
               onStop={handleStopStream}
+              onExpandedChange={() => {
+                if (chatContainerRef.current) {
+                  chatContainerRef.current.scrollTo({
+                    top: chatContainerRef.current.scrollHeight,
+                    behavior: 'smooth',
+                  });
+                }
+              }}
               placeholder={`Ask ${companionName}... (Enter to send)`}
               className="w-full"
             />

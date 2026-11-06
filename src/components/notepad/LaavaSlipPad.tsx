@@ -252,10 +252,10 @@ ${content.handwrittenNotes.map((note) => `- ${note}`).join('\n')}
         <div className="flex-1 overflow-hidden relative bg-white">
           {isGenerating ? (
             <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center select-none bg-white">
-              <div className="w-48 h-48 flex items-center justify-center overflow-hidden relative">
+              <div className="w-32 h-32 flex items-center justify-center overflow-hidden relative">
                 <GlassRevealLaava
                   className="w-full h-full"
-                  tileSize={140}
+                  tileSize={110}
                   background="#ffffff"
                   logoColor="#1D1D1D"
                   loop={true}

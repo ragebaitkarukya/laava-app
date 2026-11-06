@@ -1126,9 +1126,9 @@ export function GlassRevealLaava({
   look = "light",
   background = "#ffffff",
   logoColor = "#1D1D1D",
-  tileSize = 140,
-  logoScale = 0.65,
-  finalScale = 0.82,
+  tileSize = 110,
+  logoScale = 0.44,
+  finalScale = 0.54,
   ...props
 }: GlassRevealLaavaProps) {
   return (

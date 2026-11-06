@@ -776,8 +776,8 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
               )}
               aria-label="Open prompt input"
             >
-              <div className="w-5 h-5 rounded-full bg-black flex items-center justify-center p-1 shadow-xs">
-                <img src="/logo.png" alt="Laava" className="w-full h-full object-contain filter invert" />
+              <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-2xs">
+                <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
               </div>
               <span className="text-neutral-500 font-normal">{placeholder}</span>
             </button>
@@ -791,9 +791,9 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
             >
               {/* Permanent Brand Pill: Laava Logo (NO model dropdown) */}
               <div className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-neutral-800 bg-black/[0.05] border border-black/5 select-none text-xs font-semibold shadow-xs">
-                {/* Crisp Dark Logo Mark */}
-                <div className="w-4 h-4 rounded-full bg-black flex items-center justify-center p-0.5">
-                  <img src="/logo.png" alt="Laava" className="w-full h-full object-contain filter invert" />
+                {/* Crisp Dark Logo Mark with White Circle */}
+                <div className="w-4 h-4 rounded-full bg-white flex items-center justify-center p-0.5 shadow-2xs">
+                  <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
                 </div>
                 <span>Laava</span>
               </div>

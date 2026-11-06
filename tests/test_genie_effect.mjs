@@ -34,7 +34,11 @@ const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pn
   await step2Btn.click();
   await page.waitForTimeout(400);
 
-  // Step 3 -> Launch Desktop Companion
+  // Step 3: Fill name "GC" -> Launch Desktop Companion
+  const nameInput = page.locator('input[placeholder="e.g. Alex"]');
+  await nameInput.fill('GC');
+  await page.waitForTimeout(200);
+
   const completeBtn = page.locator('button:has-text("Complete Setup")');
   await completeBtn.click();
   await page.waitForTimeout(1000);
@@ -56,8 +60,8 @@ const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pn
   });
   console.log('Saved genie_2_opening_scanlines.png');
 
-  // Wait for open animation to complete fully (DUR = 500ms)
-  await page.waitForTimeout(600);
+  // Wait for open animation to complete fully and autonomous greeting to arrive
+  await page.waitForTimeout(1600);
 
   // ── Step 3: Chat Window Open in Light-Mode Glassmorphism (Mascot GONE) ──
   await page.screenshot({

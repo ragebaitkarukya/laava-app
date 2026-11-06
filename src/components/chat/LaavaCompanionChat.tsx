@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { PromptInput } from '../ui/ai-chat-input';
 import { brainService } from '../../lib/freellmapi';
+import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings';
 import { AlertCircle, CornerDownLeft, Minus, X, Square } from 'lucide-react';
 
 export interface ChatMessage {
@@ -43,6 +44,30 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Dynamic Time Sense & Autonomous Greeting (No pre-scripted)
+  const resolvedUserName = userProfile?.name?.trim() || 'GC';
+  const timeInfo = useMemo(() => getTimePeriodInfo(resolvedUserName), [resolvedUserName]);
+  const [greetingTitle, setGreetingTitle] = useState(timeInfo.timeGreeting);
+  const [greetingSubtitle, setGreetingSubtitle] = useState(timeInfo.defaultThought);
+
+  // When opening in empty state, let Laava spontaneously generate an unscripted greeting on its own
+  useEffect(() => {
+    let cancelled = false;
+    if (messages.length === 0) {
+      const current = getTimePeriodInfo(resolvedUserName);
+      setGreetingTitle(current.timeGreeting);
+
+      fetchAutonomousGreeting(resolvedUserName).then((spontaneousThought) => {
+        if (!cancelled && spontaneousThought) {
+          setGreetingSubtitle(spontaneousThought);
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedUserName, messages.length]);
 
   const handleMinimize = onMinimize || onClose;
 
@@ -244,27 +269,18 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           className="relative z-30 flex flex-col h-full bg-white/[0.12] overflow-hidden"
           style={{ borderRadius }}
         >
-          {/* Windows-Style Minimalist Header (NO Apple Traffic Lights) */}
-          <div className="h-11 px-4.5 flex items-center justify-between border-b border-white/20 bg-white/[0.08] shrink-0">
-            {/* Left: Brand Identity (White circle favicon token + Clash Display title) */}
-            <div className="flex items-center gap-2.5">
-              <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-xs border border-black/10">
+          {/* Windows-Style Minimalist Header (Logo ONLY on left, balanced spacing on right) */}
+          <div className="h-12 px-6 flex items-center justify-between border-b border-white/20 bg-white/[0.08] shrink-0">
+            {/* Left: Brand Identity (ONLY the Logo, NO text) */}
+            <div className="flex items-center">
+              <div className="w-6 h-6 rounded-full bg-white flex items-center justify-center p-1 shadow-2xs border border-black/10">
                 <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
               </div>
-              <span
-                className="text-xs font-bold tracking-tight text-neutral-900"
-                style={{ fontFamily: "'Clash Display', sans-serif" }}
-              >
-                {companionName}
-              </span>
-              <span className="text-[10px] text-neutral-500/80 font-mono tracking-wider ml-1 hidden sm:inline">
-                Screen Companion
-              </span>
             </div>
 
             {/* Right: Keybind Pill & Clean Windows Window Controls */}
-            <div className="flex items-center gap-1.5">
-              <div className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.20] border border-white/30 text-[10px] font-mono text-neutral-600 mr-1 shadow-2xs">
+            <div className="flex items-center gap-2">
+              <div className="hidden sm:flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-white/[0.20] border border-white/30 text-[10px] font-mono text-neutral-600 shadow-2xs mr-0.5">
                 <span>{summonKey}</span>
               </div>
 
@@ -293,7 +309,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             ref={chatContainerRef}
             className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-4 scroll-smooth"
           >
-            {/* Empty State: Sleek Warm Welcome in Liquid Glass */}
+            {/* Empty State: Sleek Warm Welcome in Liquid Glass with Time Sense */}
             {!hasMessages && (
               <div className="my-auto flex flex-col items-center justify-center text-center px-4 max-w-md mx-auto">
                 {/* White Circle Disc with Dark Black Logo (Exact Favicon Geometry) */}
@@ -305,11 +321,11 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
                   className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight mb-1.5"
                   style={{ fontFamily: "'Clash Display', sans-serif" }}
                 >
-                  What are we thinking through?
+                  {greetingTitle}
                 </h2>
 
-                <p className="text-xs sm:text-sm text-neutral-600/90 leading-relaxed mb-6 font-normal">
-                  I'm your screen companion. Ask for an architectural critique, unpick a messy bug, or brainstorm your next craft.
+                <p className="text-xs sm:text-sm text-neutral-800 font-medium leading-relaxed mb-6 min-h-[1.75rem] flex items-center justify-center transition-all duration-300">
+                  {greetingSubtitle}
                 </p>
 
                 {/* Quick Prompt Starters in Liquid Glass Cards */}

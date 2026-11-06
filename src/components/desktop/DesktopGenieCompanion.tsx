@@ -286,7 +286,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
           <LaavaCompanionChat
             companionName={companionName}
             summonKey={summonKey}
-            userProfile={{ name: userName, context: userContext }}
+            userProfile={{ name: userName || 'GC', context: userContext }}
             domRef={liveChatRef}
             onCaptureScreen={handleCaptureScreen}
             onClose={handleMinimize}
@@ -311,7 +311,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
           <LaavaCompanionChat
             companionName={companionName}
             summonKey={summonKey}
-            userProfile={{ name: userName, context: userContext }}
+            userProfile={{ name: userName || 'GC', context: userContext }}
             onClose={() => {}}
             onMinimize={() => {}}
           />

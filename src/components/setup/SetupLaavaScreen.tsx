@@ -45,7 +45,7 @@ export const SetupLaavaScreen: React.FC<SetupLaavaScreenProps> = ({ onComplete }
       onComplete({
         companionName: companionName.trim() || 'Laava',
         keybind,
-        userName: userName.trim() || 'Friend',
+        userName: userName.trim() || 'GC',
         userContext: userContext.trim(),
       });
     }

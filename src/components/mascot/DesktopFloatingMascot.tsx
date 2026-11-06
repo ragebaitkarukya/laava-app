@@ -26,8 +26,8 @@ export const DesktopFloatingMascot: React.FC<DesktopFloatingMascotProps> = ({
   const handleMouseMove = useCallback(
     (e: MouseEvent) => {
       if (!isDragging) return;
-      const newX = Math.max(10, Math.min(window.innerWidth - 70, e.clientX - dragOffset.x));
-      const newY = Math.max(10, Math.min(window.innerHeight - 70, e.clientY - dragOffset.y));
+      const newX = Math.max(10, Math.min(window.innerWidth - 74, e.clientX - dragOffset.x));
+      const newY = Math.max(10, Math.min(window.innerHeight - 74, e.clientY - dragOffset.y));
       setPos({ x: newX, y: newY });
     },
     [isDragging, dragOffset]
@@ -50,7 +50,7 @@ export const DesktopFloatingMascot: React.FC<DesktopFloatingMascotProps> = ({
 
   return (
     <div className="relative w-screen h-screen overflow-hidden pointer-events-none select-none bg-transparent">
-      {/* Draggable Pure Mascot Logo (Same as Favicon, no cards, no badges) */}
+      {/* Draggable Mascot: Dark Black Bean inside Crisp White Circle — Exactly like Favicon */}
       <div
         ref={mascotRef}
         onMouseDown={handleMouseDown}
@@ -62,13 +62,16 @@ export const DesktopFloatingMascot: React.FC<DesktopFloatingMascotProps> = ({
           cursor: isDragging ? 'grabbing' : 'grab',
           transition: isDragging ? 'none' : 'transform 0.1s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
-        className="pointer-events-auto absolute top-0 left-0 w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
+        className="pointer-events-auto absolute top-0 left-0 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 group"
       >
-        <img
-          src="/logo.png"
-          alt="Laava Companion"
-          className="w-full h-full object-contain filter drop-shadow-lg select-none pointer-events-none"
-        />
+        {/* White Circle Disc with Dark Black Logo (Exact Favicon Geometry) */}
+        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white flex items-center justify-center shadow-[0_12px_36px_rgba(0,0,0,0.4)] border border-black/10 select-none">
+          <img
+            src="/logo.png"
+            alt="Laava Mascot"
+            className="w-8 h-8 sm:w-9 sm:h-9 object-contain select-none pointer-events-none transition-transform group-hover:scale-105"
+          />
+        </div>
       </div>
     </div>
   );

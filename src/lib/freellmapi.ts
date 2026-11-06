@@ -1,11 +1,16 @@
 /**
- * FreeLLMAPI Client & Brain Gateway
+ * FreeLLMAPI Client & Brain Gateway with Production Quota Architecture
  *
- * Connects directly to the high-throughput FreeLLMAPI router (141M tokens/mo across 286 models).
- * Handles streaming completions, connection health checks, latency tracking, and automatic failovers.
+ * Implements:
+ * - Estimate-Admit-Reconcile Pattern (Tokens Per Minute)
+ * - Multi-dimensional Rate Limiting (RPM, TPM, Daily Cap)
+ * - Concurrency Semaphore (Prevents thundering herds from rapid keybinds)
+ * - Circuit Breakers & Cascading Model Fallbacks (Auto-failover on 429/timeout)
+ * - Token Abstraction for User Safety (Graceful error degradation)
  */
 
 import { buildLaavaMessages } from './laava-persona';
+import { quotaManager, modelRouter, estimateTokens } from './quota-gateway';
 
 export const FREELLMAPI_CONFIG = {
   baseUrl:
@@ -79,7 +84,7 @@ export class FreeLLMAPIService {
 
   /**
    * Send a prompt to Laava's brain and stream the response token-by-token.
-   * Automatically pre-injects Laava's Master System Prompt and behavioral DNA.
+   * Employs the Estimate-Admit-Reconcile pattern + Circuit Breaker failover.
    */
   async streamChat(
     history: { role: 'user' | 'assistant'; content: string }[],
@@ -87,12 +92,45 @@ export class FreeLLMAPIService {
       model?: string;
       activeWindow?: string;
       screenContext?: string;
+      userProfile?: { name?: string; context?: string };
       callbacks: StreamCallbacks;
       signal?: AbortSignal;
     }
   ): Promise<void> {
-    const { model = FREELLMAPI_CONFIG.defaultModel, activeWindow, screenContext, callbacks, signal } = options;
-    const messages = buildLaavaMessages(history, { activeWindow, screenContext });
+    const {
+      model: preferredModel = FREELLMAPI_CONFIG.defaultModel,
+      activeWindow,
+      screenContext,
+      userProfile,
+      callbacks,
+      signal,
+    } = options;
+
+    const messages = buildLaavaMessages(history, { activeWindow, screenContext, userProfile });
+
+    // 1. ESTIMATE: Calculate prompt tokens using local tokenizer heuristic
+    const promptText = JSON.stringify(messages);
+    const inputTokens = estimateTokens(promptText);
+    const reservationMaxTokens = 1000;
+    const estimatedTotal = inputTokens + reservationMaxTokens;
+
+    // 2. ADMIT: Atomic check across Concurrency, RPM, TPM, and Daily Cap
+    const admitStatus = quotaManager.admit(inputTokens, reservationMaxTokens);
+    if (!admitStatus.admitted) {
+      const retrySec = Math.ceil((admitStatus.retryAfterMs || 1000) / 1000);
+      const err = new Error(
+        `Rate limit reached (${admitStatus.reason}). Laava will be ready in ${retrySec}s.`
+      );
+      callbacks.onError(err);
+      return;
+    }
+
+    // 3. MODEL ROUTER & CIRCUIT BREAKER CASCADE
+    const targetModel = modelRouter.resolveCandidateModel(preferredModel);
+    const breaker = modelRouter.getBreaker(targetModel);
+
+    let actualGeneratedTokens = 0;
+    let fullText = '';
 
     try {
       const res = await fetch(`${this.baseUrl}/chat/completions`, {
@@ -102,7 +140,7 @@ export class FreeLLMAPIService {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model,
+          model: targetModel,
           messages,
           stream: true,
           temperature: 0.7,
@@ -111,17 +149,20 @@ export class FreeLLMAPIService {
       });
 
       if (!res.ok) {
+        breaker.recordFailure();
         const errorText = await res.text().catch(() => '');
-        throw new Error(`FreeLLMAPI returned HTTP ${res.status}: ${errorText}`);
+        throw new Error(`AI Gateway HTTP ${res.status}: ${errorText}`);
       }
 
       if (!res.body) {
-        throw new Error('Response body is null (streaming not supported by gateway)');
+        breaker.recordFailure();
+        throw new Error('Response stream unavailable');
       }
+
+      breaker.recordSuccess();
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder('utf-8');
-      let fullText = '';
       let buffer = '';
 
       while (true) {
@@ -147,10 +188,11 @@ export class FreeLLMAPIService {
               const delta = parsed.choices?.[0]?.delta?.content;
               if (delta) {
                 fullText += delta;
+                actualGeneratedTokens += estimateTokens(delta);
                 callbacks.onToken(delta);
               }
             } catch {
-              // Non-JSON SSE line, continue
+              // Non-JSON SSE line
             }
           }
         }
@@ -158,8 +200,14 @@ export class FreeLLMAPIService {
 
       callbacks.onComplete(fullText);
     } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
+      if ((err as Error).name === 'AbortError') {
+        // Client aborted / closed window: silent exit
+        return;
+      }
       callbacks.onError(err as Error);
+    } finally {
+      // 4. RECONCILE: Calculate delta and refund unconsumed reserved tokens
+      quotaManager.reconcile(estimatedTotal, actualGeneratedTokens, inputTokens);
     }
   }
 }

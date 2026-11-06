@@ -1,0 +1,252 @@
+{
+  "title": "Free-Body Diagram: Crate on Inclined Plane with Friction",
+  "subtitle": "Forces acting on a crate resting on a rough incline",
+  "domain": "Physics - Classical Mechanics",
+  "layout": "horizontal-split",
+  "panels": [
+    {
+      "id": "FBD",
+      "title": "Free-Body Diagram",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 0,
+        "xMax": 10,
+        "yMin": 0,
+        "yMax": 8,
+        "xUnit": "m",
+        "yUnit": "m"
+      },
+      "entities": [
+        {
+          "id": "crate",
+          "role": "body",
+          "generator": "closedOrganicBlob",
+          "params": {
+            "centerX": 5,
+            "centerY": 4,
+            "width": 1.2,
+            "height": 0.8
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "#E5E7EB",
+          "strokeWidth": 2
+        },
+        {
+          "id": "incline",
+          "role": "surface",
+          "generator": "shapePolygon",
+          "params": {
+            "points": [
+              [
+                0,
+                6
+              ],
+              [
+                10,
+                6
+              ],
+              [
+                10,
+                8
+              ],
+              [
+                0,
+                8
+              ]
+            ]
+          },
+          "strokeColor": "#1E3A8A",
+          "fillColor": "#BFDBFE",
+          "strokeWidth": 3
+        },
+        {
+          "id": "weight",
+          "role": "force",
+          "generator": "shapePolygon",
+          "params": {
+            "points": [
+              [
+                4.8,
+                4.8
+              ],
+              [
+                5.2,
+                4.8
+              ],
+              [
+                5.2,
+                5.8
+              ],
+              [
+                4.8,
+                5.8
+              ]
+            ],
+            "arrowHead": true
+          },
+          "strokeColor": "#C45E3B",
+          "fillColor": "#C45E3B",
+          "strokeWidth": 3
+        },
+        {
+          "id": "normal",
+          "role": "force",
+          "generator": "shapePolygon",
+          "params": {
+            "points": [
+              [
+                5.2,
+                4.8
+              ],
+              [
+                6,
+                4.8
+              ],
+              [
+                6,
+                5
+              ],
+              [
+                5.2,
+                5
+              ]
+            ],
+            "arrowHead": true
+          },
+          "strokeColor": "#059669",
+          "fillColor": "#059669",
+          "strokeWidth": 3
+        },
+        {
+          "id": "friction",
+          "role": "force",
+          "generator": "shapePolygon",
+          "params": {
+            "points": [
+              [
+                5.2,
+                4.8
+              ],
+              [
+                4.4,
+                4.8
+              ],
+              [
+                4.4,
+                4.6
+              ],
+              [
+                5.2,
+                4.6
+              ]
+            ],
+            "arrowHead": true
+          },
+          "strokeColor": "#6D28D9",
+          "fillColor": "#6D28D9",
+          "strokeWidth": 3
+        }
+      ],
+      "labels": [
+        {
+          "id": "weightLabel",
+          "text": "W = mg",
+          "targetAnchorId": "weight",
+          "preferredSide": "left",
+          "isMath": true
+        },
+        {
+          "id": "normalLabel",
+          "text": "N",
+          "targetAnchorId": "normal",
+          "preferredSide": "top",
+          "isMath": true
+        },
+        {
+          "id": "frictionLabel",
+          "text": "f",
+          "targetAnchorId": "friction",
+          "preferredSide": "bottom",
+          "isMath": true
+        },
+        {
+          "id": "angleLabel",
+          "text": "θ",
+          "targetAnchorId": "incline",
+          "preferredSide": "left",
+          "isMath": true
+        }
+      ]
+    },
+    {
+      "id": "equations",
+      "title": "Force Components & Equilibrium",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 0,
+        "xMax": 10,
+        "yMin": 0,
+        "yMax": 8,
+        "xUnit": "N",
+        "yUnit": "N"
+      },
+      "entities": [
+        {
+          "id": "plot",
+          "role": "plot",
+          "generator": "functionPlot",
+          "params": {
+            "type": "step",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                5
+              ],
+              [
+                5,
+                3
+              ],
+              [
+                10,
+                3
+              ]
+            ]
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "#F3F4F6",
+          "strokeWidth": 2
+        }
+      ],
+      "labels": [
+        {
+          "id": "eq1",
+          "text": "ΣFₓ = 0: mg sinθ - f = 0",
+          "targetAnchorId": "plot",
+          "preferredSide": "left",
+          "isMath": true
+        },
+        {
+          "id": "eq2",
+          "text": "ΣFᵧ = 0: N - mg cosθ = 0",
+          "targetAnchorId": "plot",
+          "preferredSide": "right",
+          "isMath": true
+        }
+      ]
+    }
+  ],
+  "handwrittenNotes": [
+    "1. Weight (W) acts vertically downward from the crate's center of mass",
+    "2. Normal force (N) is perpendicular to the incline surface",
+    "3. Friction (f) opposes potential motion down the incline",
+    "4. Resolve W into components: Wₓ = mg sinθ (parallel), Wᵧ = mg cosθ (perpendicular)",
+    "5. Equilibrium requires ΣF = 0 in both directions",
+    "6. Maximum static friction: fₘₐₓ = μₛN"
+  ],
+  "marginDoodle": "θ with sine and cosine labels",
+  "clarification": null
+}

@@ -18,7 +18,7 @@ export interface SceneTheme {
 }
 
 export interface SceneAnchor {
-  id: string; // e.g., 'soma.center', 'axon.terminal', 'plot.peak', 'node.east'
+  id: string; // e.g., 'hub.center', 'conduit.terminal', 'plot.peak', 'node.east'
   x: number;
   y: number;
   normal?: { dx: number; dy: number }; // Direction normal for clean leader line projection
@@ -77,7 +77,7 @@ export interface GenericGeometryParams {
 
 export interface SceneEntity {
   id: string;
-  type: string; // Semantic role, e.g., 'generator-blob', 'axon-segment', 'plot-curve', 'flow-node'
+  type: string; // Semantic role, e.g., 'generator-blob', 'segmented-body', 'plot-curve', 'flow-node'
   panelId: string;
   parentId?: string;
   geometry: GenericGeometryParams;

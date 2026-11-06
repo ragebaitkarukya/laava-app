@@ -6,6 +6,8 @@ export interface DynamicSvgSketchProps {
   inkColor?: string;
   onPenPosition?: (coords: { x: number; y: number; visible: boolean }) => void;
   className?: string;
+  quizMode?: boolean;
+  onUpdateText?: (oldText: string, newText: string) => void;
 }
 
 interface ParsedStroke {
@@ -103,10 +105,15 @@ export const DynamicSvgSketch: React.FC<DynamicSvgSketchProps> = ({
   inkColor = '#1E3A8A',
   onPenPosition,
   className = '',
+  quizMode = false,
+  onUpdateText,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const pathRefs = useRef<(SVGPathElement | null)[]>([]);
   const [pathLengths, setPathLengths] = useState<number[]>([]);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editText, setEditText] = useState('');
+  const [revealedQuizIndices, setRevealedQuizIndices] = useState<Set<number>>(new Set());
 
   // Parse SVG string into structured strokes and text
   const { strokes, texts, viewBox } = useMemo(() => {
@@ -306,32 +313,119 @@ export const DynamicSvgSketch: React.FC<DynamicSvgSketchProps> = ({
           })}
         </g>
 
-        {/* Dynamic AI Text Labels & Math Formulas (Rendered clean without turbulence distortion) */}
+        {/* Dynamic AI Text Labels & Math Formulas */}
         <g id="sketchTextLabels">
           {texts.map((item, index) => {
-            // Text appears progressively towards the later 30% of drawing or based on index
             const textThreshold = 0.5 + (index / Math.max(1, texts.length)) * 0.45;
             const isVisible = strokeProgress >= textThreshold;
+            const isQuizMasked = quizMode && !revealedQuizIndices.has(index);
+
+            if (editingIndex === index) {
+              const inputW = Math.max(120, item.text.length * 9 + 30);
+              const inputX =
+                item.anchor === 'middle'
+                  ? item.x - inputW / 2
+                  : item.anchor === 'end'
+                  ? item.x - inputW
+                  : item.x;
+              return (
+                <foreignObject
+                  key={`edit-${item.id}`}
+                  x={inputX}
+                  y={item.y - 20}
+                  width={inputW}
+                  height={32}
+                  className="overflow-visible"
+                >
+                  <input
+                    type="text"
+                    autoFocus
+                    value={editText}
+                    onChange={(e) => setEditText(e.target.value)}
+                    onBlur={() => {
+                      if (editText.trim() && editText !== item.text) {
+                        onUpdateText?.(item.text, editText.trim());
+                      }
+                      setEditingIndex(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        if (editText.trim() && editText !== item.text) {
+                          onUpdateText?.(item.text, editText.trim());
+                        }
+                        setEditingIndex(null);
+                      } else if (e.key === 'Escape') {
+                        setEditingIndex(null);
+                      }
+                    }}
+                    className="w-full h-7 px-2 text-xs font-bold rounded-md border border-blue-500 bg-white/95 text-neutral-900 shadow-md outline-none font-sans"
+                  />
+                </foreignObject>
+              );
+            }
 
             return (
-              <text
+              <g
                 key={item.id}
-                x={item.x}
-                y={item.y}
-                textAnchor={item.anchor}
-                transform={item.transform}
-                fontSize={item.fontSize}
-                fill={item.fill || inkColor}
-                opacity={isVisible ? 1 : 0}
-                className="transition-opacity duration-300 select-none"
-                style={{
-                  fontFamily: "'Kalam', 'Caveat', cursive",
-                  fontWeight: 700,
-                  letterSpacing: '0.01em',
+                onMouseEnter={() => {
+                  if (quizMode) {
+                    setRevealedQuizIndices((prev) => new Set([...prev, index]));
+                  }
                 }}
+                onClick={() => {
+                  if (onUpdateText) {
+                    setEditingIndex(index);
+                    setEditText(item.text);
+                  }
+                }}
+                className={onUpdateText ? 'cursor-text' : undefined}
               >
-                {item.text}
-              </text>
+                {isQuizMasked ? (
+                  /* Quiz Mode: Concealed Pill revealing on hover */
+                  <g opacity={isVisible ? 0.9 : 0} className="transition-opacity duration-300">
+                    <rect
+                      x={item.anchor === 'middle' ? item.x - 22 : item.anchor === 'end' ? item.x - 44 : item.x}
+                      y={item.y - 14}
+                      width={44}
+                      height={18}
+                      rx={5}
+                      fill="#FEF3C7"
+                      stroke="#D97706"
+                      strokeWidth={1.2}
+                      strokeDasharray="2 2"
+                    />
+                    <text
+                      x={item.anchor === 'middle' ? item.x : item.anchor === 'end' ? item.x - 22 : item.x + 22}
+                      y={item.y}
+                      textAnchor="middle"
+                      fontSize={11}
+                      fill="#B45309"
+                      fontWeight="bold"
+                      fontFamily="sans-serif"
+                    >
+                      ?
+                    </text>
+                  </g>
+                ) : (
+                  <text
+                    x={item.x}
+                    y={item.y}
+                    textAnchor={item.anchor}
+                    transform={item.transform}
+                    fontSize={item.fontSize}
+                    fill={item.fill || inkColor}
+                    opacity={isVisible ? 1 : 0}
+                    className="transition-opacity duration-300 select-none hover:underline"
+                    style={{
+                      fontFamily: "'Kalam', 'Caveat', cursive",
+                      fontWeight: 700,
+                      letterSpacing: '0.01em',
+                    }}
+                  >
+                    {item.text}
+                  </text>
+                )}
+              </g>
             );
           })}
         </g>

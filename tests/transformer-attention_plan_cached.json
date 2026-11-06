@@ -1,0 +1,449 @@
+{
+  "title": "Transformer Scaled Dot-Product Self-Attention",
+  "subtitle": "Matrix Flow Through Query, Key, Value Projections",
+  "domain": "Machine Learning / Natural Language Processing",
+  "layout": "horizontal-split",
+  "panels": [
+    {
+      "id": "input-embeddings",
+      "title": "Input Embeddings",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 0,
+        "xMax": 10,
+        "yMin": 0,
+        "yMax": 4,
+        "xUnit": "tokens",
+        "yUnit": "embedding dim"
+      },
+      "entities": [
+        {
+          "id": "input-matrix",
+          "role": "primary",
+          "generator": "closedOrganicBlob",
+          "params": {
+            "width": 8,
+            "height": 3,
+            "cornerRadius": 0.3
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "#E5E7EB",
+          "strokeWidth": 1.5
+        }
+      ],
+      "labels": [
+        {
+          "id": "input-label",
+          "text": "Input Token Embeddings X ∈ ℝ^(n×d_model)",
+          "targetAnchorId": "input-matrix.center",
+          "preferredSide": "bottom",
+          "isMath": true
+        }
+      ]
+    },
+    {
+      "id": "projections",
+      "title": "Linear Projections",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 0,
+        "xMax": 10,
+        "yMin": 0,
+        "yMax": 6,
+        "xUnit": "tokens",
+        "yUnit": "dimension"
+      },
+      "entities": [
+        {
+          "id": "query-matrix",
+          "role": "projection",
+          "generator": "shapePolygon",
+          "params": {
+            "vertices": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                1,
+                4
+              ]
+            ]
+          },
+          "strokeColor": "#1E3A8A",
+          "fillColor": "#DBEAFE",
+          "strokeWidth": 1.2
+        },
+        {
+          "id": "key-matrix",
+          "role": "projection",
+          "generator": "shapePolygon",
+          "params": {
+            "vertices": [
+              [
+                5,
+                2
+              ],
+              [
+                7,
+                2
+              ],
+              [
+                7,
+                4
+              ],
+              [
+                5,
+                4
+              ]
+            ]
+          },
+          "strokeColor": "#C45E3B",
+          "fillColor": "#FEF3C7",
+          "strokeWidth": 1.2
+        },
+        {
+          "id": "value-matrix",
+          "role": "projection",
+          "generator": "shapePolygon",
+          "params": {
+            "vertices": [
+              [
+                1,
+                5
+              ],
+              [
+                3,
+                5
+              ],
+              [
+                3,
+                6
+              ],
+              [
+                1,
+                6
+              ]
+            ]
+          },
+          "strokeColor": "#059669",
+          "fillColor": "#D1FAE5",
+          "strokeWidth": 1.2
+        },
+        {
+          "id": "weight-matrix",
+          "role": "intermediate",
+          "generator": "shapePolygon",
+          "params": {
+            "vertices": [
+              [
+                5,
+                5
+              ],
+              [
+                7,
+                5
+              ],
+              [
+                7,
+                6
+              ],
+              [
+                5,
+                6
+              ]
+            ]
+          },
+          "strokeColor": "#6D28D9",
+          "fillColor": "#EDE9FE",
+          "strokeWidth": 1.2
+        }
+      ],
+      "labels": [
+        {
+          "id": "q-label",
+          "text": "Q = XW_Q",
+          "targetAnchorId": "query-matrix.center",
+          "preferredSide": "top",
+          "isMath": true
+        },
+        {
+          "id": "k-label",
+          "text": "K = XW_K",
+          "targetAnchorId": "key-matrix.center",
+          "preferredSide": "top",
+          "isMath": true
+        },
+        {
+          "id": "v-label",
+          "text": "V = XW_V",
+          "targetAnchorId": "value-matrix.center",
+          "preferredSide": "top",
+          "isMath": true
+        },
+        {
+          "id": "weight-label",
+          "text": "Attention Weights",
+          "targetAnchorId": "weight-matrix.center",
+          "preferredSide": "top",
+          "isMath": false
+        }
+      ]
+    },
+    {
+      "id": "attention-computation",
+      "title": "Scaled Dot-Product Attention",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 0,
+        "xMax": 10,
+        "yMin": 0,
+        "yMax": 6,
+        "xUnit": "tokens",
+        "yUnit": "dimension"
+      },
+      "entities": [
+        {
+          "id": "qk-product",
+          "role": "computation",
+          "generator": "functionPlot",
+          "params": {
+            "curveType": "matrixMultiply",
+            "points": [
+              [
+                2,
+                3
+              ],
+              [
+                4,
+                3
+              ],
+              [
+                4,
+                5
+              ]
+            ]
+          },
+          "strokeColor": "#1E3A8A",
+          "fillColor": "transparent",
+          "strokeWidth": 2
+        },
+        {
+          "id": "scale-factor",
+          "role": "parameter",
+          "generator": "shapePolygon",
+          "params": {
+            "vertices": [
+              [
+                5,
+                4
+              ],
+              [
+                6,
+                4
+              ],
+              [
+                6,
+                5
+              ],
+              [
+                5,
+                5
+              ]
+            ]
+          },
+          "strokeColor": "#6D28D9",
+          "fillColor": "#EDE9FE",
+          "strokeWidth": 1
+        },
+        {
+          "id": "softmax-curve",
+          "role": "activation",
+          "generator": "functionPlot",
+          "params": {
+            "curveType": "softmax",
+            "points": [
+              [
+                6,
+                3
+              ],
+              [
+                8,
+                3
+              ],
+              [
+                8,
+                5
+              ]
+            ]
+          },
+          "strokeColor": "#059669",
+          "fillColor": "transparent",
+          "strokeWidth": 2
+        },
+        {
+          "id": "output-matrix",
+          "role": "result",
+          "generator": "shapePolygon",
+          "params": {
+            "vertices": [
+              [
+                3,
+                1.5
+              ],
+              [
+                5,
+                1.5
+              ],
+              [
+                5,
+                2.5
+              ],
+              [
+                3,
+                2.5
+              ]
+            ]
+          },
+          "strokeColor": "#C45E3B",
+          "fillColor": "#FFF3CD",
+          "strokeWidth": 1.5
+        }
+      ],
+      "labels": [
+        {
+          "id": "qk-label",
+          "text": "QK^T / √d_k",
+          "targetAnchorId": "qk-product.midpoint",
+          "preferredSide": "left",
+          "isMath": true
+        },
+        {
+          "id": "scale-label",
+          "text": "√d_k",
+          "targetAnchorId": "scale-factor.center",
+          "preferredSide": "right",
+          "isMath": true
+        },
+        {
+          "id": "softmax-label",
+          "text": "softmax(·)",
+          "targetAnchorId": "softmax-curve.midpoint",
+          "preferredSide": "left",
+          "isMath": true
+        },
+        {
+          "id": "output-label",
+          "text": "Attention(Q,K,V)",
+          "targetAnchorId": "output-matrix.center",
+          "preferredSide": "bottom",
+          "isMath": true
+        }
+      ]
+    },
+    {
+      "id": "final-output",
+      "title": "Output Projection",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 0,
+        "xMax": 10,
+        "yMin": 0,
+        "yMax": 4,
+        "xUnit": "tokens",
+        "yUnit": "embedding dim"
+      },
+      "entities": [
+        {
+          "id": "output-projection",
+          "role": "final",
+          "generator": "segmentedTubeAlongPath",
+          "params": {
+            "path": [
+              [
+                2,
+                1
+              ],
+              [
+                4,
+                1
+              ],
+              [
+                4,
+                2.5
+              ],
+              [
+                6,
+                2.5
+              ],
+              [
+                6,
+                3
+              ]
+            ],
+            "segments": 3,
+            "radius": 0.15
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "#F3F4F6",
+          "strokeWidth": 1.8
+        },
+        {
+          "id": "final-matrix",
+          "role": "result",
+          "generator": "closedOrganicBlob",
+          "params": {
+            "width": 3,
+            "height": 1.2,
+            "cornerRadius": 0.2
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "#E5E7EB",
+          "strokeWidth": 1.5
+        }
+      ],
+      "labels": [
+        {
+          "id": "output-projection-label",
+          "text": "W_O",
+          "targetAnchorId": "output-projection.midpoint",
+          "preferredSide": "top",
+          "isMath": true
+        },
+        {
+          "id": "final-output-label",
+          "text": "Output ∈ ℝ^(n×d_model)",
+          "targetAnchorId": "final-matrix.center",
+          "preferredSide": "bottom",
+          "isMath": true
+        }
+      ]
+    }
+  ],
+  "handwrittenNotes": [
+    "1. Q, K, V are linear projections of the same input X (self-attention)",
+    "2. Scaling by √d_k prevents gradient vanishing in softmax",
+    "3. Softmax creates attention distribution across all positions",
+    "4. Each output position is weighted sum of all value vectors",
+    "5. Enables parallel computation unlike recurrent attention",
+    "6. Multi-head attention runs this process multiple times"
+  ],
+  "marginDoodle": "Attention is all you need",
+  "clarification": {
+    "question": "What aspect needs clarification?",
+    "options": [
+      "Mathematical formulation details",
+      "Multi-head attention extension",
+      "Positional encoding integration",
+      "Computational complexity analysis"
+    ]
+  }
+}

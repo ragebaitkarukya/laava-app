@@ -1,0 +1,257 @@
+{
+  "title": "Timeline of Space Exploration Milestones",
+  "subtitle": "From Sputnik to Apollo 11: Key Achievements in Human Spaceflight",
+  "domain": "History",
+  "layout": "horizontal-split",
+  "panels": [
+    {
+      "id": "timeline",
+      "title": "Chronological Milestones",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 1957,
+        "xMax": 1969,
+        "yMin": 0,
+        "yMax": 10,
+        "xUnit": "year",
+        "yUnit": "events"
+      },
+      "entities": [
+        {
+          "id": "line",
+          "role": "timelineAxis",
+          "generator": "functionPlot",
+          "params": {
+            "type": "step",
+            "dataPoints": [
+              [
+                1957,
+                5
+              ],
+              [
+                1969,
+                5
+              ]
+            ]
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "none",
+          "strokeWidth": 2
+        },
+        {
+          "id": "sputnik",
+          "role": "milestonePoint",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "circle",
+            "cx": 1957,
+            "cy": 5,
+            "radius": 8
+          },
+          "strokeColor": "#1E3A8A",
+          "fillColor": "#1E3A8A",
+          "strokeWidth": 2
+        },
+        {
+          "id": "firstHuman",
+          "role": "milestonePoint",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "circle",
+            "cx": 1961,
+            "cy": 5,
+            "radius": 8
+          },
+          "strokeColor": "#059669",
+          "fillColor": "#059669",
+          "strokeWidth": 2
+        },
+        {
+          "id": "gemini",
+          "role": "milestonePoint",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "circle",
+            "cx": 1965,
+            "cy": 5,
+            "radius": 8
+          },
+          "strokeColor": "#C45E3B",
+          "fillColor": "#C45E3B",
+          "strokeWidth": 2
+        },
+        {
+          "id": "apollo11",
+          "role": "milestonePoint",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "circle",
+            "cx": 1969,
+            "cy": 5,
+            "radius": 12
+          },
+          "strokeColor": "#6D28D9",
+          "fillColor": "#6D28D9",
+          "strokeWidth": 3
+        }
+      ],
+      "labels": [
+        {
+          "id": "label1",
+          "text": "Sputnik 1 (1957) - First artificial satellite",
+          "targetAnchorId": "sputnik",
+          "preferredSide": "top",
+          "isMath": false
+        },
+        {
+          "id": "label2",
+          "text": "Vostok 1 (1961) - First human in space",
+          "targetAnchorId": "firstHuman",
+          "preferredSide": "top",
+          "isMath": false
+        },
+        {
+          "id": "label3",
+          "text": "Gemini Program (1965) - Advanced orbital maneuvers",
+          "targetAnchorId": "gemini",
+          "preferredSide": "bottom",
+          "isMath": false
+        },
+        {
+          "id": "label4",
+          "text": "Apollo 11 (1969) - First Moon landing",
+          "targetAnchorId": "apollo11",
+          "preferredSide": "bottom",
+          "isMath": false
+        }
+      ]
+    },
+    {
+      "id": "progress",
+      "title": "Technological Progression",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 0,
+        "xMax": 100,
+        "yMin": 0,
+        "yMax": 100,
+        "xUnit": "complexity",
+        "yUnit": "capability"
+      },
+      "entities": [
+        {
+          "id": "progressionCurve",
+          "role": "growthCurve",
+          "generator": "functionPlot",
+          "params": {
+            "type": "parabola",
+            "dataPoints": [
+              [
+                0,
+                10
+              ],
+              [
+                33,
+                30
+              ],
+              [
+                66,
+                70
+              ],
+              [
+                100,
+                100
+              ]
+            ]
+          },
+          "strokeColor": "#1E3A8A",
+          "fillColor": "none",
+          "strokeWidth": 3
+        },
+        {
+          "id": "satellitePoint",
+          "role": "dataPoint",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "square",
+            "x": 0,
+            "y": 10,
+            "size": 6
+          },
+          "strokeColor": "#1E3A8A",
+          "fillColor": "#1E3A8A",
+          "strokeWidth": 2
+        },
+        {
+          "id": "humanPoint",
+          "role": "dataPoint",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "square",
+            "x": 33,
+            "y": 30,
+            "size": 6
+          },
+          "strokeColor": "#059669",
+          "fillColor": "#059669",
+          "strokeWidth": 2
+        },
+        {
+          "id": "lunarPoint",
+          "role": "dataPoint",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "square",
+            "x": 100,
+            "y": 100,
+            "size": 8
+          },
+          "strokeColor": "#6D28D9",
+          "fillColor": "#6D28D9",
+          "strokeWidth": 3
+        }
+      ],
+      "labels": [
+        {
+          "id": "pLabel1",
+          "text": "Sputnik: Basic orbital mechanics",
+          "targetAnchorId": "satellitePoint",
+          "preferredSide": "left",
+          "isMath": false
+        },
+        {
+          "id": "pLabel2",
+          "text": "Vostok: Human life support",
+          "targetAnchorId": "humanPoint",
+          "preferredSide": "left",
+          "isMath": false
+        },
+        {
+          "id": "pLabel3",
+          "text": "Apollo 11: Lunar landing capability",
+          "targetAnchorId": "lunarPoint",
+          "preferredSide": "right",
+          "isMath": false
+        }
+      ]
+    }
+  ],
+  "handwrittenNotes": [
+    "1. Sputnik's beeping signal marked humanity's entry into the space age",
+    "2. Yuri Gagarin's flight proved humans could survive launch and reentry",
+    "3. Gemini missions developed rendezvous and EVA skills needed for Apollo",
+    "4. Apollo 11 required unprecedented computing power (Apollo Guidance Computer)",
+    "5. The 12-year span shows rapid acceleration in space technology",
+    "6. Cold War competition drove unprecedented innovation speed"
+  ],
+  "marginDoodle": "Rocket trajectory with Earth and Moon",
+  "clarification": {
+    "question": "Which milestone represents the most significant technological leap?",
+    "options": [
+      "Sputnik 1 - First satellite",
+      "Vostok 1 - First human spaceflight",
+      "Apollo 11 - First Moon landing",
+      "All represent equal leaps"
+    ]
+  }
+}

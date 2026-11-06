@@ -1,0 +1,270 @@
+{
+  "title": "Prime Number Detection Flowchart",
+  "subtitle": "Decision Feedback Loop for Primality Testing",
+  "domain": "Computer Science / Mathematics",
+  "layout": "horizontal-split",
+  "panels": [
+    {
+      "id": "flowchart",
+      "title": "Flowchart Logic",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 0,
+        "xMax": 100,
+        "yMin": 0,
+        "yMax": 60,
+        "xUnit": "steps",
+        "yUnit": "decision points"
+      },
+      "entities": [
+        {
+          "id": "start",
+          "role": "entryPoint",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "ellipse",
+            "width": 12,
+            "height": 8
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "#E5E7EB",
+          "strokeWidth": 1.5
+        },
+        {
+          "id": "input",
+          "role": "process",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "rectangle",
+            "width": 18,
+            "height": 6
+          },
+          "strokeColor": "#1E3A8A",
+          "fillColor": "#DBEAFE",
+          "strokeWidth": 1.5
+        },
+        {
+          "id": "checkTwo",
+          "role": "decision",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "diamond",
+            "width": 14,
+            "height": 10
+          },
+          "strokeColor": "#C45E3B",
+          "fillColor": "#FEF3C7",
+          "strokeWidth": 1.5
+        },
+        {
+          "id": "divisorInit",
+          "role": "process",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "rectangle",
+            "width": 18,
+            "height": 6
+          },
+          "strokeColor": "#1E3A8A",
+          "fillColor": "#DBEAFE",
+          "strokeWidth": 1.5
+        },
+        {
+          "id": "checkDivisor",
+          "role": "decision",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "diamond",
+            "width": 14,
+            "height": 10
+          },
+          "strokeColor": "#C45E3B",
+          "fillColor": "#FEF3C7",
+          "strokeWidth": 1.5
+        },
+        {
+          "id": "increment",
+          "role": "process",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "rectangle",
+            "width": 18,
+            "height": 6
+          },
+          "strokeColor": "#1E3A8A",
+          "fillColor": "#DBEAFE",
+          "strokeWidth": 1.5
+        },
+        {
+          "id": "primeOutput",
+          "role": "process",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "rectangle",
+            "width": 18,
+            "height": 6
+          },
+          "strokeColor": "#059669",
+          "fillColor": "#D1FAE5",
+          "strokeWidth": 1.5
+        },
+        {
+          "id": "notPrimeOutput",
+          "role": "process",
+          "generator": "shapePolygon",
+          "params": {
+            "shape": "rectangle",
+            "width": 18,
+            "height": 6
+          },
+          "strokeColor": "#6D28D9",
+          "fillColor": "#EDE9FE",
+          "strokeWidth": 1.5
+        },
+        {
+          "id": "feedbackLoop",
+          "role": "feedbackPath",
+          "generator": "segmentedTubeAlongPath",
+          "params": {
+            "path": "checkDivisor → increment → checkDivisor"
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "#FFFFFF",
+          "strokeWidth": 1
+        }
+      ],
+      "labels": [
+        {
+          "id": "startLabel",
+          "text": "Start",
+          "targetAnchorId": "start.center",
+          "preferredSide": "bottom",
+          "isMath": false
+        },
+        {
+          "id": "inputLabel",
+          "text": "Input n",
+          "targetAnchorId": "input.center",
+          "preferredSide": "bottom",
+          "isMath": false
+        },
+        {
+          "id": "checkTwoLabel",
+          "text": "n < 2?",
+          "targetAnchorId": "checkTwo.center",
+          "preferredSide": "bottom",
+          "isMath": true
+        },
+        {
+          "id": "divisorInitLabel",
+          "text": "d = 2",
+          "targetAnchorId": "divisorInit.center",
+          "preferredSide": "bottom",
+          "isMath": true
+        },
+        {
+          "id": "checkDivisorLabel",
+          "text": "d² ≤ n?",
+          "targetAnchorId": "checkDivisor.center",
+          "preferredSide": "bottom",
+          "isMath": true
+        },
+        {
+          "id": "incrementLabel",
+          "text": "d++",
+          "targetAnchorId": "increment.center",
+          "preferredSide": "bottom",
+          "isMath": true
+        },
+        {
+          "id": "primeLabel",
+          "text": "Prime",
+          "targetAnchorId": "primeOutput.center",
+          "preferredSide": "bottom",
+          "isMath": false
+        },
+        {
+          "id": "notPrimeLabel",
+          "text": "Not Prime",
+          "targetAnchorId": "notPrimeOutput.center",
+          "preferredSide": "bottom",
+          "isMath": false
+        }
+      ]
+    },
+    {
+      "id": "functionPlot",
+      "title": "Algorithm Complexity",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 0,
+        "xMax": 100,
+        "yMin": 0,
+        "yMax": 100,
+        "xUnit": "n (input)",
+        "yUnit": "operations"
+      },
+      "entities": [
+        {
+          "id": "plot",
+          "role": "curve",
+          "generator": "functionPlot",
+          "params": {
+            "type": "sqrt",
+            "color": "#1E3A8A"
+          },
+          "strokeColor": "#1E3A8A",
+          "fillColor": "#DBEAFE",
+          "strokeWidth": 2
+        },
+        {
+          "id": "linearBound",
+          "role": "reference",
+          "generator": "functionPlot",
+          "params": {
+            "type": "linear",
+            "slope": 0.5,
+            "intercept": 0,
+            "color": "#6D28D9"
+          },
+          "strokeColor": "#6D28D9",
+          "fillColor": "#EDE9FE",
+          "strokeWidth": 1
+        }
+      ],
+      "labels": [
+        {
+          "id": "sqrtLabel",
+          "text": "O(√n)",
+          "targetAnchorId": "plot.peak",
+          "preferredSide": "top",
+          "isMath": true
+        },
+        {
+          "id": "linearLabel",
+          "text": "O(n)",
+          "targetAnchorId": "linearBound.end",
+          "preferredSide": "bottom",
+          "isMath": true
+        }
+      ]
+    }
+  ],
+  "handwrittenNotes": [
+    "1. Trial division up to √n minimizes checks",
+    "2. Feedback loop increments divisor until d² > n",
+    "3. Early exit on finding any divisor",
+    "4. Special case: n < 2 automatically non-prime",
+    "5. Complexity: O(√n) time, O(1) space",
+    "6. Loop invariant: d always starts at 2"
+  ],
+  "marginDoodle": "d² ≤ n check",
+  "clarification": {
+    "question": "Should the flowchart include 2 as a special case?",
+    "options": [
+      "Yes, handle 2 explicitly",
+      "No, let d=2 catch it",
+      "Add separate even/odd branch"
+    ]
+  }
+}

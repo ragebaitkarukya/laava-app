@@ -20,7 +20,7 @@ function createPRNG(seed: number = 42) {
 
 /**
  * 1. branchingTree: Generates an organic or hierarchical branching structure.
- * Used for: dendrite arbors, vascular trees, decision trees, lightning, river deltas.
+ * Used for: hierarchical branching systems, bifurcating networks, search trees, lightning, river deltas.
  */
 export function generateBranchingTree(
   start: { x: number; y: number },
@@ -88,7 +88,7 @@ export function generateBranchingTree(
 
 /**
  * 2. closedOrganicBlob: Generates a smooth, closed organic perimeter.
- * Used for: soma/cell bodies, organelles, amoeba silhouettes, irregular blobs.
+ * Used for: organic contours, irregular lobes, cross-sectional boundaries, closed curves.
  */
 export function generateClosedOrganicBlob(
   center: { x: number; y: number },
@@ -147,7 +147,7 @@ export function generateClosedOrganicBlob(
 
 /**
  * 3. segmentedTubeAlongPath: Generates segmented rounded sheaths along a guide curve.
- * Used for: myelinated axon segments, sausage chains, segmented worm bodies, beaded structures.
+ * Used for: segmented conduits, continuous beadings, chain structures, modular pipelines.
  */
 export function generateSegmentedTubeAlongPath(
   pathPoints: { x: number; y: number }[],
@@ -160,14 +160,19 @@ export function generateSegmentedTubeAlongPath(
   const nodeGaps: SceneAnchor[] = [];
   const segmentAnchors: SceneAnchor[] = [];
 
+  const validPoints = (pathPoints || []).filter((p) => p && typeof p.x === 'number' && typeof p.y === 'number');
+  if (validPoints.length < 2) {
+    return { paths, nodeGaps, segmentAnchors };
+  }
+
   // Compute cumulative length along path points
   const segments: { p1: { x: number; y: number }; p2: { x: number; y: number }; len: number }[] = [];
   let totalPathLen = 0;
-  for (let i = 0; i < pathPoints.length - 1; i++) {
-    const dx = pathPoints[i + 1].x - pathPoints[i].x;
-    const dy = pathPoints[i + 1].y - pathPoints[i].y;
+  for (let i = 0; i < validPoints.length - 1; i++) {
+    const dx = validPoints[i + 1].x - validPoints[i].x;
+    const dy = validPoints[i + 1].y - validPoints[i].y;
     const len = Math.hypot(dx, dy);
-    segments.push({ p1: pathPoints[i], p2: pathPoints[i + 1], len });
+    segments.push({ p1: validPoints[i], p2: validPoints[i + 1], len });
     totalPathLen += len;
   }
 
@@ -223,7 +228,7 @@ export function generateSegmentedTubeAlongPath(
 
     currentDist += segmentLength;
 
-    // Node gap between segments (e.g. Node of Ranvier)
+    // Inter-segment boundary gap anchor
     if (currentDist + gapLength <= totalPathLen) {
       const gapInfo = getPointAndTangentAtDistance(currentDist + gapLength / 2);
       nodeGaps.push({
@@ -365,10 +370,18 @@ export function generateFunctionPlot(
  * 5. dimensionLine: Generates calibrated dimension guides with ticks and arrows.
  */
 export function generateDimensionLine(
-  start: { x: number; y: number },
-  end: { x: number; y: number },
-  offset: number = 20
+  startInput: { x?: number; y?: number } | [number, number] | any = { x: 50, y: 50 },
+  endInput: { x?: number; y?: number } | [number, number] | any = { x: 150, y: 50 },
+  offsetInput: number = 20
 ): { linePath: string; extensionPaths: string[]; midAnchor: SceneAnchor } {
+  const sx = Array.isArray(startInput) ? (Number(startInput[0]) || 50) : (Number(startInput?.x) || 50);
+  const sy = Array.isArray(startInput) ? (Number(startInput[1]) || 50) : (Number(startInput?.y) || 50);
+  const ex = Array.isArray(endInput) ? (Number(endInput[0]) || 150) : (Number(endInput?.x) || 150);
+  const ey = Array.isArray(endInput) ? (Number(endInput[1]) || 50) : (Number(endInput?.y) || 50);
+  const offset = Number(offsetInput) || 20;
+  const start = { x: sx, y: sy };
+  const end = { x: ex, y: ey };
+
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const len = Math.hypot(dx, dy) || 1;
@@ -398,11 +411,21 @@ export function generateDimensionLine(
  * 6. angleArc: Generates precise circular arc between two rays.
  */
 export function generateAngleArc(
-  vertex: { x: number; y: number },
-  armA: { x: number; y: number },
-  armB: { x: number; y: number },
-  radius: number = 24
+  vertexInput: { x?: number; y?: number } | [number, number] | any = { x: 100, y: 100 },
+  armAInput: { x?: number; y?: number } | [number, number] | any = { x: 150, y: 100 },
+  armBInput: { x?: number; y?: number } | [number, number] | any = { x: 100, y: 150 },
+  radiusInput: number = 24
 ): { arcPath: string; bisectorAnchor: SceneAnchor } {
+  const vx = Array.isArray(vertexInput) ? (Number(vertexInput[0]) || 100) : (Number(vertexInput?.x) || 100);
+  const vy = Array.isArray(vertexInput) ? (Number(vertexInput[1]) || 100) : (Number(vertexInput?.y) || 100);
+  const ax = Array.isArray(armAInput) ? (Number(armAInput[0]) || 150) : (Number(armAInput?.x) || 150);
+  const ay = Array.isArray(armAInput) ? (Number(armAInput[1]) || 100) : (Number(armAInput?.y) || 100);
+  const bx = Array.isArray(armBInput) ? (Number(armBInput[0]) || 100) : (Number(armBInput?.x) || 100);
+  const by = Array.isArray(armBInput) ? (Number(armBInput[1]) || 150) : (Number(armBInput?.y) || 150);
+  const radius = Number(radiusInput) || 24;
+  const vertex = { x: vx, y: vy };
+  const armA = { x: ax, y: ay };
+  const armB = { x: bx, y: by };
   const a1 = Math.atan2(armA.y - vertex.y, armA.x - vertex.x);
   const a2 = Math.atan2(armB.y - vertex.y, armB.x - vertex.x);
 
@@ -432,12 +455,19 @@ export function generateAngleArc(
  * 7. gear: Generates mechanical gear teeth.
  */
 export function generateGear(
-  center: { x: number; y: number },
-  radius: number = 40,
-  teeth: number = 8,
-  toothDepth: number = 8,
-  holeRadius: number = 10
+  centerInput: { x?: number; y?: number } | [number, number] | any = { x: 100, y: 100 },
+  radiusInput: number = 40,
+  teethInput: number = 8,
+  toothDepthInput: number = 8,
+  holeRadiusInput: number = 10
 ): { path: string; centerAnchor: SceneAnchor } {
+  const cx = Array.isArray(centerInput) ? (Number(centerInput[0]) || 100) : (Number(centerInput?.x) || 100);
+  const cy = Array.isArray(centerInput) ? (Number(centerInput[1]) || 100) : (Number(centerInput?.y) || 100);
+  const radius = Number(radiusInput) || 40;
+  const teeth = Math.max(3, Number(teethInput) || 8);
+  const toothDepth = Number(toothDepthInput) || 8;
+  const holeRadius = Math.max(0, Number(holeRadiusInput) || 0);
+
   let d = '';
   const totalSteps = teeth * 4;
   const angleStep = (Math.PI * 2) / totalSteps;
@@ -446,8 +476,8 @@ export function generateGear(
     const angle = i * angleStep;
     const isTooth = i % 4 === 1 || i % 4 === 2;
     const r = isTooth ? radius + toothDepth : radius;
-    const x = center.x + r * Math.cos(angle);
-    const y = center.y + r * Math.sin(angle);
+    const x = cx + r * Math.cos(angle);
+    const y = cy + r * Math.sin(angle);
     if (i === 0) d += `M ${x.toFixed(1)} ${y.toFixed(1)}`;
     else d += ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
   }
@@ -455,21 +485,29 @@ export function generateGear(
 
   // Inner shaft hole
   if (holeRadius > 0) {
-    d += ` M ${(center.x - holeRadius).toFixed(1)} ${center.y.toFixed(1)} A ${holeRadius} ${holeRadius} 0 1 0 ${(center.x + holeRadius).toFixed(1)} ${center.y.toFixed(1)} A ${holeRadius} ${holeRadius} 0 1 0 ${(center.x - holeRadius).toFixed(1)} ${center.y.toFixed(1)} Z`;
+    d += ` M ${(cx - holeRadius).toFixed(1)} ${cy.toFixed(1)} A ${holeRadius} ${holeRadius} 0 1 0 ${(cx + holeRadius).toFixed(1)} ${cy.toFixed(1)} A ${holeRadius} ${holeRadius} 0 1 0 ${(cx - holeRadius).toFixed(1)} ${cy.toFixed(1)} Z`;
   }
 
-  return { path: d, centerAnchor: { id: 'gear.center', x: center.x, y: center.y } };
+  return { path: d, centerAnchor: { id: 'gear.center', x: cx, y: cy } };
 }
 
 /**
  * 8. coil: Generates an electrical inductor or spring coil.
  */
 export function generateCoil(
-  start: { x: number; y: number },
-  end: { x: number; y: number },
-  turns: number = 5,
-  radius: number = 12
+  startInput: { x?: number; y?: number } | any = { x: 50, y: 50 },
+  endInput: { x?: number; y?: number } | any = { x: 150, y: 50 },
+  turnsInput: number = 5,
+  radiusInput: number = 12
 ): { path: string; anchors: SceneAnchor[] } {
+  const sx = Number(startInput?.x) || 50;
+  const sy = Number(startInput?.y) || 50;
+  const ex = Number(endInput?.x) || 150;
+  const ey = Number(endInput?.y) || 50;
+  const turns = Math.max(1, Number(turnsInput) || 5);
+  const radius = Number(radiusInput) || 12;
+  const start = { x: sx, y: sy };
+  const end = { x: ex, y: ey };
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const len = Math.hypot(dx, dy) || 1;

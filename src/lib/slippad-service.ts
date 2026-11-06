@@ -7,6 +7,10 @@
 
 import { FREELLMAPI_CONFIG } from './freellmapi';
 import { ScreenScanResult } from './screen-scanner';
+import { generateIllustrationPlan, compilePlanToSceneGraph, USE_SCENE_GRAPH_ENGINE } from './drawing-engine/planner.ts';
+import { validateLayerA } from './drawing-engine/validator.ts';
+import { generateDomainExpertChecklist } from './drawing-engine/domain-expert.ts';
+import type { SceneGraph } from './drawing-engine/types.ts';
 
 export interface DiagramNode {
   id: string;
@@ -41,6 +45,7 @@ export interface SlipPadContent {
   clarification?: ClarificationOption | null;
   marginDoodle?: string;
   dateStr: string;
+  sceneGraph?: SceneGraph;
 }
 
 const SLIPPAD_PROMPT = `
@@ -152,11 +157,11 @@ PHYSICS / ENGINEERING
 
 CHEMISTRY / BIOLOGY
 - Molecules: correct bond angles (e.g. tetrahedral ~109.5° drawn in wedge/dash notation, water ~104.5°, benzene hexagon with 120° angles), correct atom labels and bond orders. Reaction schemes: arrows with conditions on top. Energy profile diagrams: curve with labeled reactants, products, activation energy, ΔH.
-- Biology: labeled cell/organelle sketches, pathways as flow arrows, cycles as closed loops with directional arrows. Keep anatomical relationships correct; label only what you are sure of.
+- Biology: labeled anatomical and biological sketches, pathways as flow arrows, cycles as closed loops with directional arrows. Keep structural relationships correct; label only what you are sure of.
 
 COMPUTER SCIENCE / ALGORITHMS / SYSTEMS
 - Flowcharts: standard shapes (rounded rect = start/end, rectangle = process, diamond = decision, parallelogram = input/output). Flow top-to-bottom or left-to-right on a grid with consistent spacing (e.g. 140px x 90px). Every decision diamond has exactly two labeled exits (Yes/No or True/False). No dangling arrows; every node reachable and every path terminates. Arrows are orthogonal where possible and never cross through nodes; route around them.
-- Data structures: trees with computed level spacing and centered children, linked lists with pointer arrows, arrays as adjacent cells with index labels beneath, graphs with labeled nodes/weights, stacks/queues with push/pop direction.
+- Data structures: trees with computed level spacing and centered children, linked lists with pointer arrows, arrays as contiguous slots with index labels beneath, graphs with labeled nodes/weights, stacks/queues with push/pop direction.
 - Algorithm traces: show state at a key step with highlighted elements, not a full execution.
 - Architecture/sequence diagrams: boxes for components, labeled arrows for calls/data, dashed arrows for async/return, lifelines as dashed vertical lines.
 - Complexity: if relevant, a small growth-curve comparison (O(1), O(log n), O(n), O(n log n), O(n²)) plotted from computed points.
@@ -261,6 +266,34 @@ export async function generateSlipPadContent(
 
   const userQuery = userPrompt || 'Explain the active concept on screen with a clear diagram and handwritten notes.';
   console.log('[SlipPad] generateSlipPadContent invoked. Query:', userQuery);
+
+  if (USE_SCENE_GRAPH_ENGINE) {
+    try {
+      console.log('[SlipPad] Invoking Independent Domain Expert Stage...');
+      const expertChecklist = await generateDomainExpertChecklist(userQuery, 'college / technical', signal).catch(() => undefined);
+      console.log('[SlipPad] Invoking Two-Stage SceneGraph Engine (Phase 3 & 4)...');
+      const plan = await generateIllustrationPlan(userQuery, scanContext, signal);
+      const { scene, compiledSvg } = compilePlanToSceneGraph(plan);
+      const layerAResult = validateLayerA(scene, { expertChecklist });
+
+      return {
+        title: plan.title || 'Concept Notes',
+        subtitle: plan.subtitle || '',
+        contextTag: plan.domain || contextTag,
+        diagramType: 'svg-sketch',
+        sketchSvg: compiledSvg,
+        nodes: [],
+        arrows: [],
+        handwrittenNotes: plan.handwrittenNotes || [],
+        clarification: plan.clarification || null,
+        marginDoodle: plan.marginDoodle || '',
+        dateStr,
+        sceneGraph: layerAResult.repairedScene,
+      };
+    } catch (engineErr) {
+      console.warn('[SlipPad] SceneGraph engine failed, falling back to legacy prompt:', engineErr);
+    }
+  }
 
   const res = await fetch(`${FREELLMAPI_CONFIG.baseUrl}/chat/completions`, {
     method: 'POST',

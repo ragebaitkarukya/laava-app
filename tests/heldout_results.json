@@ -1,0 +1,93 @@
+[
+  {
+    "subject": "kidney-nephron",
+    "expertChecklistCount": 6,
+    "oldOverlaps": 5,
+    "newOverlaps": 4,
+    "oldClipped": 3,
+    "newClipped": 0,
+    "oldCoverage": 83,
+    "newCoverage": 100,
+    "oldDefects": "5 overlaps; 3 clipped labels",
+    "newDefects": "4 overlaps",
+    "png": "heldout_kidney-nephron_comparison.png"
+  },
+  {
+    "subject": "dna-replication-fork",
+    "expertChecklistCount": 8,
+    "oldOverlaps": 0,
+    "newOverlaps": 0,
+    "oldClipped": 5,
+    "newClipped": 0,
+    "oldCoverage": 100,
+    "newCoverage": 100,
+    "oldDefects": "5 clipped labels",
+    "newDefects": "Clean",
+    "png": "heldout_dna-replication-fork_comparison.png"
+  },
+  {
+    "subject": "rc-filter-frequency",
+    "expertChecklistCount": 8,
+    "oldOverlaps": 2,
+    "newOverlaps": 0,
+    "oldClipped": 12,
+    "newClipped": 0,
+    "oldCoverage": 50,
+    "newCoverage": 100,
+    "oldDefects": "2 overlaps; 12 clipped labels; low coverage (50%)",
+    "newDefects": "Clean",
+    "png": "heldout_rc-filter-frequency_comparison.png"
+  },
+  {
+    "subject": "projectile-motion",
+    "expertChecklistCount": 7,
+    "oldOverlaps": 0,
+    "newOverlaps": 0,
+    "oldClipped": 1,
+    "newClipped": 0,
+    "oldCoverage": 14,
+    "newCoverage": 100,
+    "oldDefects": "1 clipped labels; low coverage (14%)",
+    "newDefects": "Clean",
+    "png": "heldout_projectile-motion_comparison.png"
+  },
+  {
+    "subject": "tcp-handshake",
+    "expertChecklistCount": 8,
+    "oldOverlaps": 0,
+    "newOverlaps": 0,
+    "oldClipped": 0,
+    "newClipped": 0,
+    "oldCoverage": 0,
+    "newCoverage": 88,
+    "oldDefects": "low coverage (0%)",
+    "newDefects": "missing: Acknowledgment number field displayed for each segment",
+    "png": "heldout_tcp-handshake_comparison.png"
+  },
+  {
+    "subject": "simple-pendulum-fbd",
+    "expertChecklistCount": 7,
+    "oldOverlaps": 0,
+    "newOverlaps": 0,
+    "oldClipped": 0,
+    "newClipped": 0,
+    "oldCoverage": 43,
+    "newCoverage": 100,
+    "oldDefects": "low coverage (43%)",
+    "newDefects": "Clean",
+    "png": "heldout_simple-pendulum-fbd_comparison.png"
+  },
+  {
+    "subject": "bacterial-cell",
+    "expertChecklistCount": 6,
+    "oldOverlaps": 0,
+    "newOverlaps": 0,
+    "oldClipped": 1,
+    "newClipped": 0,
+    "oldCoverage": 100,
+    "newCoverage": 100,
+    "oldDefects": "1 clipped labels",
+    "newDefects": "Clean",
+    "png": "heldout_bacterial-cell_comparison.png"
+  }
+]

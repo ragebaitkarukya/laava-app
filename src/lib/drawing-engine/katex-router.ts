@@ -1,13 +1,24 @@
 /**
- * Laava Hybrid Math Router (Decision 3)
+ * Laava Hybrid Math Router (Decision 3 & Item 8)
  * 
  * - Simple expressions (variables, single powers, simple equations):
  *   Routed to authentic cursive/print handwriting with Unicode conversion and stroke animation.
  * - Complex expressions (fractions, integrals, matrices, nested roots, summations):
- *   Routed to KaTeX HTML/SVG math rendering with clean fade-in reveal.
+ *   Routed to pure SVG vector paths (zero HTML, zero foreignObject) so it rasterizes reliably
+ *   in canvas snapshots, Layer B vision analysis, and exports without headless security drops.
  */
 
-import katex from 'katex';
+import { mathjax } from 'mathjax-full/js/mathjax.js';
+import { TeX } from 'mathjax-full/js/input/tex.js';
+import { SVG } from 'mathjax-full/js/output/svg.js';
+import { liteAdaptor } from 'mathjax-full/js/adaptors/liteAdaptor.js';
+import { RegisterHTMLHandler } from 'mathjax-full/js/handlers/html.js';
+
+const adaptor = liteAdaptor();
+RegisterHTMLHandler(adaptor);
+const tex = new TeX({ packages: ['base', 'ams'] });
+const svg = new SVG({ fontCache: 'local' });
+const mathDoc = mathjax.document('', { InputJax: tex, OutputJax: svg });
 
 export interface MathRenderResult {
   isComplex: boolean;
@@ -15,6 +26,7 @@ export interface MathRenderResult {
   unicodeText: string;
   approxWidth: number;
   approxHeight: number;
+  pureSvgSnippet?: string; // Pure SVG <g> with vector paths (zero foreignObject, zero HTML)
 }
 
 // Map common LaTeX sub/superscripts to Unicode characters
@@ -31,12 +43,11 @@ const UNICODE_SUBS_SUPS: Record<string, string> = {
 
 /**
  * Detects if a mathematical expression contains nested or 2D structural math
- * requiring full KaTeX typeset layout.
+ * requiring full 2D typeset layout.
  */
 export function isComplexMath(expr: string): boolean {
   if (!expr || typeof expr !== 'string') return false;
   
-  // Patterns requiring full 2D KaTeX typography
   const complexPatterns = [
     /\\frac\{/,
     /\\dfrac\{/,
@@ -50,6 +61,41 @@ export function isComplexMath(expr: string): boolean {
   ];
 
   return complexPatterns.some(pattern => pattern.test(expr));
+}
+
+/**
+ * Converts LaTeX formula to pure SVG paths (no HTML, no foreignObject)
+ */
+export function renderLatexToPureSvg(latexExpr: string, x = 0, y = 0, fontSize = 14): {
+  svgSnippet: string;
+  w: number;
+  h: number;
+  containsForeignObject: boolean;
+  containsHtml: boolean;
+} {
+  const node = mathDoc.convert(latexExpr, { display: false });
+  const rawSvg = adaptor.innerHTML(node);
+
+  const wMatch = rawSvg.match(/width="([0-9.]+)ex"/);
+  const hMatch = rawSvg.match(/height="([0-9.]+)ex"/);
+  const exToPx = fontSize * 0.45;
+  const w = wMatch ? parseFloat(wMatch[1]) * exToPx : 40;
+  const h = hMatch ? parseFloat(hMatch[1]) * exToPx : 20;
+
+  const innerContent = rawSvg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  const svgSnippet = `
+    <g transform="translate(${x}, ${y - h * 0.7}) scale(${fontSize / 1000})">
+      ${innerContent}
+    </g>
+  `.trim();
+
+  return {
+    svgSnippet,
+    w,
+    h,
+    containsForeignObject: rawSvg.includes('foreignObject'),
+    containsHtml: /<div|<span/i.test(rawSvg),
+  };
 }
 
 /**
@@ -76,33 +122,25 @@ export function latexToUnicode(expr: string): string {
 }
 
 /**
- * Routes any mathematical label according to Decision 3
+ * Routes any mathematical label according to Decision 3 & Item 8
  */
 export function routeMathExpression(expr: string, fontSize: number = 14): MathRenderResult {
   const complex = isComplexMath(expr);
 
   if (complex) {
     try {
-      const renderedHtml = katex.renderToString(expr, {
-        displayMode: false,
-        throwOnError: false,
-        output: 'html'
-      });
-
-      // Approximate dimensions for complex math block
-      const charCount = expr.replace(/\\[a-zA-Z]+/g, 'X').length;
-      const approxWidth = Math.max(40, charCount * fontSize * 0.75);
-      const approxHeight = fontSize * 2.2; // Fractions and sums are taller
+      const pureSvg = renderLatexToPureSvg(expr, 0, 0, fontSize);
 
       return {
         isComplex: true,
-        htmlOrText: renderedHtml,
+        htmlOrText: pureSvg.svgSnippet,
+        pureSvgSnippet: pureSvg.svgSnippet,
         unicodeText: latexToUnicode(expr),
-        approxWidth,
-        approxHeight
+        approxWidth: pureSvg.w,
+        approxHeight: pureSvg.h,
       };
     } catch {
-      // Fallback to unicode
+      // Fallback
     }
   }
 
@@ -112,6 +150,6 @@ export function routeMathExpression(expr: string, fontSize: number = 14): MathRe
     htmlOrText: unicode,
     unicodeText: unicode,
     approxWidth: unicode.length * fontSize * 0.62,
-    approxHeight: fontSize * 1.2
+    approxHeight: fontSize * 1.2,
   };
 }

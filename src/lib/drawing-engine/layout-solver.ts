@@ -113,10 +113,12 @@ export function solveLabelPlacements(
 
   for (const label of labels) {
     const anchor = anchorsMap.get(label.targetAnchorId);
-    // If anchor is missing, create a fallback position inside the canvas
-    const ax = anchor ? anchor.x : 320;
-    const ay = anchor ? anchor.y : 200;
-    const anchorNormal = anchor?.normal || { dx: 0, dy: -1 };
+    // If anchor is missing or has invalid coordinates, create a fallback position inside the canvas
+    const ax = typeof anchor?.x === 'number' && !isNaN(anchor.x) ? anchor.x : 320;
+    const ay = typeof anchor?.y === 'number' && !isNaN(anchor.y) ? anchor.y : 200;
+    const anchorNormal = anchor?.normal && typeof anchor.normal.dx === 'number' && typeof anchor.normal.dy === 'number'
+      ? anchor.normal
+      : { dx: 0, dy: -1 };
 
     const fontSize = Math.max(12, label.fontSize || 14);
     const { w, h, mathResult } = measureTextBoundingBox(label.text, fontSize, label.isMath);
@@ -200,9 +202,13 @@ export function solveLabelPlacements(
           const targetX = dir.dx > 0 ? candidateBbox.minX - 3 : dir.dx < 0 ? candidateBbox.maxX + 3 : candX;
           const targetY = candY - h * 0.25;
 
-          // Clean elbow leader line
-          const midX = (ax + targetX) / 2;
-          leaderPath = `M ${ax.toFixed(1)} ${ay.toFixed(1)} L ${midX.toFixed(1)} ${ay.toFixed(1)} L ${targetX.toFixed(1)} ${targetY.toFixed(1)}`;
+          // Clean elbow leader line with defensive number coercion
+          const safeAx = Number(ax) || 0;
+          const safeAy = Number(ay) || 0;
+          const safeTargetX = Number(targetX) || safeAx;
+          const safeTargetY = Number(targetY) || safeAy;
+          const midX = (safeAx + safeTargetX) / 2;
+          leaderPath = `M ${safeAx.toFixed(1)} ${safeAy.toFixed(1)} L ${midX.toFixed(1)} ${safeAy.toFixed(1)} L ${safeTargetX.toFixed(1)} ${safeTargetY.toFixed(1)}`;
         }
 
         if (!bestCandidate || score < bestCandidate.score) {
@@ -220,6 +226,26 @@ export function solveLabelPlacements(
         }
       }
       if (bestCandidate && bestCandidate.score < 50) break;
+    }
+
+    if (!bestCandidate) {
+      const fallbackX = Math.min(viewBox.w - w - 10, Math.max(10, ax + 20));
+      const fallbackY = Math.min(viewBox.h - 10, Math.max(20, ay - 10));
+      const fallbackBbox = {
+        minX: fallbackX,
+        minY: fallbackY - h * 0.8,
+        maxX: fallbackX + w,
+        maxY: fallbackY + h * 0.2,
+        w,
+        h,
+      };
+      bestCandidate = {
+        x: fallbackX,
+        y: fallbackY,
+        textAnchor: 'start',
+        bbox: fallbackBbox,
+        score: 999,
+      };
     }
 
     if (bestCandidate) {

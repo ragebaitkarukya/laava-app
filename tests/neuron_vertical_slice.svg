@@ -1,0 +1,59 @@
+<svg viewBox='0 0 640 400' xmlns='http://www.w3.org/2000/svg' font-family='Segoe Print, Comic Sans MS, cursive, sans-serif'>
+  <defs>
+    <marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'>
+      <path d='M0 0 L10 5 L0 10 z' fill='#1F2937'/>
+    </marker>
+  </defs>
+  
+  <rect id='panel-frame-anatomy' x='16' y='46' width='321' height='338' rx='8' fill='none' stroke='#E5E0D8' stroke-width='1.2' stroke-dasharray='4 4'/>
+  <text id='panel-title-anatomy' x='28' y='64' font-size='12' font-weight='700' fill='#6B7280' letter-spacing='0.05em' text-transform='uppercase'>Neuron Anatomy</text>
+  <path id='soma' d='M 235.0 200.0 C 236.4 207.6, 239.4 219.6, 235.6 225.9 C 231.9 232.2, 220.1 236.8, 212.4 238.0 C 204.6 239.3, 196.9 235.7, 189.1 233.6 C 181.3 231.4, 169.9 230.6, 165.6 225.0 C 161.2 219.4, 162.8 208.2, 163.0 200.0 C 163.3 191.8, 162.9 182.7, 166.9 175.9 C 170.8 169.2, 179.2 162.4, 186.9 159.6 C 194.6 156.9, 206.4 156.0, 213.2 159.4 C 219.9 162.9, 223.7 173.4, 227.3 180.2 C 231.0 186.9, 233.6 192.4, 235.0 200.0 Z' stroke='#1F2937' stroke-width='2' fill='#E5E7EB' fill-opacity='0.5' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='dendrites' d='M 100.0 100.0 Q 119.7 96.5 140.0 100.0' stroke='#059669' stroke-width='2' fill='#D1FAE5' fill-opacity='0.5' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='dendrites' d='M 140.0 100.0 Q 153.0 92.7 167.3 88.2' stroke='#059669' stroke-width='2' fill='#D1FAE5' fill-opacity='0.5' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='dendrites' d='M 167.3 88.2 Q 173.7 81.0 179.9 73.6' stroke='#059669' stroke-width='2' fill='#D1FAE5' fill-opacity='0.5' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='dendrites' d='M 167.3 88.2 Q 177.1 83.8 187.0 79.7' stroke='#059669' stroke-width='2' fill='#D1FAE5' fill-opacity='0.5' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='dendrites' d='M 167.3 88.2 Q 176.9 87.3 186.6 89.0' stroke='#059669' stroke-width='2' fill='#D1FAE5' fill-opacity='0.5' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='dendrites' d='M 140.0 100.0 Q 154.3 104.1 167.1 112.3' stroke='#059669' stroke-width='2' fill='#D1FAE5' fill-opacity='0.5' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='dendrites' d='M 167.1 112.3 Q 177.2 111.3 187.3 110.6' stroke='#059669' stroke-width='2' fill='#D1FAE5' fill-opacity='0.5' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='dendrites' d='M 167.1 112.3 Q 172.2 121.1 180.1 127.9' stroke='#059669' stroke-width='2' fill='#D1FAE5' fill-opacity='0.5' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='nodes' d='M 207.0 200.0 C 207.3 201.5, 207.9 203.9, 207.1 205.2 C 206.4 206.4, 204.0 207.4, 202.5 207.6 C 200.9 207.9, 199.4 207.1, 197.8 206.7 C 196.3 206.3, 194.0 206.1, 193.1 205.0 C 192.2 203.9, 192.6 201.6, 192.6 200.0 C 192.7 198.4, 192.6 196.5, 193.4 195.2 C 194.2 193.8, 195.8 192.5, 197.4 191.9 C 198.9 191.4, 201.3 191.2, 202.6 191.9 C 204.0 192.6, 204.7 194.7, 205.5 196.0 C 206.2 197.4, 206.7 198.5, 207.0 200.0 Z' stroke='#C45E3B' stroke-width='2' fill='#FEF3C7' fill-opacity='0.5' stroke-linecap='round' stroke-linejoin='round' />
+  <rect id='panel-frame-voltage' x='351' y='46' width='273' height='338' rx='8' fill='none' stroke='#E5E0D8' stroke-width='1.2' stroke-dasharray='4 4'/>
+  <text id='panel-title-voltage' x='363' y='64' font-size='12' font-weight='700' fill='#6B7280' letter-spacing='0.05em' text-transform='uppercase'>Action Potential Voltage Trace</text>
+  <path id='plot' d='M 375.0 308.8 L 378.8 308.8 L 382.5 308.8 L 386.3 308.8 L 390.0 308.8 L 393.8 308.8 L 397.5 308.8 L 401.3 308.8 L 405.0 306.7 L 408.8 302.6 L 412.5 298.5 L 416.3 294.3 L 420.0 290.2 L 423.8 286.1 L 427.5 282.0 L 431.3 277.8 L 435.0 248.6 L 438.8 219.4 L 442.5 190.2 L 446.3 161.0 L 450.0 131.8 L 453.8 102.6 L 457.5 132.9 L 461.3 163.1 L 465.0 193.3 L 468.8 223.6 L 472.5 253.8 L 476.3 284.0 L 480.0 314.3 L 483.8 328.6 L 487.5 327.1 L 491.3 325.6 L 495.0 324.0 L 498.8 322.5 L 502.5 321.0 L 506.3 319.5 L 510.0 317.9 L 513.8 316.4 L 517.5 314.9 L 521.3 313.4 L 525.0 311.8 L 528.8 310.3 L 532.5 308.8 L 536.3 308.8 L 540.0 308.8 L 543.8 308.8 L 547.5 308.8 L 551.3 308.8 L 555.0 308.8 L 558.8 308.8 L 562.5 308.8 L 566.3 308.8 L 570.0 308.8 L 573.8 308.8 L 577.5 308.8 L 581.3 308.8 L 585.0 308.8 L 588.8 308.8 L 592.5 308.8 L 596.3 308.8 L 600.0 308.8' stroke='#C45E3B' stroke-width='3' fill='#FFE4E6' fill-opacity='0.5' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='plot' d='M 375 164.5 L 610.0 164.5' stroke='#9CA3AF' stroke-width='1.2' fill='none' fill-opacity='1' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='plot' d='M 375.0 350.0 L 375.0 72.0' stroke='#9CA3AF' stroke-width='1.2' fill='none' fill-opacity='1' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='plot' d='M 375.0 161.5 L 375.0 167.5' stroke='#9CA3AF' stroke-width='1.2' fill='none' fill-opacity='1' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='plot' d='M 431.3 161.5 L 431.3 167.5' stroke='#9CA3AF' stroke-width='1.2' fill='none' fill-opacity='1' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='plot' d='M 487.5 161.5 L 487.5 167.5' stroke='#9CA3AF' stroke-width='1.2' fill='none' fill-opacity='1' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='plot' d='M 543.8 161.5 L 543.8 167.5' stroke='#9CA3AF' stroke-width='1.2' fill='none' fill-opacity='1' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='plot' d='M 600.0 161.5 L 600.0 167.5' stroke='#9CA3AF' stroke-width='1.2' fill='none' fill-opacity='1' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='plot' d='M 372.0 308.8 L 378.0 308.8' stroke='#9CA3AF' stroke-width='1.2' fill='none' fill-opacity='1' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='plot' d='M 372.0 277.8 L 378.0 277.8' stroke='#9CA3AF' stroke-width='1.2' fill='none' fill-opacity='1' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='plot' d='M 372.0 164.5 L 378.0 164.5' stroke='#9CA3AF' stroke-width='1.2' fill='none' fill-opacity='1' stroke-linecap='round' stroke-linejoin='round' />
+  <path id='plot' d='M 372.0 102.6 L 378.0 102.6' stroke='#9CA3AF' stroke-width='1.2' fill='none' fill-opacity='1' stroke-linecap='round' stroke-linejoin='round' />
+
+  <text id='labelSoma' x='184.8982662981437' y='194.7143932043503' text-anchor='end' font-size='13' font-weight='600' fill='#1F2937' paint-order='stroke' stroke='#FAF7F0' stroke-width='3'>Soma (Cell Body)</text>
+  <text id='labelAxon' x='320' y='184' text-anchor='middle' font-size='13' font-weight='600' fill='#1F2937' paint-order='stroke' stroke='#FAF7F0' stroke-width='3'>Axon Hillock</text>
+  <text id='labelDendrites' x='320' y='216' text-anchor='middle' font-size='13' font-weight='600' fill='#1F2937' paint-order='stroke' stroke='#FAF7F0' stroke-width='3'>Dendrites</text>
+  <path d='M 320.0 200.0 L 346.8 200.0 L 373.6 175.9' stroke='#9CA3AF' stroke-width='1.2' stroke-dasharray='2 2' fill='none'/>
+  <circle cx='320' cy='200' r='2.5' fill='#C45E3B'/>
+  <text id='labelMyelin' x='376.631501381961' y='180.17897451631364' text-anchor='start' font-size='13' font-weight='600' fill='#1F2937' paint-order='stroke' stroke='#FAF7F0' stroke-width='3'>Myelinated Segment</text>
+  <path d='M 320.0 200.0 L 320.0 200.0 L 320.0 235.8' stroke='#9CA3AF' stroke-width='1.2' stroke-dasharray='2 2' fill='none'/>
+  <circle cx='320' cy='200' r='2.5' fill='#C45E3B'/>
+  <text id='labelNodes' x='320' y='240' text-anchor='middle' font-size='13' font-weight='600' fill='#1F2937' paint-order='stroke' stroke='#FAF7F0' stroke-width='3'>Nodes of Ranvier</text>
+  <path d='M 320.0 200.0 L 320.0 200.0 L 320.0 281.0' stroke='#9CA3AF' stroke-width='1.2' stroke-dasharray='2 2' fill='none'/>
+  <circle cx='320' cy='200' r='2.5' fill='#C45E3B'/>
+  <text id='labelResting' x='320' y='285' text-anchor='middle' font-size='13' font-weight='600' fill='#1F2937' paint-order='stroke' stroke='#FAF7F0' stroke-width='3'>Resting Potential (-70 mV)</text>
+  <path d='M 320.0 200.0 L 320.0 200.0 L 320.0 136.0' stroke='#9CA3AF' stroke-width='1.2' stroke-dasharray='2 2' fill='none'/>
+  <circle cx='320' cy='200' r='2.5' fill='#C45E3B'/>
+  <text id='labelThreshold' x='320' y='140' text-anchor='middle' font-size='13' font-weight='600' fill='#1F2937' paint-order='stroke' stroke='#FAF7F0' stroke-width='3'>Threshold (-55 mV)</text>
+  <path d='M 320.0 200.0 L 320.0 200.0 L 320.0 111.0' stroke='#9CA3AF' stroke-width='1.2' stroke-dasharray='2 2' fill='none'/>
+  <circle cx='320' cy='200' r='2.5' fill='#C45E3B'/>
+  <text id='labelDepolarization' x='320' y='115' text-anchor='middle' font-size='13' font-weight='600' fill='#1F2937' paint-order='stroke' stroke='#FAF7F0' stroke-width='3'>Depolarization</text>
+  <path d='M 320.0 200.0 L 281.4 200.0 L 242.8 167.9' stroke='#9CA3AF' stroke-width='1.2' stroke-dasharray='2 2' fill='none'/>
+  <circle cx='320' cy='200' r='2.5' fill='#C45E3B'/>
+  <text id='labelRepolarization' x='239.7720397088885' y='171.920213898111' text-anchor='end' font-size='13' font-weight='600' fill='#1F2937' paint-order='stroke' stroke='#FAF7F0' stroke-width='3'>Repolarization</text>
+  <path d='M 320.0 200.0 L 354.1 200.0 L 388.3 242.3' stroke='#9CA3AF' stroke-width='1.2' stroke-dasharray='2 2' fill='none'/>
+  <circle cx='320' cy='200' r='2.5' fill='#C45E3B'/>
+  <text id='labelHyperpolarization' x='391.26770738555416' y='246.3240098006102' text-anchor='start' font-size='13' font-weight='600' fill='#1F2937' paint-order='stroke' stroke='#FAF7F0' stroke-width='3'>Hyperpolarization</text>
+</svg>

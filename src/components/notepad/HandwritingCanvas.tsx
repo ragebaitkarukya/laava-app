@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { SlipPadContent, DiagramNode } from '../../lib/slippad-service';
 import { PenNib } from './PenNib';
 import { DynamicSvgSketch } from './DynamicSvgSketch';
-import { RotateCcw, FastForward } from 'lucide-react';
+import { RotateCcw, FastForward, HelpCircle, Undo2, Redo2, Sliders } from 'lucide-react';
 
 interface HandwritingCanvasProps {
   content: SlipPadContent;
@@ -67,6 +67,52 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
   // Ink Color
   const [inkColor, setInkColor] = useState<string>('#1E3A8A'); // Classic Fountain Blue
   const [isInstant, setIsInstant] = useState(false);
+
+  // Phase 6 Interactive Canvas State: Quiz mode, Scrubber, Undo/Redo & Tap-to-Edit
+  const [quizMode, setQuizMode] = useState(false);
+  const [showScrubber, setShowScrubber] = useState(false);
+  const [currentSvg, setCurrentSvg] = useState(content.sketchSvg || '');
+  const [undoStack, setUndoStack] = useState<{ description: string; undo: string; redo: string }[]>([]);
+  const [redoStack, setRedoStack] = useState<{ description: string; undo: string; redo: string }[]>([]);
+
+  useEffect(() => {
+    setCurrentSvg(content.sketchSvg || '');
+  }, [content.sketchSvg]);
+
+  const handleUpdateText = useCallback((oldText: string, newText: string) => {
+    setCurrentSvg((prevSvg) => {
+      const nextSvg = prevSvg.replace(new RegExp(`(<text[^>]*>)${oldText}(<\\/text>)`, 'g'), `$1${newText}$2`);
+      setUndoStack((prev) => [...prev, { description: `Rename "${oldText}" to "${newText}"`, undo: prevSvg, redo: nextSvg }]);
+      setRedoStack([]);
+      return nextSvg;
+    });
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const lastCmd = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((prev) => [...prev, lastCmd]);
+    setCurrentSvg(lastCmd.undo);
+  }, [undoStack]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    const nextCmd = redoStack[redoStack.length - 1];
+    setRedoStack((prev) => prev.slice(0, -1));
+    setUndoStack((prev) => [...prev, nextCmd]);
+    setCurrentSvg(nextCmd.redo);
+  }, [redoStack]);
+
+  const handleScrub = (val: number) => {
+    if (animTimerRef.current) cancelAnimationFrame(animTimerRef.current);
+    setIsAnimating(false);
+    setDiagramProgress(val);
+    setTitleChars(Math.floor(val * title.length));
+    setSubtitleChars(Math.floor(val * (subtitle?.length || 0)));
+    setStepsChars(handwrittenNotes.map((n) => Math.floor(val * n.length)));
+    setDoodleVisible(val >= 0.95);
+  };
 
   // Animation progress states
   const [titleChars, setTitleChars] = useState(autoPlay ? 0 : title.length);
@@ -327,6 +373,50 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
             ))}
           </div>
 
+          {/* Undo / Redo Buttons */}
+          {undoStack.length > 0 && (
+            <button
+              onClick={handleUndo}
+              title={`Undo: ${undoStack[undoStack.length - 1].description}`}
+              className="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-mono text-[#5C5346] hover:bg-black/5 cursor-pointer"
+            >
+              <Undo2 className="w-3 h-3" />
+            </button>
+          )}
+          {redoStack.length > 0 && (
+            <button
+              onClick={handleRedo}
+              title={`Redo: ${redoStack[redoStack.length - 1].description}`}
+              className="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-mono text-[#5C5346] hover:bg-black/5 cursor-pointer"
+            >
+              <Redo2 className="w-3 h-3" />
+            </button>
+          )}
+
+          {/* Quiz Mode (Layer Toggle) */}
+          <button
+            onClick={() => setQuizMode(!quizMode)}
+            title="Toggle Quiz Mode (Hide/Reveal Labels)"
+            className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono transition-colors cursor-pointer ${
+              quizMode ? 'bg-amber-100 text-amber-800 font-bold border border-amber-300' : 'text-[#5C5346] hover:bg-black/5'
+            }`}
+          >
+            <HelpCircle className="w-3 h-3" />
+            <span className="hidden sm:inline">Quiz</span>
+          </button>
+
+          {/* Step Scrubber Toggle */}
+          <button
+            onClick={() => setShowScrubber(!showScrubber)}
+            title="Toggle Step Scrubber"
+            className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono transition-colors cursor-pointer ${
+              showScrubber ? 'bg-black/10 text-black font-bold' : 'text-[#5C5346] hover:bg-black/5'
+            }`}
+          >
+            <Sliders className="w-3 h-3" />
+            <span className="hidden sm:inline">Scrub</span>
+          </button>
+
           {/* Replay Hand Drawing Button */}
           <button
             onClick={playAnimation}
@@ -350,6 +440,25 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
           )}
         </div>
       </div>
+
+      {/* Step Scrubber Slider Bar */}
+      {showScrubber && (
+        <div className="flex items-center gap-3 px-4 py-1.5 bg-black/[0.03] border-y border-black/5 animate-in fade-in duration-200">
+          <span className="text-[10px] font-mono text-neutral-500 shrink-0">Step Scrubber:</span>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={diagramProgress}
+            onChange={(e) => handleScrub(parseFloat(e.target.value))}
+            className="flex-1 h-1 bg-black/20 rounded-lg appearance-none cursor-pointer accent-[#1E3A8A]"
+          />
+          <span className="text-[10px] font-mono text-neutral-700 font-bold shrink-0">
+            {Math.round(diagramProgress * 100)}%
+          </span>
+        </div>
+      )}
 
       {/* ── 1. Hand-Lettered Main Title in Crisp Handwriting ── */}
       <div className="flex flex-col gap-1 pl-3 shrink-0">
@@ -397,10 +506,12 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
         {content.sketchSvg ? (
           /* Universal Dynamic AI SVG Sketch */
           <DynamicSvgSketch
-            svgMarkup={content.sketchSvg}
+            svgMarkup={currentSvg || content.sketchSvg}
             strokeProgress={diagramProgress}
             inkColor={inkColor}
             onPenPosition={handleSketchPenMove}
+            quizMode={quizMode}
+            onUpdateText={handleUpdateText}
           />
         ) : (
           /* General Procedural Flowchart Diagram with Animated Strokes */

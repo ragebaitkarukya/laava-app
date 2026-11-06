@@ -20,6 +20,7 @@
     "html-to-image": "^1.11.13",
     "katex": "^0.19.1",
     "lucide-react": "^0.475.0",
+    "mathjax-full": "^3.2.2",
     "motion": "^14.9.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

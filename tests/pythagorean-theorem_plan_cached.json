@@ -1,0 +1,346 @@
+{
+  "title": "Pythagorean Theorem Geometric Proof",
+  "subtitle": "Squares on sides and algebraic derivation",
+  "domain": "geometry",
+  "layout": "horizontal-split",
+  "panels": [
+    {
+      "id": "diagram",
+      "title": "Geometric Construction",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 0,
+        "xMax": 12,
+        "yMin": 0,
+        "yMax": 10,
+        "xUnit": "units",
+        "yUnit": "units"
+      },
+      "entities": [
+        {
+          "id": "triangle",
+          "role": "primary",
+          "generator": "closedOrganicBlob",
+          "params": {
+            "vertices": [
+              [
+                2,
+                2
+              ],
+              [
+                8,
+                2
+              ],
+              [
+                3,
+                7
+              ]
+            ],
+            "closed": true
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "#E5F2FF",
+          "strokeWidth": 2
+        },
+        {
+          "id": "squareA",
+          "role": "squareOnSideA",
+          "generator": "shapePolygon",
+          "params": {
+            "vertices": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                -2
+              ],
+              [
+                -2,
+                -2
+              ],
+              [
+                -2,
+                2
+              ]
+            ],
+            "closed": true
+          },
+          "strokeColor": "#C45E3B",
+          "fillColor": "#FFE5E5",
+          "strokeWidth": 2
+        },
+        {
+          "id": "squareB",
+          "role": "squareOnSideB",
+          "generator": "shapePolygon",
+          "params": {
+            "vertices": [
+              [
+                8,
+                2
+              ],
+              [
+                8,
+                7
+              ],
+              [
+                13,
+                7
+              ],
+              [
+                13,
+                2
+              ]
+            ],
+            "closed": true
+          },
+          "strokeColor": "#059669",
+          "fillColor": "#E5FFE5",
+          "strokeWidth": 2
+        },
+        {
+          "id": "squareC",
+          "role": "squareOnHypotenuse",
+          "generator": "shapePolygon",
+          "params": {
+            "vertices": [
+              [
+                3,
+                7
+              ],
+              [
+                8,
+                7
+              ],
+              [
+                13,
+                12
+              ],
+              [
+                8,
+                17
+              ],
+              [
+                3,
+                12
+              ]
+            ],
+            "closed": true
+          },
+          "strokeColor": "#1E3A8A",
+          "fillColor": "#E5E5FF",
+          "strokeWidth": 2
+        },
+        {
+          "id": "legA",
+          "role": "legA",
+          "generator": "segmentedTubeAlongPath",
+          "params": {
+            "path": [
+              [
+                2,
+                2
+              ],
+              [
+                8,
+                2
+              ]
+            ],
+            "segments": 1
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "#1F2937",
+          "strokeWidth": 3
+        },
+        {
+          "id": "legB",
+          "role": "legB",
+          "generator": "segmentedTubeAlongPath",
+          "params": {
+            "path": [
+              [
+                8,
+                2
+              ],
+              [
+                3,
+                7
+              ]
+            ],
+            "segments": 1
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "#1F2937",
+          "strokeWidth": 3
+        },
+        {
+          "id": "hypotenuse",
+          "role": "hypotenuseC",
+          "generator": "segmentedTubeAlongPath",
+          "params": {
+            "path": [
+              [
+                2,
+                2
+              ],
+              [
+                3,
+                7
+              ]
+            ],
+            "segments": 1
+          },
+          "strokeColor": "#1F2937",
+          "fillColor": "#1F2937",
+          "strokeWidth": 3
+        }
+      ],
+      "labels": [
+        {
+          "id": "labelA",
+          "text": "a",
+          "targetAnchorId": "legA.center",
+          "preferredSide": "bottom",
+          "isMath": true
+        },
+        {
+          "id": "labelB",
+          "text": "b",
+          "targetAnchorId": "legB.center",
+          "preferredSide": "right",
+          "isMath": true
+        },
+        {
+          "id": "labelC",
+          "text": "c",
+          "targetAnchorId": "hypotenuse.center",
+          "preferredSide": "top",
+          "isMath": true
+        },
+        {
+          "id": "labelSquareA",
+          "text": "a²",
+          "targetAnchorId": "squareA.center",
+          "preferredSide": "bottom",
+          "isMath": true
+        },
+        {
+          "id": "labelSquareB",
+          "text": "b²",
+          "targetAnchorId": "squareB.center",
+          "preferredSide": "top",
+          "isMath": true
+        },
+        {
+          "id": "labelSquareC",
+          "text": "c²",
+          "targetAnchorId": "squareC.center",
+          "preferredSide": "top",
+          "isMath": true
+        }
+      ]
+    },
+    {
+      "id": "formula",
+      "title": "Step-by-Step Derivation",
+      "coordinateSpace": "linear",
+      "domain": {
+        "xMin": 0,
+        "xMax": 10,
+        "yMin": 0,
+        "yMax": 8,
+        "xUnit": "step",
+        "yUnit": "value"
+      },
+      "entities": [
+        {
+          "id": "plot",
+          "role": "derivationPlot",
+          "generator": "functionPlot",
+          "params": {
+            "type": "step",
+            "points": [
+              [
+                1,
+                1,
+                "Area of square on a"
+              ],
+              [
+                2,
+                2,
+                "Area of square on b"
+              ],
+              [
+                3,
+                3,
+                "Sum: a² + b²"
+              ],
+              [
+                4,
+                4,
+                "Area of square on c"
+              ],
+              [
+                5,
+                5,
+                "Therefore: a² + b² = c²"
+              ]
+            ]
+          },
+          "strokeColor": "#6D28D9",
+          "fillColor": "#F3E8FF",
+          "strokeWidth": 2
+        }
+      ],
+      "labels": [
+        {
+          "id": "step1",
+          "text": "1. Area(a²) = a × a",
+          "targetAnchorId": "plot.point.1",
+          "preferredSide": "left",
+          "isMath": true
+        },
+        {
+          "id": "step2",
+          "text": "2. Area(b²) = b × b",
+          "targetAnchorId": "plot.point.2",
+          "preferredSide": "left",
+          "isMath": true
+        },
+        {
+          "id": "step3",
+          "text": "3. Total area = a² + b²",
+          "targetAnchorId": "plot.point.3",
+          "preferredSide": "left",
+          "isMath": true
+        },
+        {
+          "id": "step4",
+          "text": "4. Area(c²) = c × c",
+          "targetAnchorId": "plot.point.4",
+          "preferredSide": "left",
+          "isMath": true
+        },
+        {
+          "id": "step5",
+          "text": "5. ∴ a² + b² = c²",
+          "targetAnchorId": "plot.point.5",
+          "preferredSide": "left",
+          "isMath": true
+        }
+      ]
+    }
+  ],
+  "handwrittenNotes": [
+    "1. Right triangle with legs a, b and hypotenuse c",
+    "2. Squares constructed on each side",
+    "3. Area of square on leg a equals a²",
+    "4. Area of square on leg b equals b²",
+    "5. Area of square on hypotenuse c equals c²",
+    "6. Sum of smaller squares equals larger square: a² + b² = c²"
+  ],
+  "marginDoodle": "Right angle symbol at vertex",
+  "clarification": null
+}

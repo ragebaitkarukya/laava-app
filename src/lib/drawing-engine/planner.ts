@@ -85,10 +85,10 @@ Your job is to produce a rigorous, structured VISUAL PLAN for an illustration.
 - Accuracy beats decoration. A wrong diagram is worse than no diagram.
 - Never guess raw pixel coordinates for dense text labels. You declare WHAT to draw and semantic anchors; our layout engine places labels collision-free.
 - Generic technical primitives only (NEVER subject-named):
-  * "closedOrganicBlob": for cell bodies, organelle cross-sections, irregular lobes.
-  * "segmentedTubeAlongPath": for myelinated axons, pipelines, chains, segmented bodies.
-  * "branchingTree": for dendrites, vascular trees, search trees, fractal bifurcations.
-  * "functionPlot": for calibrated Cartesian curves (action potential, parabolas, supply/demand, sinusoids).
+  * "closedOrganicBlob": for irregular lobes, cross-sectional boundaries, organic perimeters.
+  * "segmentedTubeAlongPath": for modular segmented conduits, chains, sequential tubular sheaths.
+  * "branchingTree": for bifurcating networks, search trees, fractal trees, tributary distributions.
+  * "functionPlot": for calibrated Cartesian curves (waveforms, parabolas, supply/demand, sinusoids).
   * "shapePolygon": for triangles, geometric polygons, cards, flowchart nodes.
   * "angleArc": for geometric angles with bisectors.
   * "dimensionLine": for dimension lines with arrows.
@@ -126,7 +126,7 @@ Return ONLY a valid JSON object matching:
         {
           "id": string,
           "text": string,
-          "targetAnchorId": string, // snaps to e.g. "soma.center", "axon.nodeGap.0", "plot.peak"
+          "targetAnchorId": string, // snaps to e.g. "primary.center", "conduit.nodeGap.0", "plot.peak"
           "preferredSide": "top" | "bottom" | "left" | "right" | "auto",
           "isMath": boolean
         }
@@ -138,6 +138,41 @@ Return ONLY a valid JSON object matching:
   "clarification": { "question": string, "options": string[] } | null
 }
 `.trim();
+
+function extractFirstJsonObject(str: string): string {
+  const firstBrace = str.indexOf('{');
+  if (firstBrace === -1) return str;
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = firstBrace; i < str.length; i++) {
+    const char = str[i];
+    if (escape) {
+      escape = false;
+      continue;
+    }
+    if (char === '\\') {
+      escape = true;
+      continue;
+    }
+    if (char === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (!inString) {
+      if (char === '{') {
+        depth++;
+      } else if (char === '}') {
+        depth--;
+        if (depth === 0) {
+          return str.substring(firstBrace, i + 1);
+        }
+      }
+    }
+  }
+  const lastBrace = str.lastIndexOf('}');
+  return str.substring(firstBrace, lastBrace + 1);
+}
 
 /**
  * Stage 1: Generate semantic illustration plan from user query & screen context
@@ -166,16 +201,14 @@ export async function generateIllustrationPlan(
       max_tokens: 2500,
       temperature: 0.2,
     }),
-    signal,
+    signal: signal || AbortSignal.timeout(45000),
   });
 
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
 
   const json = await res.json();
   const raw = json.choices?.[0]?.message?.content?.trim() || '';
-  const firstBrace = raw.indexOf('{');
-  const lastBrace = raw.lastIndexOf('}');
-  const cleanJson = raw.substring(firstBrace, lastBrace + 1);
+  const cleanJson = extractFirstJsonObject(raw);
 
   return JSON.parse(cleanJson) as IllustrationPlan;
 }
@@ -183,17 +216,40 @@ export async function generateIllustrationPlan(
 /**
  * Stage 2: Compiles the semantic plan into a solved, collision-free SceneGraph
  */
-export function compilePlanToSceneGraph(plan: IllustrationPlan): {
+export function compilePlanToSceneGraph(rawPlan: IllustrationPlan | any): {
   scene: SceneGraph;
   compiledSvg: string;
   ndjsonActions: DrawingAction[];
 } {
+  let plan = { ...rawPlan };
+  if (!plan.panels && (plan.entities || plan.labels || plan.coordinateSpace)) {
+    plan = {
+      title: plan.title || 'Technical Illustration',
+      subtitle: plan.subtitle || '',
+      domain: typeof plan.domain === 'string' ? plan.domain : (plan.domain?.yUnit || 'Technical'),
+      layout: 'single',
+      panels: [
+        {
+          id: plan.id || 'main',
+          title: plan.title,
+          coordinateSpace: plan.coordinateSpace || 'pixel',
+          domain: plan.domain,
+          entities: plan.entities || [],
+          labels: plan.labels || [],
+        }
+      ],
+      handwrittenNotes: plan.handwrittenNotes || [],
+    };
+  } else if (!Array.isArray(plan.panels)) {
+    plan.panels = [];
+  }
+
   const viewBoxSize = { w: 640, h: 400 };
   const panelLayoutBoxes = computePanelLayout(plan.panels.length, viewBoxSize, plan.layout || 'horizontal-split');
 
   const scenePanels: ScenePanel[] = [];
   const ndjsonActions: DrawingAction[] = [
-    { action: 'setMetadata', title: plan.title, subtitle: plan.subtitle, domain: plan.domain }
+    { action: 'setMetadata', title: plan.title, subtitle: plan.subtitle, domain: typeof plan.domain === 'string' ? plan.domain : undefined }
   ];
 
   for (let i = 0; i < plan.panels.length; i++) {
@@ -201,7 +257,8 @@ export function compilePlanToSceneGraph(plan: IllustrationPlan): {
     const box = panelLayoutBoxes[i] || panelLayoutBoxes[0];
 
     const entities: SceneEntity[] = [];
-    for (const entSpec of pSpec.entities) {
+    const pEntities = Array.isArray(pSpec.entities) ? pSpec.entities : [];
+    for (const entSpec of pEntities) {
       // Adjust entity viewport coordinates if functionPlot
       const params = { ...entSpec.params };
       if (entSpec.generator === 'functionPlot' && !params.viewport) {
@@ -235,7 +292,7 @@ export function compilePlanToSceneGraph(plan: IllustrationPlan): {
       ndjsonActions.push({ action: 'addEntity', panelId: pSpec.id, entity });
     }
 
-    const labels: SceneLabel[] = (pSpec.labels || []).map(l => ({
+    const labels: SceneLabel[] = (pSpec.labels || []).map((l: any) => ({
       id: l.id,
       text: l.text,
       targetAnchorId: l.targetAnchorId.includes('.') ? l.targetAnchorId : `${entities[0]?.id || 'root'}.${l.targetAnchorId}`,

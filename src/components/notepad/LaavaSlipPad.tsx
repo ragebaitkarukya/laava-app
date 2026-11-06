@@ -3,6 +3,7 @@ import { HandwritingCanvas } from './HandwritingCanvas';
 import { SlipPadContent, generateSlipPadContent } from '../../lib/slippad-service';
 import { ScreenScanResult } from '../../lib/screen-scanner';
 import { Pin, Copy, Minus, Check, RefreshCw, Send, PenTool } from 'lucide-react';
+import { GlassRevealLaava } from '../ui/liquid-glass-logo-reveal';
 
 interface LaavaSlipPadProps {
   visible: boolean;
@@ -250,12 +251,21 @@ ${content.handwrittenNotes.map((note) => `- ${note}`).join('\n')}
         {/* ── 4. Pad Content Body: Live Canvas ── */}
         <div className="flex-1 overflow-hidden relative bg-white">
           {isGenerating ? (
-            <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-8 text-center text-[#1D1D1D]">
-              <div className="w-8 h-8 rounded-full border-2 border-neutral-200 border-t-[#1D1D1D] animate-spin" />
-              <p className="text-base font-medium text-[#1D1D1D]">
+            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center select-none bg-white">
+              <div className="w-48 h-48 flex items-center justify-center overflow-hidden relative">
+                <GlassRevealLaava
+                  className="w-full h-full"
+                  tileSize={140}
+                  background="#ffffff"
+                  logoColor="#1D1D1D"
+                  loop={true}
+                  speed={1}
+                />
+              </div>
+              <p className="text-sm font-medium text-[#1D1D1D] mt-2">
                 Sketching visual note...
               </p>
-              <span className="text-xs text-[#9CA3AF]">
+              <span className="text-xs text-[#9CA3AF] mt-0.5">
                 Computing coordinates & derivations
               </span>
             </div>

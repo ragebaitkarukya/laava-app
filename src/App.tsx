@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { LaavaHeroPreloader } from './components/hero/LaavaHeroPreloader';
-import { ClaudeAuthScreen } from './components/auth/ClaudeAuthScreen';
+import { LaavaAuthScreen } from './components/auth/LaavaAuthScreen';
 import { SetupLaavaScreen } from './components/setup/SetupLaavaScreen';
 import { DesktopGenieCompanion } from './components/desktop/DesktopGenieCompanion';
 
@@ -61,7 +61,7 @@ export function App() {
       )}
 
       {phase === 'auth' && (
-        <ClaudeAuthScreen onSuccess={handleAuthSuccess} />
+        <LaavaAuthScreen onSuccess={handleAuthSuccess} />
       )}
 
       {phase === 'setup' && (

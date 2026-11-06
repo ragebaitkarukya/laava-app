@@ -97,7 +97,7 @@ export const ClaudeAuthScreen: React.FC<ClaudeAuthScreenProps> = ({ onSuccess })
 
       {/* Right Half: Full Edge-to-Edge Canvas (NO curved card) */}
       <div className="hidden lg:block w-1/2 h-full border-l border-[#1D1D1D]/8">
-        <AsciiPortraitCanvas sourceImage="/auth0pic.jpg" />
+        <AsciiPortraitCanvas sourceImage="/auth-pic.jpg" />
       </div>
     </div>
   );

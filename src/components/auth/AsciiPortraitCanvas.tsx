@@ -8,7 +8,7 @@ interface AsciiPortraitCanvasProps {
 
 export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
   className = '',
-  sourceImage = '/auth0pic.jpg',
+  sourceImage = '/auth-pic.jpg',
   cellSize = 7, // Reverted to original style with pixel count increased only by a bit (from 9 down to 7)
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);

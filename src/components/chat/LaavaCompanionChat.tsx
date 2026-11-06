@@ -269,13 +269,16 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           className="relative z-30 flex flex-col h-full bg-white/[0.12] overflow-hidden"
           style={{ borderRadius }}
         >
-          {/* Windows-Style Minimalist Header (Logo ONLY on left, balanced spacing on right) */}
+          {/* Windows-Style Minimalist Header (AskLaava text on left, balanced controls on right) */}
           <div className="h-12 px-6 flex items-center justify-between border-b border-white/20 bg-white/[0.08] shrink-0">
-            {/* Left: Brand Identity (ONLY the Logo, NO text) */}
+            {/* Left: Brand Identity (Just write AskLaava, NO logo) */}
             <div className="flex items-center">
-              <div className="w-6 h-6 rounded-full bg-white flex items-center justify-center p-1 shadow-2xs border border-black/10">
-                <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
-              </div>
+              <span
+                className="text-xs font-bold tracking-tight text-neutral-900 select-none"
+                style={{ fontFamily: "'Clash Display', sans-serif" }}
+              >
+                AskLaava
+              </span>
             </div>
 
             {/* Right: Keybind Pill & Clean Windows Window Controls */}
@@ -312,11 +315,6 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             {/* Empty State: Sleek Warm Welcome in Liquid Glass with Time Sense */}
             {!hasMessages && (
               <div className="my-auto flex flex-col items-center justify-center text-center px-4 max-w-md mx-auto">
-                {/* White Circle Disc with Dark Black Logo (Exact Favicon Geometry) */}
-                <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.08)] border border-black/10 mb-3.5">
-                  <img src="/logo.png" alt="Laava" className="w-7 h-7 object-contain" />
-                </div>
-
                 <h2
                   className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight mb-1.5"
                   style={{ fontFamily: "'Clash Display', sans-serif" }}

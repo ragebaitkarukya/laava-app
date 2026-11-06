@@ -88,7 +88,7 @@ export const SetupLaavaScreen: React.FC<SetupLaavaScreenProps> = ({ onComplete }
               Step 1 of 3
             </span>
             <h1
-              className="text-4xl sm:text-5xl font-bold text-[#1D1D1D] tracking-tight mb-4 leading-tight"
+              className="text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1D1D1D] tracking-normal mb-3 leading-tight"
               style={{ fontFamily: "'Clash Display', sans-serif" }}
             >
               Name your companion
@@ -128,7 +128,7 @@ export const SetupLaavaScreen: React.FC<SetupLaavaScreenProps> = ({ onComplete }
               Step 2 of 3
             </span>
             <h1
-              className="text-4xl sm:text-5xl font-bold text-[#1D1D1D] tracking-tight mb-4 leading-tight"
+              className="text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1D1D1D] tracking-normal mb-3 leading-tight"
               style={{ fontFamily: "'Clash Display', sans-serif" }}
             >
               Set your summon key
@@ -174,7 +174,7 @@ export const SetupLaavaScreen: React.FC<SetupLaavaScreenProps> = ({ onComplete }
               Step 3 of 3
             </span>
             <h1
-              className="text-4xl sm:text-5xl font-bold text-[#1D1D1D] tracking-tight mb-4 leading-tight"
+              className="text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1D1D1D] tracking-normal mb-3 leading-tight"
               style={{ fontFamily: "'Clash Display', sans-serif" }}
             >
               Tell Laava about you

@@ -41,9 +41,9 @@ export const ClaudeAuthScreen: React.FC<ClaudeAuthScreenProps> = ({ onSuccess })
         </div>
 
         {/* Center Content Stack */}
-        <div className="max-w-md w-full my-auto flex flex-col items-start">
+        <div className="max-w-xl w-full my-auto flex flex-col items-start">
           <h1
-            className="text-4xl sm:text-5xl lg:text-[3.25rem] font-bold text-[#1D1D1D] tracking-tight leading-[1.08] mb-4"
+            className="text-3xl sm:text-4xl lg:text-[2.75rem] xl:text-[3.15rem] font-bold text-[#1D1D1D] tracking-normal leading-[1.15] mb-3"
             style={{ fontFamily: "'Clash Display', sans-serif" }}
           >
             Question what's next
@@ -97,7 +97,7 @@ export const ClaudeAuthScreen: React.FC<ClaudeAuthScreenProps> = ({ onSuccess })
 
       {/* Right Half: Full Edge-to-Edge Canvas (NO curved card) */}
       <div className="hidden lg:block w-1/2 h-full border-l border-[#1D1D1D]/8">
-        <AsciiPortraitCanvas sourceImage="/auth-pic.jpg" />
+        <AsciiPortraitCanvas sourceImage="/auth0pic.jpg" cellSize={7} />
       </div>
     </div>
   );

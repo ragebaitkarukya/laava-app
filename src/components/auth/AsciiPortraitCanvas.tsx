@@ -8,8 +8,8 @@ interface AsciiPortraitCanvasProps {
 
 export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
   className = '',
-  sourceImage = '/auth-pic.jpg',
-  cellSize = 7, // Reverted to original style with pixel count increased only by a bit (from 9 down to 7)
+  sourceImage = '/auth0pic.jpg', // Reverted to previous image
+  cellSize = 7, // Kept to 7
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animFrameRef = useRef<number | null>(null);
@@ -30,7 +30,11 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
     const contrast = 1.58;
     const animIntensity = 0.6;
 
-    // Original 4x4 Bayer Dither Matrix from 21st.dev
+    // Fixed uniform cell size: ALL cells are the EXACT same size
+    const dotSize = 5.75; // Uniform square size across the entire grid
+    const dotOffset = (cellSize - dotSize) / 2;
+
+    // 4x4 Bayer Dither Matrix
     const bayer4x4 = [
       [ 0,  8,  2, 10],
       [12,  4, 14,  6],
@@ -54,7 +58,7 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
       const offCtx = offscreen.getContext('2d', { willReadFrequently: true });
       if (!offCtx) return;
 
-      // Cover crop image calculation to fill canvas edge-to-edge
+      // Cover crop calculation
       const imgRatio = img.width / img.height;
       const targetRatio = width / height;
       let sx = 0, sy = 0, sw = img.width, sh = img.height;
@@ -114,6 +118,9 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, width, height);
 
+      // Deep ink fill for uniform dither cells
+      ctx.fillStyle = '#1D1D1D';
+
       const data = offscreenData;
 
       for (let y = 0; y < rows; y++) {
@@ -150,13 +157,8 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
 
           if (isDitherOn) {
             const posX = x * cellSize;
-
-            const dotSize = Math.max(1, (adjustedLum * cellSize * 0.85));
-            const offset = (cellSize - dotSize) / 2;
-
-            // Deep ink dots on white canvas
-            ctx.fillStyle = `rgba(29, 29, 29, ${0.35 + adjustedLum * 0.65})`;
-            ctx.fillRect(posX + offset, posY + offset, dotSize, dotSize);
+            // Uniform size: every single active cell has the EXACT same dimensions
+            ctx.fillRect(posX + dotOffset, posY + dotOffset, dotSize, dotSize);
           }
         }
       }

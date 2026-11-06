@@ -1,7 +1,7 @@
 /**
  * Laava Persona & Behavioral Engine
  *
- * The official, bespoke behavioral DNA of Ask Laava —
+ * The official, bespoke behavioral DNA of AskLaava —
  * an autonomous, screen-aware digital companion.
  */
 

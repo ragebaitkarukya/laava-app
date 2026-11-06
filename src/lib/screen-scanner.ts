@@ -1,5 +1,5 @@
 /**
- * Ask Laava — Zero-Retention Screen Perception Scanner
+ * AskLaava — Zero-Retention Screen Perception Scanner
  *
  * Implements the Zero-Retention Vision Architecture:
  * 1. Accepts a transient screen frame in volatile memory (RAM).
@@ -24,7 +24,7 @@ export interface ScreenScanResult {
 }
 
 const SCANNER_PROMPT = `
-You are the visual perception engine of Ask Laava, a desktop companion with real-time screen awareness.
+You are the visual perception engine of AskLaava, a desktop companion with real-time screen awareness.
 Analyze the provided screenshot with precision. Identify:
 1. activeApp: The software application visible (e.g. "Google Chrome / YouTube", "Visual Studio Code", "Blender", "Figma", "Desktop").
 2. windowTitle: Title of the active window, tab, video, or open file.

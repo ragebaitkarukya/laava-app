@@ -27,7 +27,7 @@ interface LaavaCompanionChatProps {
 }
 
 export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
-  companionName = 'Laava',
+  companionName = 'AskLaava',
   summonKey = 'Alt + Space',
   userProfile,
   onClose,
@@ -479,7 +479,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             />
             {/* Disclaimer line below input */}
             <p className="text-[10px] sm:text-[11px] text-neutral-500 font-normal text-center mt-2 select-none tracking-tight">
-              {(companionName && companionName !== 'Laava' ? companionName : 'AskLaava')} is AI and can make mistakes.
+              {companionName || 'AskLaava'} is AI and can make mistakes.
             </p>
           </div>
         </div>

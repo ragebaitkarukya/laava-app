@@ -19,7 +19,7 @@ const WIN_H = 580;
 const DUR = 500;
 
 export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
-  companionName = 'Laava',
+  companionName = 'AskLaava',
   summonKey = 'Alt + Space',
   userName = '',
   userContext = '',

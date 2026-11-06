@@ -141,7 +141,7 @@ export function BrainWorkspace({ onSignOut }: BrainWorkspaceProps) {
           <div className="w-7 h-7 rounded-full bg-[#1D1D1D] flex items-center justify-center text-white font-mono text-xs font-bold shadow-tactile">
             L
           </div>
-          <span className="font-display font-extrabold text-sm tracking-tight">Ask Laava</span>
+          <span className="font-display font-extrabold text-sm tracking-tight">AskLaava</span>
           <div className="h-4 w-[1px] bg-[#1D1D1D]/15 mx-1" />
 
           {/* Active Canvas Badge */}
@@ -266,7 +266,7 @@ export function BrainWorkspace({ onSignOut }: BrainWorkspaceProps) {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask Laava about your canvas, code, or workflow..."
+                placeholder="AskLaava about your canvas, code, or workflow..."
                 className="flex-1 bg-transparent border-none outline-none text-sm text-[#1D1D1D] placeholder-[#1D1D1D]/40"
               />
 

@@ -16,7 +16,7 @@ export function App() {
     return 'preloader';
   });
   const [companionConfig, setCompanionConfig] = useState({
-    companionName: 'Laava',
+    companionName: 'AskLaava',
     keybind: 'Alt + Space',
     userName: '',
     userContext: '',

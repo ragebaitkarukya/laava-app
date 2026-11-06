@@ -93,7 +93,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           L
         </div>
         <div className="flex flex-col">
-          <span className="text-xs font-mono tracking-wider uppercase font-bold text-[#1D1D1D]">Ask Laava</span>
+          <span className="text-xs font-mono tracking-wider uppercase font-bold text-[#1D1D1D]">AskLaava</span>
           <span className="text-[11px] font-mono text-[#1D1D1D]/50">Companion Calibration v0.1</span>
         </div>
       </div>
@@ -160,7 +160,7 @@ export function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
             </div>
 
             <h2 className="text-2xl font-display font-extrabold text-[#1D1D1D] tracking-tight mb-2">
-              Sign in to Ask Laava
+              Sign in to AskLaava
             </h2>
 
             <p className="text-[#1D1D1D]/70 text-sm mb-6">

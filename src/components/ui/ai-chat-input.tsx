@@ -293,7 +293,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
       isStreaming = false,
       onStop,
       onExpandedChange,
-      placeholder = "Ask Laava anything...",
+      placeholder = "AskLaava anything...",
       className,
       efforts = ["Low", "Medium", "Max Effort"],
       defaultValue = "",

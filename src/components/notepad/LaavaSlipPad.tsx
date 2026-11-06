@@ -191,7 +191,7 @@ ${content.handwrittenNotes.map((note) => `- ${note}`).join('\n')}
               data-testid="slippad-prompt-input"
               value={customPrompt}
               onChange={(e) => setCustomPrompt(e.target.value)}
-              placeholder="Ask Laava to illustrate, explain, or prove any concept..."
+              placeholder="AskLaava to illustrate, explain, or prove any concept..."
               className="w-full text-xs text-[#1D1D1D] placeholder-[#9CA3AF] bg-transparent outline-none font-sans"
             />
             <button

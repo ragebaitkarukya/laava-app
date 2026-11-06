@@ -1,7 +1,7 @@
 import fs from 'fs';
 
 async function run() {
-  const wallpaperPath = 'C:/Users/GC/Desktop/laava-app/public/desktop-wallpaper.jpg';
+  const wallpaperPath = new URL('../public/desktop-wallpaper.jpg', import.meta.url);
   const buf = fs.readFileSync(wallpaperPath);
   const base64Data = 'data:image/jpeg;base64,' + buf.toString('base64');
 

@@ -240,10 +240,15 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [phase, handleOpen, handleMinimize]);
 
-  // Clean up RAF on unmount
+  // Clean up RAF on unmount and handle window resizing
   useEffect(() => {
-    return () => cancelAnimationFrame(rafRef.current);
-  }, []);
+    const handleResize = () => setupCanvas();
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      cancelAnimationFrame(rafRef.current);
+    };
+  }, [setupCanvas]);
 
   const winPos = getWinPos();
   const isMascotVisible = phase === 'idle';

@@ -1,6 +1,19 @@
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pnpm/@playwright+test@1.64.1/node_modules/@playwright/test/index.js');
+
+let chromium;
+try {
+  const pw = await import('@playwright/test');
+  chromium = pw.chromium;
+} catch {
+  try {
+    chromium = require('@playwright/test').chromium;
+  } catch {
+    chromium = require('C:/Users/GC/Desktop/idea building/node_modules/.pnpm/@playwright+test@1.64.1/node_modules/@playwright/test/index.js').chromium;
+  }
+}
+
+const artifactDir = process.env.ARTIFACT_DIR || 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-9219-d9623839f3d8';
 
 (async () => {
   const browser = await chromium.launch();
@@ -45,7 +58,7 @@ const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pn
 
   // ── Step 1: Mascot Floating on Desktop (Idle state) ──
   await page.screenshot({
-    path: 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-9219-d9623839f3d8/genie_1_mascot_idle.png'
+    path: `${artifactDir}/genie_1_mascot_idle.png`
   });
   console.log('Saved genie_1_mascot_idle.png');
 
@@ -56,7 +69,7 @@ const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pn
   // Capture mid-genie opening
   await page.waitForTimeout(180);
   await page.screenshot({
-    path: 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-9219-d9623839f3d8/genie_2_opening_scanlines.png'
+    path: `${artifactDir}/genie_2_opening_scanlines.png`
   });
   console.log('Saved genie_2_opening_scanlines.png');
 
@@ -65,7 +78,7 @@ const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pn
 
   // ── Step 3: Chat Window Open in Light-Mode Glassmorphism (Mascot GONE) ──
   await page.screenshot({
-    path: 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-9219-d9623839f3d8/genie_3_chat_open_lightmode.png'
+    path: `${artifactDir}/genie_3_chat_open_lightmode.png`
   });
   console.log('Saved genie_3_chat_open_lightmode.png');
 
@@ -78,7 +91,7 @@ const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pn
   await page.waitForTimeout(9000);
 
   await page.screenshot({
-    path: 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-9219-d9623839f3d8/genie_4_active_conversation.png'
+    path: `${artifactDir}/genie_4_active_conversation.png`
   });
   console.log('Saved genie_4_active_conversation.png');
 
@@ -92,7 +105,7 @@ const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pn
   await page.waitForTimeout(500);
 
   await page.screenshot({
-    path: 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-9219-d9623839f3d8/genie_5_input_expanded_lightmode.png'
+    path: `${artifactDir}/genie_5_input_expanded_lightmode.png`
   });
   console.log('Saved genie_5_input_expanded_lightmode.png');
 
@@ -103,7 +116,7 @@ const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pn
   // Capture mid-genie suction
   await page.waitForTimeout(180);
   await page.screenshot({
-    path: 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-9219-d9623839f3d8/genie_6_minimizing_scanlines.png'
+    path: `${artifactDir}/genie_6_minimizing_scanlines.png`
   });
   console.log('Saved genie_6_minimizing_scanlines.png');
 
@@ -112,7 +125,7 @@ const { chromium } = require('C:/Users/GC/Desktop/idea building/node_modules/.pn
 
   // ── Step 7: Mascot reappeared at its exact coordinates ──
   await page.screenshot({
-    path: 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-9219-d9623839f3d8/genie_7_mascot_reappeared.png'
+    path: `${artifactDir}/genie_7_mascot_reappeared.png`
   });
   console.log('Saved genie_7_mascot_reappeared.png');
 

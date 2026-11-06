@@ -89,13 +89,13 @@ export async function fetchAutonomousGreeting(
       // Strip any <think> blocks and filter out meta/reasoning lines
       const clean = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
       const lines = clean.split('\n').map((l: string) => l.trim()).filter(Boolean);
-      const nonMetaLines = lines.filter(
-        (l: string) => !/^(we need|thought|let's think|user wants|need produce|in this case|the user)/i.test(l)
-      );
-      const chosen = (nonMetaLines.length > 0 ? nonMetaLines[nonMetaLines.length - 1] : lines[lines.length - 1]) || '';
+      const isMeta = (str: string) =>
+        /(\bwe need\b|\bneed produce\b|\buser wants\b|\buser's request\b|\bchain of thought\b|\bopening thought\b|\breferencing\b|\bunder 12\b)/i.test(str);
+      const nonMetaLines = lines.filter((l: string) => !isMeta(l));
+      const chosen = (nonMetaLines.length > 0 ? nonMetaLines[nonMetaLines.length - 1] : '') || '';
       const finalThought = chosen.replace(/^["']|["']$/g, '').trim();
 
-      if (finalThought && !/^(we need|thought|let's)/i.test(finalThought)) {
+      if (finalThought && !isMeta(finalThought) && finalThought.split(/\s+/).length <= 16) {
         return finalThought;
       }
     }

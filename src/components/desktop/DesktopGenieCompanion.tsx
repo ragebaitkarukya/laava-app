@@ -3,7 +3,9 @@ import { flushSync } from 'react-dom';
 import { toCanvas } from 'html-to-image';
 import { DesktopFloatingMascot } from '../mascot/DesktopFloatingMascot';
 import { LaavaCompanionChat } from '../chat/LaavaCompanionChat';
+import { LaavaSlipPad } from '../notepad/LaavaSlipPad';
 import { renderGenie, Point, GenieDirection } from '../../lib/genie';
+import { scanScreenContext, ScreenScanResult } from '../../lib/screen-scanner';
 
 interface DesktopGenieCompanionProps {
   companionName?: string;
@@ -24,6 +26,8 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
 }) => {
   // Phase of the companion: idle (mascot visible), opening (genie expand), open (live chat), minimizing (genie suction)
   const [phase, setPhase] = useState<'idle' | 'opening' | 'open' | 'minimizing'>('idle');
+  const [slipPadOpen, setSlipPadOpen] = useState(false);
+  const [scannedContext, setScannedContext] = useState<ScreenScanResult | null>(null);
 
   // Mascot position (center point)
   const [mascotCenter, setMascotCenter] = useState<Point>({
@@ -223,7 +227,19 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
     });
   }, [mascotCenter, phase, startGenieAnimation, clearCanvas]);
 
-  // Global keybind listener: Alt + Space toggles companion, Esc minimizes
+  const handleToggleSlipPad = useCallback(() => {
+    setSlipPadOpen((prev) => {
+      const next = !prev;
+      if (next && screenSnapshotRef.current && !scannedContext) {
+        scanScreenContext(screenSnapshotRef.current).then((ctx) => {
+          setScannedContext(ctx);
+        });
+      }
+      return next;
+    });
+  }, [scannedContext]);
+
+  // Global keybind listener: Alt + Space toggles chat, Alt + N toggles slip-pad, Esc minimizes
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && (e.code === 'Space' || e.key === ' ')) {
@@ -233,12 +249,17 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
         } else if (phase === 'idle') {
           handleOpen();
         }
+      } else if (e.altKey && (e.code === 'KeyN' || e.key === 'n' || e.key === 'N')) {
+        e.preventDefault();
+        handleToggleSlipPad();
+      } else if (e.key === 'Escape' && slipPadOpen) {
+        setSlipPadOpen(false);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [phase, handleOpen, handleMinimize]);
+  }, [phase, slipPadOpen, handleOpen, handleMinimize, handleToggleSlipPad]);
 
   // Clean up RAF on unmount and handle window resizing
   useEffect(() => {
@@ -275,6 +296,15 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
         visible={isMascotVisible}
         onPositionChange={setMascotCenter}
         onInteract={(center) => handleOpen(center)}
+        onOpenNotes={handleToggleSlipPad}
+      />
+
+      {/* 2.5 Handwritten Slip-Pad (Slides organically from the Mascot, no chat box) */}
+      <LaavaSlipPad
+        visible={slipPadOpen}
+        dockPosition={mascotCenter}
+        screenContext={scannedContext || undefined}
+        onClose={() => setSlipPadOpen(false)}
       />
 
       {/* 3. Live Interactive Glassmorphism Chat Palette (Positioned Centered) */}

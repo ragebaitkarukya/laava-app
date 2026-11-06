@@ -148,7 +148,8 @@ function createDynamicFallbackSvg(query: string): string {
 
 export async function generateSlipPadContent(
   scanContext: Partial<ScreenScanResult>,
-  userPrompt?: string
+  userPrompt?: string,
+  signal?: AbortSignal
 ): Promise<SlipPadContent> {
   const dateStr = new Date().toLocaleDateString('en-US', {
     month: 'short',
@@ -186,6 +187,7 @@ export async function generateSlipPadContent(
         max_tokens: 1500,
         temperature: 0.3,
       }),
+      signal,
     });
 
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -215,7 +217,10 @@ export async function generateSlipPadContent(
       marginDoodle: parsed.marginDoodle || 'Keep crafting!',
       dateStr,
     };
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw err;
+    }
     console.warn('Fallback slip-pad generation:', err);
     return {
       title: scanContext.primaryConcept || (userPrompt ? 'Concept Sketch' : 'Workspace Observation'),

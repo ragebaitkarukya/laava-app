@@ -67,10 +67,14 @@ const artifactDir = 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-92
   await page.waitForTimeout(1000);
 
   // 3. Ask Laava: "explain pythagorean theorem with a diagram and steps"
-  console.log('Asking: "explain pythagorean theorem with a diagram and steps"...');
-  const quickPill = page.locator('[data-testid="quick-pill-pythagorean"]');
-  await quickPill.waitFor({ state: 'visible', timeout: 5000 });
-  await quickPill.click();
+  console.log('Writing prompt: "explain pythagorean theorem with a diagram and steps"...');
+  const promptInput = page.locator('[data-testid="slippad-prompt-input"]');
+  await promptInput.waitFor({ state: 'visible', timeout: 5000 });
+  await promptInput.fill('explain pythagorean theorem with a diagram and steps');
+  await page.waitForTimeout(200);
+
+  const drawBtn = page.locator('[data-testid="slippad-draw-btn"]');
+  await drawBtn.click();
 
   // 4. Wait for AI to return dynamic notes & SVG, then capture drawing in progress
   console.log('Waiting for AI to generate dynamic notes & vector sketch...');

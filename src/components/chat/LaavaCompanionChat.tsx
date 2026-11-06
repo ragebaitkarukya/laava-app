@@ -3,7 +3,7 @@ import { PromptInput } from '../ui/ai-chat-input';
 import { BobbingDots } from '../ui/bobbing-dots';
 import { brainService } from '../../lib/freellmapi';
 import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings';
-import { AlertCircle, CornerDownLeft, Minus, X, Square } from 'lucide-react';
+import { AlertCircle, CornerDownLeft, Minus } from 'lucide-react';
 
 export interface ChatMessage {
   id: string;
@@ -126,10 +126,14 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       attachments: m.attachments,
     }));
 
-    // Ambient Screen Perception:
-    // If the user hasn't manually attached an image, grab the ambient screen capture from the desktop
+    // Screen Perception Etiquette:
+    // Only capture or send ambient screen if the user explicitly asks about what's on screen,
+    // requests visual review, or has attached images.
+    // Casual greetings ("hello", "hi") should NEVER trigger unprompted wallpaper/screen commentary!
+    const isVisualQuery = /look|screen|wallpaper|code|design|ui|error|bug|wrong|see|review|critique|check|help|inspect|diagram|fix|page/i.test(text);
+
     let ambientScreen: string | undefined;
-    if (onCaptureScreen && (!attachmentPreviews || attachmentPreviews.length === 0)) {
+    if (onCaptureScreen && (isVisualQuery || (attachmentPreviews && attachmentPreviews.length > 0))) {
       try {
         const captured = await onCaptureScreen();
         if (captured) ambientScreen = captured;
@@ -141,8 +145,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     await brainService.streamChat(historyPayload, {
       model: 'auto',
       userProfile,
-      activeWindow: 'Visual Studio Code / Desktop Canvas',
-      screenContext: 'Active desktop screen showing creative workspace and painted eye wallpaper.',
+      activeWindow: isVisualQuery ? 'Visual Studio Code / Active Workspace' : undefined,
+      screenContext: isVisualQuery ? 'User requested visual feedback on active workspace.' : undefined,
       screenSnapshot: ambientScreen,
       signal: abortController.signal,
       callbacks: {
@@ -296,15 +300,6 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
-
-              {/* Close Button (X icon) */}
-              <button
-                onClick={onClose}
-                title="Close"
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-600 hover:text-red-600 hover:bg-red-500/10 transition-colors cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
             </div>
           </div>
 
@@ -403,43 +398,35 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
               </div>
             ))}
 
-            {/* Streaming Live Bubble */}
+            {/* Streaming Live Bubble & Thinking Dots Indicator */}
             {isStreaming && (
-              <div className="flex flex-col items-start max-w-full animate-in fade-in duration-200">
-                <div className="flex items-center gap-2 mb-1.5 px-1">
+              !streamingDelta ? (
+                /* Pure subtle dots, small in size, NO box or card outline */
+                <div className="flex items-center gap-2 px-1 py-1 animate-in fade-in duration-150">
                   <div className="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-2xs border border-black/10">
                     <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
                   </div>
                   <span className="text-[11px] font-bold text-neutral-800">{companionName}</span>
-                  {!streamingDelta ? (
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/5 text-[10px] font-mono text-neutral-800">
-                      <span>Thinking</span>
-                      <BobbingDots className="w-4 text-black" dots={3} duration={0.8} />
-                    </span>
-                  ) : (
+                  <BobbingDots className="w-4 text-black ml-0.5" dots={3} duration={0.8} />
+                </div>
+              ) : (
+                /* Streaming text response bubble once tokens start flowing */
+                <div className="flex flex-col items-start max-w-full animate-in fade-in duration-200">
+                  <div className="flex items-center gap-1.5 mb-1 px-1">
+                    <div className="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-2xs border border-black/10">
+                      <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
+                    </div>
+                    <span className="text-[11px] font-bold text-neutral-800">{companionName}</span>
                     <span className="text-[10px] font-mono text-neutral-500">
                       {activeEffort.toLowerCase()} effort
                     </span>
-                  )}
-                  <button
-                    onClick={handleStopStream}
-                    className="ml-auto flex items-center gap-1 text-[10px] font-mono text-neutral-600 hover:text-neutral-900 px-2 py-0.5 rounded-full bg-white/[0.25] hover:bg-white/[0.45] border border-white/40 transition-colors cursor-pointer"
-                  >
-                    <Square className="w-2.5 h-2.5 fill-current" />
-                    <span>Stop</span>
-                  </button>
-                </div>
+                  </div>
 
-                <div className="p-3.5 sm:p-4 rounded-2xl rounded-tl-xs text-sm leading-relaxed max-w-[88%] bg-white/[0.30] backdrop-blur-md border border-white/50 text-neutral-900 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.45)]">
-                  {streamingDelta ? (
+                  <div className="p-3.5 sm:p-4 rounded-2xl rounded-tl-xs text-sm leading-relaxed max-w-[88%] bg-white/[0.30] backdrop-blur-md border border-white/50 text-neutral-900 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.45)]">
                     <div className="whitespace-pre-wrap font-sans">{streamingDelta}</div>
-                  ) : (
-                    <div className="flex items-center py-1 px-1">
-                      <BobbingDots className="w-7 text-black" dots={3} duration={0.9} />
-                    </div>
-                  )}
+                  </div>
                 </div>
-              </div>
+              )
             )}
 
             {/* Error / Quota Notice */}
@@ -455,6 +442,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           <div className="p-3 sm:p-4 border-t border-white/20 bg-white/[0.04] flex justify-center items-center shrink-0">
             <PromptInput
               onSubmit={handleSendMessage}
+              isStreaming={isStreaming}
+              onStop={handleStopStream}
               placeholder={`Ask ${companionName}... (Enter to send)`}
               className="w-full"
             />

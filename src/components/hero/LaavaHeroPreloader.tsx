@@ -64,21 +64,12 @@ export const LaavaHeroPreloader: React.FC<LaavaHeroPreloaderProps> = ({ onContin
           },
           '<'
         )
-        // 3. Welcome text fades in below centerpiece
+        // 3. Welcome text fades in at bottom center
         .to(welcomeRef.current, {
           autoAlpha: 1,
           y: 0,
           duration: 0.8,
           ease: 'power2.out',
-        })
-        // Hold for breath
-        .to({}, { duration: 0.9 })
-        // Smoothly fade away welcome
-        .to(welcomeRef.current, {
-          autoAlpha: 0,
-          y: -10,
-          duration: 0.7,
-          ease: 'power2.in',
         })
         // 4. Continue button appears smoothly at the bottom-right
         .to(continueBtnRef.current, {
@@ -87,7 +78,7 @@ export const LaavaHeroPreloader: React.FC<LaavaHeroPreloaderProps> = ({ onContin
           duration: 0.6,
           ease: 'back.out(1.4)',
           onComplete: () => setCanContinue(true),
-        });
+        }, '+=0.2');
     },
     { scope: containerRef }
   );
@@ -132,10 +123,20 @@ export const LaavaHeroPreloader: React.FC<LaavaHeroPreloaderProps> = ({ onContin
             boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
           }}
         >
-          <img
-            src="/1st-frame.png"
-            alt="Laava Flame"
-            className="w-full h-full object-cover scale-110"
+          {/* Seamless Looping Flame Video with 1st Frame Poster */}
+          <video
+            src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260808_064556_051587f1-74a1-4336-8c05-4dde3594ed05.mp4"
+            poster="/1st-frame.png"
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+            style={{
+              width: '100%',
+              height: '100%',
+              objectPosition: 'center center',
+            }}
           />
         </div>
 
@@ -144,26 +145,26 @@ export const LaavaHeroPreloader: React.FC<LaavaHeroPreloaderProps> = ({ onContin
         </span>
       </div>
 
-      {/* Welcome text smoothly appears and fades away */}
+      {/* Welcome text — bold, uppercase, solid black, bottom-center */}
       <div
         ref={welcomeRef}
-        className="absolute bottom-[36vh] z-20 text-center font-body pointer-events-none"
+        className="absolute bottom-12 left-1/2 -translate-x-1/2 z-20 text-center pointer-events-none select-none"
       >
-        <span className="text-sm font-mono tracking-widest uppercase text-[#1D1D1D]/70">
-          welcome
+        <span className="text-xl sm:text-2xl font-black tracking-[0.22em] uppercase text-black">
+          WELCOME
         </span>
       </div>
 
-      {/* Continue Button — Bottom Right */}
+      {/* Continue Button — Bottom Right, solid black with white text */}
       <button
         ref={continueBtnRef}
         onClick={() => {
           if (canContinue) onContinue();
         }}
-        className="fixed bottom-10 right-10 z-40 tactile-btn !px-7 !py-3.5 text-sm font-body tracking-wide flex items-center gap-2 shadow-tactile hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+        className="fixed bottom-10 right-10 z-40 bg-black text-white hover:bg-neutral-900 border border-black/80 px-7 py-3.5 rounded-full text-sm font-bold tracking-wide flex items-center gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
       >
         <span>Continue</span>
-        <ArrowRight className="w-4 h-4" />
+        <ArrowRight className="w-4 h-4 text-white" />
       </button>
     </div>
   );

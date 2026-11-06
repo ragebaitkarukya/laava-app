@@ -274,6 +274,8 @@ export interface PromptInputProps {
     value: string,
     meta: { effort: 'Low' | 'Medium' | 'Max Effort'; attachments: File[]; tokenLimit: number }
   ) => void;
+  isStreaming?: boolean;
+  onStop?: () => void;
   placeholder?: string;
   className?: string;
   efforts?: ('Low' | 'Medium' | 'Max Effort')[];
@@ -287,6 +289,8 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
   (
     {
       onSubmit,
+      isStreaming = false,
+      onStop,
       placeholder = "Ask Laava anything...",
       className,
       efforts = ["Low", "Medium", "Max Effort"],
@@ -613,14 +617,16 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
       thumbRefs.current.delete(id);
     };
 
-    const showArrow = hasValue && !isRecording;
-    const showStop = isRecording;
-    const showMic = !hasValue && !isRecording;
+    const showArrow = hasValue && !isRecording && !isStreaming;
+    const showStop = isRecording || isStreaming;
+    const showMic = !hasValue && !isRecording && !isStreaming;
 
     const onActionButtonClick = (e: React.MouseEvent) => {
       e.preventDefault();
       if (isRecording) {
         stopRecording();
+      } else if (isStreaming) {
+        onStop?.();
       } else if (hasValue) {
         handleSubmit();
       } else {
@@ -840,12 +846,12 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
               type="button"
               onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
               onClick={onActionButtonClick}
-              aria-label={showArrow ? "Send prompt" : showStop ? "Stop recording" : "Use voice input"}
+              aria-label={showStop ? (isStreaming ? "Stop response" : "Stop recording") : showArrow ? "Send prompt" : "Use voice input"}
               style={{ borderRadius: 9999 }}
               className={cn(
                 "absolute right-2 bottom-2 z-[10] flex h-8 w-8 items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 outline-none cursor-pointer shadow-sm",
                 showStop
-                  ? "bg-red-500 text-white"
+                  ? "bg-red-500 text-white hover:bg-red-600"
                   : showArrow
                   ? "bg-neutral-900 text-white hover:bg-black"
                   : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"

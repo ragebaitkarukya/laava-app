@@ -25,11 +25,9 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
     img.src = sourceImage;
 
     let isLoaded = false;
-    let time = 0;
-
+    
     const contrast = 1.58;
-    const animIntensity = 0.6;
-
+    
     // Original 4x4 Bayer Dither Matrix from 21st.dev
     const bayer4x4 = [
       [ 0,  8,  2, 10],
@@ -108,8 +106,7 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
         return;
       }
 
-      time += 0.03;
-
+      
       // Clean paper background
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, width, height);
@@ -141,8 +138,8 @@ export const AsciiPortraitCanvas: React.FC<AsciiPortraitCanvasProps> = ({
           lum = Math.max(0, Math.min(1, lum));
 
           // Shimmer animation wave perturbation
-          const shimmer = Math.sin(x * 0.15 + y * 0.1 + time * 2.5) * animIntensity * 0.07;
-          const adjustedLum = Math.max(0, Math.min(1, lum + shimmer));
+          // Clean, stable Bayer dither without moving diagonal lines
+          const adjustedLum = lum;
 
           // Bayer matrix comparison
           const bayerValue = bayerRow[x % 4];

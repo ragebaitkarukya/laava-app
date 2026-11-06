@@ -7,7 +7,14 @@ import { DesktopGenieCompanion } from './components/desktop/DesktopGenieCompanio
 type AppPhase = 'preloader' | 'auth' | 'setup' | 'mascot';
 
 export function App() {
-  const [phase, setPhase] = useState<AppPhase>('preloader');
+  const [phase, setPhase] = useState<AppPhase>(() => {
+    try {
+      if (localStorage.getItem('laava_config') || localStorage.getItem('laava_onboarding_completed') === 'true') {
+        return 'mascot';
+      }
+    } catch {}
+    return 'preloader';
+  });
   const [companionConfig, setCompanionConfig] = useState({
     companionName: 'Laava',
     keybind: 'Alt + Space',
@@ -43,6 +50,7 @@ export function App() {
   }) => {
     setCompanionConfig(config);
     localStorage.setItem('laava_config', JSON.stringify(config));
+    localStorage.setItem('laava_onboarding_completed', 'true');
     setPhase('mascot');
   };
 

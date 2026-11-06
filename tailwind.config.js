@@ -23,9 +23,10 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Geist Sans', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-        mono: ['Geist Mono', 'SF Mono', 'ui-monospace', 'Menlo', 'monospace'],
-        display: ['Cabinet Grotesk', 'Geist Sans', 'sans-serif'],
+        sans: ['Cabinet Grotesk', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        body: ['Cabinet Grotesk', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        display: ['Clash Display', 'Cabinet Grotesk', 'sans-serif'],
+        mono: ['SF Mono', 'ui-monospace', 'Menlo', 'monospace'],
       },
       boxShadow: {
         tactile: '0 1px 2px rgba(29,29,29,0.06), 0 3px 6px rgba(29,29,29,0.04)',

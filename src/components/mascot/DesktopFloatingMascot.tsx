@@ -53,6 +53,7 @@ export const DesktopFloatingMascot: React.FC<DesktopFloatingMascotProps> = ({
       {/* Draggable Mascot: Dark Black Bean inside Crisp White Circle — Exactly like Favicon */}
       <div
         ref={mascotRef}
+        data-testid="desktop-mascot"
         onMouseDown={handleMouseDown}
         onClick={() => {
           if (!isDragging && onInteract) onInteract();

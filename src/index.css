@@ -5,18 +5,55 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
-  --bg-paper: #F2F2F1;
-  --ink-primary: #1D1D1D;
-  --ink-muted: rgba(29, 29, 29, 0.65);
-  --ink-faint: rgba(29, 29, 29, 0.08);
+  color-scheme: light dark;
+  --background: 0 0% 100%;
+  --foreground: 0 0% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 11%;
+  --primary: 0 0% 11%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 0 0% 96%;
+  --secondary-foreground: 0 0% 11%;
+  --muted: 0 0% 96%;
+  --muted-foreground: 0 0% 45%;
+  --accent: 0 0% 94%;
+  --accent-foreground: 0 0% 11%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 0 0% 88%;
+  --input: 0 0% 88%;
+  --ring: 0 0% 11%;
+}
+
+.dark, [data-theme="dark"] {
+  --background: 240 10% 4%;
+  --foreground: 0 0% 98%;
+  --card: 240 6% 10%;
+  --card-foreground: 0 0% 98%;
+  --popover: 240 6% 10%;
+  --popover-foreground: 0 0% 98%;
+  --primary: 0 0% 98%;
+  --primary-foreground: 240 10% 4%;
+  --secondary: 240 4% 16%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 240 4% 16%;
+  --muted-foreground: 240 5% 65%;
+  --accent: 240 4% 18%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 0 62% 30%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 4% 18%;
+  --input: 240 4% 18%;
+  --ring: 240 5% 84%;
 }
 
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--bg-paper);
-  color: var(--ink-primary);
+  background-color: #0c0c0e;
+  color: var(--foreground);
   font-family: -apple-system, BlinkMacSystemFont, "Geist Sans", "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -24,100 +61,18 @@ body {
   overflow: hidden;
 }
 
-/* Subtle paper texture noise */
-.paper-grain {
-  background-image: radial-gradient(rgba(0, 0, 0, 0.04) 1px, transparent 0);
-  background-size: 16px 16px;
-}
-
-/* Tactile brutalist paper card */
-.paper-card {
-  background: #FFFFFF;
-  border: 1px solid rgba(29, 29, 29, 0.08);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 4px 12px rgba(0, 0, 0, 0.03);
-  border-radius: 12px;
-}
-
-/* Tactile button with physical press feedback */
-.tactile-btn {
-  background: #1D1D1D;
-  color: #FFFFFF;
-  border-radius: 9999px;
-  padding: 10px 22px;
-  font-weight: 600;
-  font-size: 14px;
-  letter-spacing: -0.01em;
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  border: 1px solid transparent;
-}
-
-.tactile-btn:hover {
-  background: #000000;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-}
-
-.tactile-btn:active {
-  transform: translateY(1px);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-
-.tactile-btn-secondary {
-  background: #FFFFFF;
-  color: #1D1D1D;
-  border: 1px solid rgba(29, 29, 29, 0.12);
-  border-radius: 9999px;
-  padding: 10px 20px;
-  font-weight: 500;
-  font-size: 14px;
-  transition: all 0.15s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.tactile-btn-secondary:hover {
-  background: #F8F8F7;
-  border-color: rgba(29, 29, 29, 0.24);
-  transform: translateY(-1px);
-}
-
-/* Tactile text input */
-.tactile-input {
-  background: #FFFFFF;
-  border: 1px solid rgba(29, 29, 29, 0.14);
-  border-radius: 9999px;
-  padding: 10px 18px;
-  font-size: 14px;
-  color: #1D1D1D;
-  outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.tactile-input:focus {
-  border-color: #1D1D1D;
-  box-shadow: 0 0 0 2px rgba(29, 29, 29, 0.08);
-}
-
-/* Custom scrollbars */
+/* Custom scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(29, 29, 29, 0.15);
-  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(29, 29, 29, 0.3);
+  background: rgba(255, 255, 255, 0.25);
 }

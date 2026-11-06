@@ -54,155 +54,152 @@ export const LaavaAuthScreen: React.FC<LaavaAuthScreenProps> = ({ onSuccess }) =
       setError('Please enter your email address');
       return;
     }
-    // Simulate / proceed
     onSuccess();
   };
 
   return (
-    <section className="min-h-screen bg-white p-3 text-black antialiased [font-synthesis:none] select-none flex flex-col justify-center">
-      <div className="grid min-h-[calc(100vh-1.5rem)] gap-4 lg:gap-6 lg:grid-cols-[1fr_1fr] max-w-[1700px] w-full mx-auto">
-        {/* Left Half: Pure Clean Light Mode Form */}
-        <div className="flex items-center rounded-2xl border border-black/10 bg-white px-6 py-10 sm:px-10 lg:px-12 xl:px-16 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
-          <div className="mx-auto w-full max-w-[500px]">
-            {/* Top Left: Logo */}
-            <div className="flex items-center gap-3 mb-8">
-              <img
-                src="/logo.png"
-                alt="Laava Logo"
-                className="w-8 h-auto object-contain"
-              />
-              <span
-                className="text-xl font-black tracking-tight uppercase"
-                style={{ fontFamily: "'Clash Display', sans-serif" }}
-              >
-                Laava
-              </span>
-            </div>
-
-            {/* Header Titles */}
-            <div>
-              <h1
-                className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-[40px] lg:leading-[1.08]"
-                style={{ fontFamily: "'Clash Display', sans-serif" }}
-              >
-                Create an account
-              </h1>
-              <p className="mt-2 text-base text-black/60 sm:text-lg">
-                Brainstorm in chat, build in cowork
-              </p>
-            </div>
-
-            {error && (
-              <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-mono w-full">
-                {error}
-              </div>
-            )}
-
-            {/* Only Google Button per requirement */}
-            <div className="mt-8">
-              <button
-                type="button"
-                onClick={handleGoogleLogin}
-                disabled={loading}
-                className="w-full flex h-12 items-center justify-center gap-3 rounded-xl border border-black/20 bg-white px-5 text-sm font-semibold text-black transition-all hover:bg-neutral-50 active:scale-[0.99] cursor-pointer shadow-sm"
-              >
-                <GoogleIcon />
-                <span>{loading ? 'Connecting...' : 'Sign up with Google'}</span>
-              </button>
-            </div>
-
-            <div className="my-7 flex items-center gap-4 text-center text-xs font-medium uppercase tracking-wider text-black/40">
-              <div className="h-px flex-1 bg-black/10" />
-              <span>or</span>
-              <div className="h-px flex-1 bg-black/10" />
-            </div>
-
-            {/* Form Fields: First Name, Last Name, Email, Password */}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                <FieldBox
-                  label="First Name"
-                  placeholder="Harshit"
-                  value={firstName}
-                  onChange={setFirstName}
-                />
-                <FieldBox
-                  label="Last Name"
-                  placeholder="Sharma"
-                  value={lastName}
-                  onChange={setLastName}
-                />
-              </div>
-
-              <FieldBox
-                label="Email"
-                type="email"
-                placeholder="harshitlog@gmail.com"
-                value={email}
-                onChange={setEmail}
-              />
-
-              <FieldBox
-                label="Password"
-                type="password"
-                placeholder="••••••••••••"
-                value={password}
-                onChange={setPassword}
-              />
-
-              <div className="space-y-2.5 pt-2 text-xs leading-relaxed text-black/50">
-                <CheckboxLine checked={noPromoEmails} onChange={setNoPromoEmails}>
-                  I don't want to receive emails about product updates
-                </CheckboxLine>
-                <CheckboxLine checked={agreeTerms} onChange={setAgreeTerms}>
-                  {termsText}
-                </CheckboxLine>
-              </div>
-
-              <button
-                type="submit"
-                className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-black text-base font-semibold text-white transition-all hover:bg-neutral-800 active:scale-[0.99] cursor-pointer shadow-sm"
-              >
-                Submit
-              </button>
-            </form>
-          </div>
-        </div>
-
-        {/* Right Half: Visual side with new-ob.jpg, Think Fast / Build Faster overlay */}
-        <div className="relative hidden lg:flex min-h-[700px] overflow-hidden rounded-2xl border border-black/10 bg-neutral-900 p-10 xl:p-14 text-white">
-          {/* Image Background (new-ob.jpg) */}
+    <div className="w-screen h-screen bg-white text-black antialiased [font-synthesis:none] select-none flex overflow-hidden font-body">
+      {/* Left Half: Pure Clean Light Mode Form (Sharp Edges, No Card) */}
+      <div className="w-full lg:w-1/2 h-full flex flex-col justify-between p-8 sm:p-12 lg:p-14 xl:p-20 overflow-y-auto bg-white z-10">
+        {/* Top Left: ONLY THE LOGO HERE (No text) */}
+        <header className="flex items-center shrink-0">
           <img
-            src="/new-ob.jpg"
-            alt="Laava Artwork"
-            className="absolute inset-0 w-full h-full object-cover object-center select-none"
+            src="/logo.png"
+            alt="AskLaava Logo"
+            className="w-8 h-auto object-contain"
           />
-          {/* Ambient overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/35 pointer-events-none" />
+        </header>
 
-          {/* Typography overlay matching prompt */}
-          <div className="relative z-10 flex h-full w-full flex-col justify-between">
-            <h2
-              className="max-w-[580px] pt-4 text-5xl font-bold tracking-tight text-white sm:text-6xl lg:text-[56px] xl:text-[64px] lg:leading-[1.02]"
+        {/* Center Content Stack */}
+        <div className="max-w-[460px] w-full mx-auto my-auto py-6">
+          <div>
+            <h1
+              className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-[40px] lg:leading-[1.08] text-black"
               style={{ fontFamily: "'Clash Display', sans-serif" }}
             >
-              Think fast,
-              <br />
-              Build faster.
-            </h2>
+              Create an account
+            </h1>
+            <p className="mt-2 text-base text-black/60 sm:text-lg">
+              Brainstorm in chat, build in cowork
+            </p>
+          </div>
 
-            <div className="flex items-center justify-between pt-6 border-t border-white/20">
-              <div className="inline-flex items-center gap-3 rounded-xl border border-white/30 bg-black/30 backdrop-blur-md px-5 py-3 text-sm font-medium text-white/90">
-                <WindowsIcon className="w-4 h-4 text-white" />
-                <span>Download the windows app</span>
-              </div>
-
-              <span className="text-xs font-mono text-white/70">Ask Laava · 2026</span>
+          {error && (
+            <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-mono w-full">
+              {error}
             </div>
+          )}
+
+          {/* Only Google Button */}
+          <div className="mt-8">
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={loading}
+              className="w-full flex h-12 items-center justify-center gap-3 rounded-xl border border-black/20 bg-white px-5 text-sm font-semibold text-black transition-all hover:bg-neutral-50 active:scale-[0.99] cursor-pointer shadow-sm"
+            >
+              <GoogleIcon />
+              <span>{loading ? 'Connecting...' : 'Sign up with Google'}</span>
+            </button>
+          </div>
+
+          <div className="my-7 flex items-center gap-4 text-center text-xs font-medium uppercase tracking-wider text-black/40">
+            <div className="h-px flex-1 bg-black/10" />
+            <span>or</span>
+            <div className="h-px flex-1 bg-black/10" />
+          </div>
+
+          {/* Form Fields: First Name, Last Name, Email, Password */}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <FieldBox
+                label="First Name"
+                placeholder="Harshit"
+                value={firstName}
+                onChange={setFirstName}
+              />
+              <FieldBox
+                label="Last Name"
+                placeholder="Sharma"
+                value={lastName}
+                onChange={setLastName}
+              />
+            </div>
+
+            <FieldBox
+              label="Email"
+              type="email"
+              placeholder="harshitlog@gmail.com"
+              value={email}
+              onChange={setEmail}
+            />
+
+            <FieldBox
+              label="Password"
+              type="password"
+              placeholder="••••••••••••"
+              value={password}
+              onChange={setPassword}
+            />
+
+            <div className="space-y-2.5 pt-2 text-xs leading-relaxed text-black/50">
+              <CheckboxLine checked={noPromoEmails} onChange={setNoPromoEmails}>
+                I don't want to receive emails about product updates
+              </CheckboxLine>
+              <CheckboxLine checked={agreeTerms} onChange={setAgreeTerms}>
+                {termsText}
+              </CheckboxLine>
+            </div>
+
+            <button
+              type="submit"
+              className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-black text-base font-semibold text-white transition-all hover:bg-neutral-800 active:scale-[0.99] cursor-pointer shadow-sm"
+            >
+              Submit
+            </button>
+          </form>
+        </div>
+
+        {/* Footer */}
+        <footer className="flex items-center justify-between text-xs font-mono text-black/40 shrink-0 pt-4 border-t border-black/5">
+          <span>Private on-device awareness</span>
+          <span>AskLaava · 2026</span>
+        </footer>
+      </div>
+
+      {/* Right Half: Full Bleed Image (Sharp Edges, No Card) */}
+      <div className="relative hidden lg:flex w-1/2 h-full overflow-hidden bg-neutral-900 p-10 xl:p-16 text-white border-l border-black/10">
+        {/* Full Image (new-ob.jpg) with sharp edges */}
+        <img
+          src="/new-ob.jpg"
+          alt="AskLaava Artwork"
+          className="absolute inset-0 w-full h-full object-cover object-center select-none"
+        />
+        {/* Ambient Overlay */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/30 pointer-events-none" />
+
+        {/* Overlay Typography */}
+        <div className="relative z-10 flex h-full w-full flex-col justify-between">
+          <h2
+            className="max-w-[580px] pt-4 text-5xl font-bold tracking-tight text-white sm:text-6xl lg:text-[56px] xl:text-[64px] lg:leading-[1.02]"
+            style={{ fontFamily: "'Clash Display', sans-serif" }}
+          >
+            Think fast,
+            <br />
+            Build faster.
+          </h2>
+
+          <div className="flex items-center justify-between pt-6 border-t border-white/20">
+            <div className="inline-flex items-center gap-3 rounded-xl border border-white/30 bg-black/35 backdrop-blur-md px-5 py-3 text-sm font-medium text-white/90">
+              <WindowsIcon className="w-4 h-4 text-white" />
+              <span>Download the windows app</span>
+            </div>
+
+            <span className="text-xs font-mono text-white/70">AskLaava · 2026</span>
           </div>
         </div>
       </div>
-    </section>
+    </div>
   );
 };
 

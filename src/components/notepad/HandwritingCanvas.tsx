@@ -264,13 +264,14 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
       className={`relative w-full h-full p-4 sm:p-5 flex flex-col gap-2.5 overflow-y-auto select-none ${className}`}
       style={{
         fontFamily: "'Kalam', 'Caveat', cursive",
-        // Classic notebook horizontal blue-gray ruled lines aligned with writing
+        backgroundColor: '#FFFFFF',
+        // Classic notebook horizontal light ruled lines aligned with writing
         backgroundImage: `
           repeating-linear-gradient(
             to bottom,
             transparent,
             transparent 27px,
-            rgba(180, 195, 215, 0.22) 28px
+            rgba(229, 231, 235, 0.55) 28px
           )
         `,
         backgroundPosition: '0 40px',
@@ -282,7 +283,7 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
         style={{
           left: '38px',
           width: '1px',
-          backgroundColor: 'rgba(235, 120, 120, 0.45)',
+          backgroundColor: 'rgba(239, 68, 68, 0.22)',
         }}
       />
 
@@ -296,13 +297,13 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
       />
 
       {/* ── Action Toolbar (Replay, Ink Colors, Speed) ── */}
-      <div className="flex items-center justify-between text-xs tracking-wider border-b border-[#D6CEBE]/60 pb-2 shrink-0">
+      <div className="flex items-center justify-between text-xs tracking-wider border-b border-[#F3F4F6] pb-2 shrink-0">
         <div className="flex items-center gap-2 pl-3">
-          <span className="font-mono text-[10px] uppercase tracking-widest text-[#7C6F57]">
-            {contextTag || 'Living Notes'}
+          <span className="font-mono text-[10px] uppercase tracking-widest text-[#6B7280]">
+            {contextTag || 'Note Slip'}
           </span>
-          <span className="text-[#9CA3AF]">•</span>
-          <span className="font-mono text-[10px] text-[#8C8270]">{dateStr}</span>
+          <span className="text-[#D1D5DB]">•</span>
+          <span className="font-mono text-[10px] text-[#9CA3AF]">{dateStr}</span>
         </div>
 
         {/* Ink & Animation Controls */}
@@ -498,10 +499,10 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
       {handwrittenNotes.length > 0 && (
         <div className="flex flex-col gap-2 mt-1 pl-3 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#84755F]">
-              Step-by-Step Mathematical Derivations & Calculations
+            <span className="font-mono text-[10px] uppercase tracking-widest text-[#6B7280]">
+              Step-by-Step Derivation & Key Takeaways
             </span>
-            <div className="flex-1 border-t border-dashed border-[#D6CEBE]" />
+            <div className="flex-1 border-t border-dashed border-[#E5E7EB]" />
           </div>
 
           <div className="flex flex-col gap-2.5">
@@ -513,7 +514,7 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
                 <div key={i} className="flex items-start gap-2.5 leading-snug">
                   {/* Clean numbered handwriting badge */}
                   <span
-                    className="text-xs font-bold font-mono px-1.5 py-0.5 rounded bg-black/5 text-[#C45E3B] select-none mt-0.5 shrink-0"
+                    className="text-xs font-bold font-mono px-1.5 py-0.5 rounded bg-neutral-100 text-[#1D1D1D] select-none mt-0.5 shrink-0"
                   >
                     {i + 1}
                   </span>
@@ -536,12 +537,12 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
 
       {/* ── 4. Clarification Protocol (Interactive Chips if Ambiguous or Deepening) ── */}
       {clarification && doodleVisible && (
-        <div className="flex flex-col gap-2 mt-2 p-3 rounded-xl bg-[#FAF2DE]/80 border border-dashed border-[#D6C4A5] shrink-0 ml-3">
-          <div className="flex items-center gap-1.5 text-xs text-[#7A6440] font-mono uppercase tracking-wider">
-            <span>❓ Laava Asks / Clarification & Next Steps</span>
+        <div className="flex flex-col gap-2 mt-2 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] shrink-0 ml-3">
+          <div className="flex items-center gap-1.5 text-xs text-[#64748B] font-mono uppercase tracking-wider">
+            <span>❓ Explore Further / Clarification</span>
           </div>
           <p
-            className="text-base sm:text-lg text-[#2E2820] font-normal leading-snug"
+            className="text-base sm:text-lg text-[#1E293B] font-normal leading-snug"
             style={{ fontFamily: "'Kalam', 'Caveat', cursive" }}
           >
             {clarification.question}
@@ -551,7 +552,7 @@ export const HandwritingCanvas: React.FC<HandwritingCanvasProps> = ({
               <button
                 key={idx}
                 onClick={() => onSelectClarification?.(opt)}
-                className="px-2.5 py-1 rounded-full text-xs font-medium bg-white/90 hover:bg-[#C45E3B] hover:text-white border border-[#D0C3AC] text-[#4A3E31] transition-all cursor-pointer shadow-2xs font-sans"
+                className="px-2.5 py-1 rounded-full text-xs font-medium bg-white hover:bg-[#1D1D1D] hover:text-white border border-[#E2E8F0] text-[#334155] transition-all cursor-pointer shadow-xs font-sans"
               >
                 {opt}
               </button>

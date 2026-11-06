@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { HandwritingCanvas } from './HandwritingCanvas';
 import { SlipPadContent, generateSlipPadContent } from '../../lib/slippad-service';
 import { ScreenScanResult } from '../../lib/screen-scanner';
-import { Pin, Copy, Minus, Check, Sparkles, RefreshCw, Send, PenTool } from 'lucide-react';
+import { Pin, Copy, Minus, Check, RefreshCw, Send, PenTool } from 'lucide-react';
 
 interface LaavaSlipPadProps {
   visible: boolean;
@@ -155,62 +155,62 @@ ${content.handwrittenNotes.map((note) => `- ${note}`).join('\n')}
       }}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* ── Realistic Analog Paper Sheet Container ── */}
+      {/* ── Clean White Paper Sheet Container (Matching Website Design) ── */}
       <div
-        className="relative w-full h-full rounded-2xl bg-[#FAF6EB] border border-[#DDD5C3] flex flex-col overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.25),0_4px_14px_rgba(0,0,0,0.08)]"
+        className="relative w-full h-full rounded-2xl bg-white border border-[#E5E7EB] flex flex-col overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.12),0_4px_12px_rgba(0,0,0,0.05)]"
         style={{
           backgroundImage:
-            'radial-gradient(#D6CEBE 0.75px, transparent 0.75px)',
-          backgroundSize: '18px 18px',
+            'radial-gradient(#E5E7EB 0.75px, transparent 0.75px)',
+          backgroundSize: '20px 20px',
         }}
       >
         {/* ── 1. Clean Notepad Perforated Top Edge ── */}
-        <div className="h-3 w-full bg-[#EDE6D4] border-b border-dashed border-[#C5BBA7] flex items-center justify-around px-2 shrink-0">
+        <div className="h-3 w-full bg-[#F9FAFB] border-b border-dashed border-[#E5E7EB] flex items-center justify-around px-2 shrink-0">
           {Array.from({ length: 22 }).map((_, i) => (
             <div
               key={i}
-              className="w-1.5 h-1.5 rounded-full bg-[#FAF6EB] shadow-[inset_0_1px_1px_rgba(0,0,0,0.2)]"
+              className="w-1.5 h-1.5 rounded-full bg-white shadow-[inset_0_1px_1px_rgba(0,0,0,0.08)]"
             />
           ))}
         </div>
 
-        {/* ── 2. Minimal Note Pad Header & Prompt Input ── */}
-        <div className="px-3.5 py-2 flex items-center justify-between gap-2 border-b border-[#E3DCCE]/70 bg-[#F5EFE1]/60 shrink-0">
+        {/* ── 2. Clean Minimal Header & Prompt Input ── */}
+        <div className="px-3.5 py-2 flex items-center justify-between gap-2 border-b border-[#F3F4F6] bg-white shrink-0">
           {/* Direct Concept Query Input */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleAskPrompt(customPrompt);
             }}
-            className="flex-1 flex items-center gap-1.5 bg-white/70 hover:bg-white focus-within:bg-white rounded-lg px-2.5 py-1 border border-[#D5CCA8] shadow-2xs focus-within:border-[#C45E3B] focus-within:ring-1 focus-within:ring-[#C45E3B]/20 transition-all"
+            className="flex-1 flex items-center gap-1.5 bg-[#F9FAFB] hover:bg-[#F3F4F6] focus-within:bg-white rounded-lg px-2.5 py-1.5 border border-[#E5E7EB] shadow-2xs focus-within:border-[#1D1D1D] focus-within:ring-1 focus-within:ring-[#1D1D1D]/10 transition-all"
           >
-            <PenTool className="w-3.5 h-3.5 text-[#C45E3B] shrink-0" />
+            <PenTool className="w-3.5 h-3.5 text-[#1D1D1D] shrink-0" />
             <input
               type="text"
               data-testid="slippad-prompt-input"
               value={customPrompt}
               onChange={(e) => setCustomPrompt(e.target.value)}
-              placeholder="Write a topic or ask Laava to sketch & prove..."
-              className="w-full text-xs text-[#262626] placeholder-[#8A8275] bg-transparent outline-none font-sans"
+              placeholder="Ask Laava to illustrate, explain, or prove any concept..."
+              className="w-full text-xs text-[#1D1D1D] placeholder-[#9CA3AF] bg-transparent outline-none font-sans"
             />
             <button
               type="submit"
               data-testid="slippad-draw-btn"
               disabled={!customPrompt.trim()}
-              title="Draw concept in real-time cursive"
-              className="p-1 rounded-md bg-[#C45E3B] hover:bg-[#B34E2D] disabled:opacity-30 text-white transition-colors cursor-pointer shrink-0"
+              title="Draw note in real-time"
+              className="p-1 rounded-md bg-[#1D1D1D] hover:bg-black disabled:opacity-30 text-white transition-colors cursor-pointer shrink-0"
             >
               <Send className="w-2.5 h-2.5" />
             </button>
           </form>
 
           {/* Minimal Pad Controls */}
-          <div className="flex items-center gap-0.5 shrink-0 text-[#6B5E4C]">
+          <div className="flex items-center gap-0.5 shrink-0 text-[#6B7280]">
             {/* Regenerate */}
             <button
               onClick={handleRegenerate}
               disabled={isGenerating}
-              title="Rescan & Redraw Notes"
+              title="Redraw Notes"
               className="p-1 rounded-md hover:bg-black/5 transition-colors cursor-pointer disabled:opacity-40"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
@@ -230,7 +230,7 @@ ${content.handwrittenNotes.map((note) => `- ${note}`).join('\n')}
               onClick={handleTogglePin}
               title={isPinned ? 'Unpin from screen' : 'Pin to screen'}
               className={`p-1 rounded-md transition-colors cursor-pointer ${
-                isPinned ? 'bg-[#3A332A] text-white shadow-2xs' : 'hover:bg-black/5'
+                isPinned ? 'bg-[#1D1D1D] text-white shadow-2xs' : 'hover:bg-black/5'
               }`}
             >
               <Pin className="w-3.5 h-3.5" />
@@ -247,19 +247,16 @@ ${content.handwrittenNotes.map((note) => `- ${note}`).join('\n')}
           </div>
         </div>
 
-        {/* ── 4. Pad Content Body: Live Handwritten Canvas ── */}
-        <div className="flex-1 overflow-hidden relative">
+        {/* ── 4. Pad Content Body: Live Canvas ── */}
+        <div className="flex-1 overflow-hidden relative bg-white">
           {isGenerating ? (
-            <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-8 text-center text-[#6B5E4C]">
-              <Sparkles className="w-7 h-7 animate-spin text-[#C45E3B]" />
-              <p
-                className="text-2xl font-bold"
-                style={{ fontFamily: "'Cedarville Cursive', 'Caveat', cursive" }}
-              >
-                Laava is dipping the pen and sketching curves...
+            <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-8 text-center text-[#1D1D1D]">
+              <div className="w-8 h-8 rounded-full border-2 border-neutral-200 border-t-[#1D1D1D] animate-spin" />
+              <p className="text-base font-medium text-[#1D1D1D]">
+                Sketching visual note...
               </p>
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#9C907C]">
-                Real curves • Living cursives • Zero-retention
+              <span className="text-xs text-[#9CA3AF]">
+                Computing coordinates & derivations
               </span>
             </div>
           ) : content ? (
@@ -271,8 +268,8 @@ ${content.handwrittenNotes.map((note) => `- ${note}`).join('\n')}
           ) : null}
         </div>
 
-        {/* ── 5. Perforated Bottom Tear Accent ── */}
-        <div className="h-1.5 w-full bg-[#EDE7D8] border-t border-[#DDD5C3] shrink-0" />
+        {/* ── 5. Clean Bottom Accent ── */}
+        <div className="h-1.5 w-full bg-[#F9FAFB] border-t border-[#F3F4F6] shrink-0" />
       </div>
     </div>
   );

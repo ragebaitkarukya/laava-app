@@ -111,14 +111,14 @@ export const DynamicSvgSketch: React.FC<DynamicSvgSketchProps> = ({
   // Parse SVG string into structured strokes and text
   const { strokes, texts, viewBox } = useMemo(() => {
     if (!svgMarkup || typeof window === 'undefined') {
-      return { strokes: [], texts: [], viewBox: '0 0 380 185' };
+      return { strokes: [], texts: [], viewBox: '0 0 640 400' };
     }
 
     try {
       const parser = new DOMParser();
       const doc = parser.parseFromString(svgMarkup, 'image/svg+xml');
       const rootSvg = doc.querySelector('svg');
-      const vb = rootSvg?.getAttribute('viewBox') || '0 0 380 185';
+      const vb = rootSvg?.getAttribute('viewBox') || '0 0 640 400';
 
       const parsedStrokes: ParsedStroke[] = [];
       const shapeElements = doc.querySelectorAll('path, line, rect, circle, polygon, polyline');
@@ -238,7 +238,7 @@ export const DynamicSvgSketch: React.FC<DynamicSvgSketchProps> = ({
       <svg
         ref={svgRef}
         className="w-full shrink-0"
-        style={{ minHeight: '190px', height: '190px' }}
+        style={{ width: '100%', height: 'auto', minHeight: '220px', maxHeight: '310px' }}
         viewBox={viewBox}
         fill="none"
       >
@@ -304,8 +304,10 @@ export const DynamicSvgSketch: React.FC<DynamicSvgSketchProps> = ({
               </g>
             );
           })}
+        </g>
 
-          {/* Dynamic AI Text Labels & Math Formulas */}
+        {/* Dynamic AI Text Labels & Math Formulas (Rendered clean without turbulence distortion) */}
+        <g id="sketchTextLabels">
           {texts.map((item, index) => {
             // Text appears progressively towards the later 30% of drawing or based on index
             const textThreshold = 0.5 + (index / Math.max(1, texts.length)) * 0.45;

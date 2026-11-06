@@ -1,0 +1,46 @@
+{
+  "fixture": {
+    "id": "molecule-bond-angles",
+    "domain": "chemistry",
+    "prompt": "Water molecule and benzene ring geometry with accurate bond angles",
+    "requiredPanels": [
+      "molecular"
+    ],
+    "checklist": [
+      "water molecule bent geometry with 104.5 deg angle arc",
+      "oxygen and hydrogen atomic labels",
+      "benzene planar regular hexagon with 120 deg internal angles",
+      "alternating double bonds or delocalized aromatic ring"
+    ]
+  },
+  "output": {
+    "title": "Water Molecule and Benzene Ring Geometry",
+    "subtitle": "Accurate bond angles: H-O-H 104.5°, C-C-C 120°",
+    "diagramType": "svg-sketch",
+    "sketchSvg": "<svg viewBox='0 0 640 400' xmlns='http://www.w3.org/2000/svg' font-family='Segoe Print, Comic Sans MS, cursive, sans-serif'><g id='water-molecule'><circle cx='200' cy='180' r='12' fill='#DBEAFE' stroke='#1F2937' stroke-width='2'/><text x='200' y='205' font-size='14' text-anchor='middle' fill='#1F2937'>O</text><line x1='200' y1='180' x2='140' y2='140' stroke='#C45E3B' stroke-width='2.5'/><line x1='200' y1='180' x2='260' y2='140' stroke='#C45E3B' stroke-width='2.5'/><circle cx='140' cy='140' r='8' fill='#FDE7DC' stroke='#1F2937' stroke-width='1.5'/><text x='140' y='155' font-size='12' fill='#1F2937'>H</text><circle cx='260' cy='140' r='8' fill='#FDE7DC' stroke='#1F2937' stroke-width='1.5'/><text x='260' y='155' font-size='12' fill='#1F2937'>H</text><path d='M200 180 A25 25 0 0 1 175 155' fill='none' stroke='#9CA3AF' stroke-width='1.5'/><text x='185' y='165' font-size='12' fill='#9CA3AF'>104.5°</text><path d='M200 180 A25 25 0 0 0 225 155' fill='none' stroke='#9CA3AF' stroke-width='1.5'/></g><g id='benzene-ring' transform='translate(400,180)'>><polygon points='-80,-60 -40,-80 40,-80 80,-60 40,-20 -40,-20' fill='none' stroke='#1F2937' stroke-width='2.5'/><polygon points='-80,-60 -60,-70 -40,-80 -20,-70 0,-80 20,-70 40,-80 60,-70 80,-60 60,-50 40,-60 20,-50 0,-60 -20,-50 -40,-60 -60,-50' fill='#FFE5B4' fill-opacity='0.45' stroke='none'/><circle cx='-80' cy='-60' r='10' fill='#DBEAFE' stroke='#1F2937' stroke-width='2'/><text x='-80' y='-45' font-size='14' text-anchor='middle' fill='#1F2937'>C1</text><circle cx='-40' cy='-80' r='10' fill='#DBEAFE' stroke='#1F2937' stroke-width='2'/><text x='-40' y='-65' font-size='14' text-anchor='middle' fill='#1F2937'>C2</text><circle cx='40' cy='-80' r='10' fill='#DBEAFE' stroke='#1F2937' stroke-width='2'/><text x='40' y='-65' font-size='14' text-anchor='middle' fill='#1F2937'>C3</text><circle cx='80' cy='-60' r='10' fill='#DBEAFE' stroke='#1F2937' stroke-width='2'/><text x='80' y='-45' font-size='14' text-anchor='middle' fill='#1F2937'>C4</text><circle cx='40' cy='-20' r='10' fill='#DBEAFE' stroke='#1F2937' stroke-width='2'/><text x='40' y='-5' font-size='14' text-anchor='middle' fill='#1F2937'>C5</text><circle cx='-40' cy='-20' r='10' fill='#DBEAFE' stroke='#1F2937' stroke-width='2'/><text x='-40' y='-5' font-size='14' text-anchor='middle' fill='#1F2937'>C6</text><line x1='-80' y1='-60' x2='-40' y2='-80' stroke='#C45E3B' stroke-width='2'/><line x1='-40' y1='-80' x2='40' y2='-80' stroke='#C45E3B' stroke-width='2'/><line x1='40' y1='-80' x2='80' y2='-60' stroke='#C45E3B' stroke-width='2'/><line x1='80' y1='-60' x2='40' y2='-20' stroke='#C45E3B' stroke-width='2'/><line x1='40' y1='-20' x2='-40' y2='-20' stroke='#C45E3B' stroke-width='2'/><line x1='-40' y1='-20' x2='-80' y2='-60' stroke='#C45E3B' stroke-width='2'/><path d='M-80 -60 L-95 -75 L-80 -90' fill='none' stroke='#1F2937' stroke-width='1.5'/><path d='M-40 -80 L-55 -95 L-40 -110' fill='none' stroke='#1F2937' stroke-width='1.5'/><path d='M40 -80 L55 -95 L40 -110' fill='none' stroke='#1F2937' stroke-width='1.5'/><path d='M80 -60 L95 -75 L80 -90' fill='none' stroke='#1F2937' stroke-width='1.5'/><path d='M40 -20 L55 -5 L40 10' fill='none' stroke='#1F2937' stroke-width='1.5'/><path d='M-40 -20 L-55 -5 L-40 10' fill='none' stroke='#1F2937' stroke-width='1.5'/><text x='-60' y='-100' font-size='12' fill='#9CA3AF'>120°</text></g><text x='320' y='30' font-size='16' text-anchor='middle' fill='#1F2937' font-weight='bold'>Bond Angles</text><text x='100' y='380' font-size='14' text-anchor='middle' fill='#1F2937'>Water: 104.5°</text><text x='540' y='380' font-size='14' text-anchor='middle' fill='#1F2937'>Benzene: 120°</text></svg>",
+    "handwrittenNotes": [
+      "Step 1: Water (H₂O) has bent geometry with H-O-H bond angle 104.5° due to two lone pairs on oxygen in VSEPR theory.",
+      "Step 2: Benzene (C₆H₆) is a planar hexagon with sp² hybridized carbons, giving C-C-C bond angles of exactly 120°.",
+      "Step 3: Water angle is compressed from 109.5° (tetrahedral) by lone pair repulsion; benzene angles are ideal for sp² trigonal planar geometry.",
+      "Step 4: Both angles are critical: 104.5° explains water's polarity and hydrogen bonding; 120° enables resonance stabilization in benzene.",
+      "Step 5: These angles are fixed by molecular orbital hybridization—water uses sp³, benzene uses sp²—never deviate in standard conditions."
+    ],
+    "clarification": null,
+    "marginDoodle": "Bond angles define molecular shape and properties."
+  },
+  "metrics": {
+    "id": "molecule-bond-angles",
+    "domain": "chemistry",
+    "title": "Water Molecule and Benzene Ring Geometry",
+    "totalTimeMs": 22258,
+    "timeToFirstStrokeMs": 22258,
+    "labelOverlaps": 0,
+    "clippedText": 7,
+    "outOfBounds": 38,
+    "fontSizeViolations": 0,
+    "checklistCoveragePct": 75,
+    "textCount": 14,
+    "elementsCount": 44,
+    "hasMultiPanel": false
+  }
+}

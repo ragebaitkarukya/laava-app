@@ -1,0 +1,58 @@
+{
+  "fixture": {
+    "id": "neuron-firing",
+    "domain": "neurobiology",
+    "prompt": "Neuron firing and action potential with anatomical diagram and voltage graph",
+    "requiredPanels": [
+      "anatomy",
+      "graph"
+    ],
+    "checklist": [
+      "soma / cell body",
+      "dendrites arbor",
+      "axon hillock",
+      "myelinated axon segments",
+      "nodes of ranvier",
+      "synaptic terminals / boutons",
+      "action potential direction arrow",
+      "membrane potential curve V_m(t)",
+      "resting potential -70 mV",
+      "threshold potential -55 mV",
+      "action potential peak +30 mV",
+      "hyperpolarization undershoot -80 mV",
+      "time scale (0-4 ms)",
+      "depolarization / repolarization phase markers"
+    ]
+  },
+  "output": {
+    "title": "Neuron Action Potential",
+    "subtitle": "Depolarization wave travels down axon with voltage change",
+    "diagramType": "svg-sketch",
+    "sketchSvg": "<svg viewBox='0 0 640 400' xmlns='http://www.w3.org/2000/svg' font-family='Segoe Print, Comic Sans MS, cursive, sans-serif'><rect x='100' y='120' width='440' height='160' rx='8' fill='#FDE7DC' fill-opacity='0.4' stroke='#1F2937' stroke-width='2'/><polygon points='100,120 100,280 140,280 140,120' fill='#DBEAFE' fill-opacity='0.5' stroke='#1E3A8A' stroke-width='1.5'/><rect x='140' y='140' width='40' height='40' fill='#6D28D9' stroke='#1F2937' stroke-width='1'/><polygon points='140,140 140,180 180,180 180,140' fill='#DBEAFE' fill-opacity='0.5' stroke='#1E3A8A' stroke-width='1.5'/><rect x='180' y='140' width='40' height='40' fill='#059669' stroke='#1F2937' stroke-width='1'/><polygon points='180,140 180,180 220,180 220,140' fill='#DBEAFE' fill-opacity='0.5' stroke='#1E3A8A' stroke-width='1.5'/><rect x='220' y='140' width='40' height='40' fill='#C45E3B' stroke='#1F2937' stroke-width='1'/><line x1='260' y1='160' x2='480' y1='160' stroke='#9CA3AF' stroke-width='1.5' stroke-dasharray='4 4'/><path d='M260 160 C300 120, 380 120, 420 160 C460 200, 460 240, 420 280 C380 320, 300 320, 260 280' fill='none' stroke='#C45E3B' stroke-width='2.5'/><line x1='260' y1='160' x2='260' y2='120' stroke='#C45E3B' stroke-width='1'/><line x1='420' y1='160' x2='420' y2='120' stroke='#C45E3B' stroke-width='1'/><line x1='260' y1='280' x2='260' y2='320' stroke='#C45E3B' stroke-width='1'/><line x1='420' y1='280' x2='420' y2='320' stroke='#C45E3B' stroke-width='1'/><text x='120' y='110' font-size='14' text-anchor='middle' fill='#1F2937'>Dendrite</text><text x='120' y='300' font-size='14' text-anchor='middle' fill='#1F2937'>Cell body</text><text x='380' y='105' font-size='14' text-anchor='middle' fill='#C45E3B'>Axon</text><text x='240' y='190' font-size='12' fill='#1F2937'>Na⁺</text><text x='340' y='190' font-size='12' fill='#1F2937'>K⁺</text><text x='280' y='180' font-size='13' fill='#1F2937'>Resting</text><text x='280' y='140' font-size='13' fill='#C45E3B'>Depolarization</text><text x='340' y='140' font-size='13' fill='#059669'>Repolarization</text><text x='400' y='180' font-size='13' fill='#1F2937'>Hyperpolarization</text><rect x='460' y='200' width='160' height='140' rx='8' fill='none' stroke='#1F2937' stroke-width='2'/><polyline points='480,320 520,320 560,280 560,240 520,200 480,200' fill='none' stroke='#1F2937' stroke-width='2'/><line x1='480' y1='320' x2='570' y2='320' stroke='#9CA3AF' stroke-width='1'/><line x1='570' y1='320' x2='570' y2='200' stroke='#9CA3AF' stroke-width='1'/><text x='525' y='345' font-size='12' fill='#1F2937'>t</text><text x='555' y='185' font-size='12' fill='#1F2937'>V</text><text x='505' y='310' font-size='12' fill='#1F2937'>-70 mV</text><text x='565' y='310' font-size='12' fill='#1F2937'>0 mV</text><text x='505' y='210' font-size='12' fill='#1F2937'>-70 mV</text><path d='M480 320 L500 320 L500 300 L520 300 L520 280 L540 280 L540 260 L560 260' fill='none' stroke='#C45E3B' stroke-width='1'/></svg>",
+    "handwrittenNotes": [
+      "Step 1: Resting potential is -70 mV, maintained by K⁺ leak channels and Na⁺/K⁺ pump exporting 3 Na⁺ for 2 K⁺.",
+      "Step 2: Stimulus opens voltage-gated Na⁺ channels; Na⁺ rushes in, depolarizing membrane to +40 mV (threshold ~-55 mV).",
+      "Step 3: Na⁺ channels inactivate, voltage-gated K⁺ channels open; K⁺ exits, repolarizing membrane back toward -70 mV.",
+      "Step 4: Brief hyperpolarization (undershoot) occurs as K⁺ channels close slowly; membrane returns to resting potential.",
+      "Step 5: Action potential is all-or-none; if threshold not reached, no depolarization occurs (refractory period prevents backward propagation).",
+      "Step 6: Speed depends on myelination; nodes of Ranvier allow saltatory conduction, skipping internodal segments for faster transmission."
+    ],
+    "clarification": null,
+    "marginDoodle": "All-or-none impulse travels down the axon"
+  },
+  "metrics": {
+    "id": "neuron-firing",
+    "domain": "neurobiology",
+    "title": "Neuron Action Potential",
+    "totalTimeMs": 28687,
+    "timeToFirstStrokeMs": 28687,
+    "labelOverlaps": 1,
+    "clippedText": 0,
+    "outOfBounds": 0,
+    "fontSizeViolations": 0,
+    "checklistCoveragePct": 43,
+    "textCount": 14,
+    "elementsCount": 33,
+    "hasMultiPanel": true
+  }
+}

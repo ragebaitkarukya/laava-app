@@ -1,0 +1,39 @@
+{
+  "overlaps": [
+    {
+      "labelA": "Soma",
+      "labelB": "Dendrite",
+      "description": "The text 'Soma' and 'Dendrite' are superimposed on each other within the pink polygon in the top-left quadrant."
+    },
+    {
+      "labelA": "Axon",
+      "labelB": "Myelin",
+      "description": "The text 'Axon' and 'Myelin' are overlapping in the center of the blue rectangle in the top-left quadrant."
+    },
+    {
+      "labelA": "Soma",
+      "labelB": "Dendrite",
+      "description": "The text 'Soma' and 'Dendrite' are superimposed on each other within the pink polygon in the bottom-right quadrant."
+    },
+    {
+      "labelA": "Axon",
+      "labelB": "Myelin",
+      "description": "The text 'Axon' and 'Myelin' are overlapping in the center of the blue rectangle in the bottom-left quadrant."
+    }
+  ],
+  "clippedText": [
+    {
+      "text": "Dendrite",
+      "edge": "right"
+    }
+  ],
+  "missingComponents": [
+    "Voltage scale",
+    "Time axis",
+    "Resting potential line",
+    "Nodes of Ranvier",
+    "Dendrite arbor",
+    "Axon terminals"
+  ],
+  "overallQualityScore": 15
+}

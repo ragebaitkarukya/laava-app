@@ -1,0 +1,57 @@
+{
+  "fixture": {
+    "id": "supply-demand",
+    "domain": "economics",
+    "prompt": "Supply and demand market equilibrium with a rightward demand shift",
+    "requiredPanels": [
+      "market-graph"
+    ],
+    "checklist": [
+      "price vertical axis (P) and quantity horizontal axis (Q)",
+      "upward sloping supply curve (S)",
+      "original downward sloping demand curve (D0)",
+      "shifted demand curve (D1)",
+      "initial equilibrium point E0 and new equilibrium E1",
+      "dashed projection guides to P and Q axes",
+      "direction arrows for price and quantity changes"
+    ]
+  },
+  "output": {
+    "title": "Supply and Demand: Demand Shift Right",
+    "subtitle": "New equilibrium with higher price and quantity after demand increases",
+    "diagramType": "svg-sketch",
+    "sketchSvg": "<svg viewBox='0 0 640 400' xmlns='http://www.w3.org/2000/svg' font-family='Segoe Print, Comic Sans MS, cursive, sans-serif'><line x1='80' y1='340' x2='560' y2='340' stroke='#1F2937' stroke-width='2'/><line x1='80' y1='340' x2='80' y2='40' stroke='#1F2937' stroke-width='2'/><text x='320' y='385' font-size='14' text-anchor='middle' fill='#1F2937'>Price (P)</text><text x='40' y='200' font-size='14' text-anchor='middle' fill='#1F2937' transform='rotate(-90,40,200)'>Quantity (Q)</text><polyline points='120,300 200,260 280,220 360,180 440,140 520,100' fill='none' stroke='#1E3A8A' stroke-width='2'/><text x='540' y='95' font-size='12' fill='#1E3A8A'>D₁</text><polyline points='120,340 200,300 280,260 360,220 440,180 520,140' fill='none' stroke='#C45E3B' stroke-width='2' stroke-dasharray='4 4'/><text x='540' y='135' font-size='12' fill='#C45E3B'>D₂</text><polyline points='160,340 240,300 320,260 400,220 480,180' fill='none' stroke='#059669' stroke-width='2'/><text x='500' y='175' font-size='12' fill='#059669'>S</text><circle cx='280' cy='220' r='6' fill='#1F2937'/><text x='295' y='215' font-size='12' fill='#1F2937'>(Q₁,P₁)</text><circle cx='360' cy='180' r='6' fill='#1F2937'/><text x='375' y='175' font-size='12' fill='#1F2937'>(Q₂,P₂)</text><line x1='280' y1='220' x2='360' y2='180' stroke='#1F2937' stroke-width='1' stroke-dasharray='4 4'/><text x='320' y='205' font-size='12' fill='#1F2937'>Δ</text><line x1='520' y1='100' x2='520' y2='140' stroke='#1F2937' stroke-width='1' stroke-dasharray='4 4'/><text x='535' y='120' font-size='12' fill='#1F2937'>ΔQ</text><line x1='360' y1='180' x2='440' y2='180' stroke='#1F2937' stroke-width='1' stroke-dasharray='4 4'/><text x='400' y='170' font-size='12' fill='#1F2937'>ΔP</text><rect x='420' y='100' width='200' height='100' rx='8' fill='none' stroke='#1F2937' stroke-width='2'/><text x='520' y='125' font-size='14' text-anchor='middle' fill='#1F2937'>Equilibrium Shift</text><text x='520' y='150' font-size='12' text-anchor='middle' fill='#1F2937'>D₁∩S = (Q₁,P₁)</text><text x='520' y='170' font-size='12' text-anchor='middle' fill='#1F2937'>D₂∩S = (Q₂,P₂)</text><text x='520' y='192' font-size='12' text-anchor='middle' fill='#C45E3B'>Q₂ &gt; Q₁, P₂ &gt; P₁</text></svg>",
+    "handwrittenNotes": [
+      "Step 1: Initial equilibrium at (Q₁,P₁) where D₁ intersects supply S, with market-clearing quantity and price.",
+      "Step 2: Rightward demand shift D₁→D₂ represents increased consumer willingness to buy at every price.",
+      "Step 3: New equilibrium (Q₂,P₂) occurs where D₂ meets S, with higher quantity Q₂>Q₁ and higher price P₂>P₁.",
+      "Step 4: The price increase ΔP and quantity increase ΔQ are the direct result of excess demand at old price.",
+      "Step 5: This assumes upward-sloping supply; with perfectly elastic supply, only quantity rises and price stays constant.",
+      "Step 6: Real-world shifts may be affected by income changes, preferences, or expectations driving the demand curve rightward."
+    ],
+    "clarification": {
+      "question": "What would you like to explore next?",
+      "options": [
+        "Leftward demand shift",
+        "Supply shift analysis",
+        "Consumer surplus change"
+      ],
+      "marginDoodle": "Higher demand, higher price, higher quantity."
+    }
+  },
+  "metrics": {
+    "id": "supply-demand",
+    "domain": "economics",
+    "title": "Supply and Demand: Demand Shift Right",
+    "totalTimeMs": 24338,
+    "timeToFirstStrokeMs": 24338,
+    "labelOverlaps": 5,
+    "clippedText": 1,
+    "outOfBounds": 0,
+    "fontSizeViolations": 0,
+    "checklistCoveragePct": 43,
+    "textCount": 14,
+    "elementsCount": 26,
+    "hasMultiPanel": false
+  }
+}

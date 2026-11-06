@@ -1,0 +1,55 @@
+{
+  "fixture": {
+    "id": "function-integral",
+    "domain": "calculus",
+    "prompt": "Definite integral of a quadratic curve with shaded area between limits a and b",
+    "requiredPanels": [
+      "function-plot"
+    ],
+    "checklist": [
+      "Cartesian coordinate axes x and y with origin",
+      "smooth polynomial function curve f(x)",
+      "shaded area bounded under curve",
+      "vertical interval lines at x = a and x = b",
+      "definite integral expression integral_a^b f(x) dx"
+    ]
+  },
+  "output": {
+    "title": "Definite Integral: Quadratic Area",
+    "subtitle": "Area under y = x² from x = 0 to x = 2",
+    "diagramType": "svg-sketch",
+    "sketchSvg": "<svg viewBox='0 0 640 400' xmlns='http://www.w3.org/2000/svg' font-family='Segoe Print, Comic Sans MS, cursive, sans-serif'><line x1='60' y1='340' x2='580' y2='340' stroke='#1F2937' stroke-width='2'/><line x1='60' y1='340' x2='60' y2='20' stroke='#1F2937' stroke-width='2'/><path d='M60 340 C150 240 250 240 340 140 C430 40 520 40 580 40' fill='none' stroke='#1E3A8A' stroke-width='2.5'/><path d='M60 340 C150 240 250 240 340 140 L340 340 L60 340 Z' fill='#DBEAFE' fill-opacity='0.45' stroke='#1E3A8A' stroke-width='1.5'/><line x1='340' y1='140' x2='340' y2='340' stroke='#9CA3AF' stroke-width='1' stroke-dasharray='4 4'/><text x='350' y='130' font-size='14' fill='#1E3A8A'>y = x²</text><text x='320' y='155' font-size='12' fill='#1F2937'>a = 0</text><text x='320' y='175' font-size='12' fill='#1F2937'>b = 2</text><text x='200' y='355' font-size='14' fill='#1F2937'>x</text><text x='50' y='200' font-size='14' fill='#1F2937' transform='rotate(-90,50,200)'>y</text><text x='350' y='360' font-size='14' fill='#1F2937'>b = 2</text><text x='55' y='340' font-size='14' fill='#1F2937'>0</text><text x='350' y='340' font-size='14' fill='#1F2937'>2</text><text x='350' y='140' font-size='14' fill='#1F2937'>4</text><text x='340' y='140' font-size='12' fill='#C45E3B' text-anchor='middle'>x = 2</text><text x='340' y='340' font-size='12' fill='#C45E3B' text-anchor='middle'>y = 4</text><rect x='380' y='90' width='230' height='130' rx='10' fill='none' stroke='#1F2937' stroke-width='2'/><text x='495' y='120' font-size='16' text-anchor='middle' fill='#1F2937'>∫₀² x² dx = [x³/3]₀²</text><text x='495' y='145' font-size='16' text-anchor='middle' fill='#1F2937'>= 8/3 − 0 = 8/3</text><text x='495' y='170' font-size='16' text-anchor='middle' fill='#059669'>≈ 2.67 units²</text></svg>",
+    "handwrittenNotes": [
+      "Step 1: The definite integral ∫ₐᵇ f(x)dx gives the signed area between f(x) and the x-axis from x = a to x = b.",
+      "Step 2: For y = x² from a = 0 to b = 2, the antiderivative is F(x) = x³/3.",
+      "Step 3: Evaluate F(b) − F(a) = (2)³/3 − (0)³/3 = 8/3 − 0 = 8/3.",
+      "Step 4: The shaded region under the curve has area 8/3 ≈ 2.67 square units.",
+      "Step 5: The upper limit x = 2 gives y = 4, so the region is bounded by (0,0), (2,0), and (2,4).",
+      "Step 6: This method works for any continuous function; for quadratics, the antiderivative is always a cubic polynomial."
+    ],
+    "clarification": {
+      "question": "What would you like to explore next?",
+      "options": [
+        "Integration by substitution",
+        "Area between two curves",
+        "Fundamental Theorem of Calculus"
+      ],
+      "marginDoodle": "Antiderivative evaluates at bounds, subtract for area."
+    }
+  },
+  "metrics": {
+    "id": "function-integral",
+    "domain": "calculus",
+    "title": "Definite Integral: Quadratic Area",
+    "totalTimeMs": 13176,
+    "timeToFirstStrokeMs": 13176,
+    "labelOverlaps": 5,
+    "clippedText": 0,
+    "outOfBounds": 0,
+    "fontSizeViolations": 0,
+    "checklistCoveragePct": 0,
+    "textCount": 14,
+    "elementsCount": 21,
+    "hasMultiPanel": false
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "fixture": {
+    "id": "mitosis-metaphase",
+    "domain": "cell-biology",
+    "prompt": "Mitosis metaphase cell stage with chromosomes aligned on equatorial plate",
+    "requiredPanels": [
+      "cellular"
+    ],
+    "checklist": [
+      "cell membrane elliptical outline",
+      "opposing centrosome / spindle poles",
+      "mitotic spindle fiber microtubules",
+      "condensed sister chromatids / chromosomes",
+      "equatorial metaphase plate alignment",
+      "kinetochore attachment points"
+    ]
+  },
+  "output": {
+    "title": "Mitosis Metaphase",
+    "subtitle": "Chromosomes aligned on equatorial plate at metaphase checkpoint",
+    "diagramType": "svg-sketch",
+    "sketchSvg": "<svg viewBox='0 0 640 400' xmlns='http://www.w3.org/2000/svg' font-family='Segoe Print, Comic Sans MS, cursive, sans-serif'><rect x='100' y='120' width='440' height='160' fill='#FDE7DC' fill-opacity='0.35' stroke='#C45E3B' stroke-width='2'/><line x1='320' y1='120' x2='320' y2='280' stroke='#1F2937' stroke-width='2' stroke-dasharray='4 4'/><line x1='100' y1='200' x2='540' y2='200' stroke='#1F2937' stroke-width='2'/><circle cx='180' cy='200' r='25' fill='#DBEAFE' fill-opacity='0.5' stroke='#1E3A8A' stroke-width='2'/><circle cx='240' cy='200' r='25' fill='#DBEAFE' fill-opacity='0.5' stroke='#1E3A8A' stroke-width='2'/><circle cx='300' cy='200' r='25' fill='#DBEAFE' fill-opacity='0.5' stroke='#1E3A8A' stroke-width='2'/><circle cx='360' cy='200' r='25' fill='#DBEAFE' fill-opacity='0.5' stroke='#1E3A8A' stroke-width='2'/><circle cx='420' cy='200' r='25' fill='#DBEAFE' fill-opacity='0.5' stroke='#1E3A8A' stroke-width='2'/><line x1='180' y1='200' x2='180' y2='225' stroke='#1F2937' stroke-width='1.5'/><line x1='240' y1='200' x2='240' y2='225' stroke='#1F2937' stroke-width='1.5'/><line x1='300' y1='200' x2='300' y2='225' stroke='#1F2937' stroke-width='1.5'/><line x1='360' y1='200' x2='360' y2='225' stroke='#1F2937' stroke-width='1.5'/><line x1='420' y1='200' x2='420' y2='225' stroke='#1F2937' stroke-width='1.5'/><line x1='155' y1='200' x2='205' y2='200' stroke='#1F2937' stroke-width='1.5'/><line x1='215' y1='200' x2='265' y2='200' stroke='#1F2937' stroke-width='1.5'/><line x1='275' y1='200' x2='325' y2='200' stroke='#1F2937' stroke-width='1.5'/><line x1='335' y1='200' x2='385' y2='200' stroke='#1F2937' stroke-width='1.5'/><line x1='395' y1='200' x2='445' y2='200' stroke='#1F2937' stroke-width='1.5'/><text x='180' y='175' font-size='14' text-anchor='middle' fill='#1F2937'>A</text><text x='240' y='175' font-size='14' text-anchor='middle' fill='#1F2937'>B</text><text x='300' y='175' font-size='14' text-anchor='middle' fill='#1F2937'>C</text><text x='360' y='175' font-size='14' text-anchor='middle' fill='#1F2937'>D</text><text x='420' y='175' font-size='14' text-anchor='middle' fill='#1F2937'>E</text><text x='180' y='235' font-size='12' fill='#1F2937'>1</text><text x='240' y='235' font-size='12' fill='#1F2937'>2</text><text x='300' y='235' font-size='12' fill='#1F2937'>3</text><text x='360' y='235' font-size='12' fill='#1F2937'>4</text><text x='420' y='235' font-size='12' fill='#1F2937'>5</text><text x='320' y='105' font-size='14' fill='#C45E3B'>Metaphase</text><text x='320' y='310' font-size='14' fill='#1F2937'>Equatorial Plate</text><path d='M320 120 L320 115 L315 120 L320 120 z' fill='#1F2937'/></svg>",
+    "handwrittenNotes": [
+      "Step 1: In metaphase, replicated chromosomes line up at the equatorial plate (metaphase plate) midway between spindle poles.",
+      "Step 2: Each chromosome is a duplicated structure with two sister chromatids joined at the centromere, aligned in order (A,B,C,D,E).",
+      "Step 3: Spindle microtubules from opposite poles attach to kinetochores on each chromatid, creating tension across the cell.",
+      "Step 4: The metaphase checkpoint ensures all chromosomes are properly attached before anaphase begins, preventing chromosome mis-segregation.",
+      "Step 5: Failure to satisfy the checkpoint delays anaphase, which is why cells may pause at metaphase if spindle attachment is defective."
+    ],
+    "clarification": null,
+    "marginDoodle": "All chromosomes checked before anaphase starts"
+  },
+  "metrics": {
+    "id": "mitosis-metaphase",
+    "domain": "cell-biology",
+    "title": "Mitosis Metaphase",
+    "totalTimeMs": 17777,
+    "timeToFirstStrokeMs": 17777,
+    "labelOverlaps": 0,
+    "clippedText": 0,
+    "outOfBounds": 0,
+    "fontSizeViolations": 0,
+    "checklistCoveragePct": 17,
+    "textCount": 12,
+    "elementsCount": 32,
+    "hasMultiPanel": false
+  }
+}

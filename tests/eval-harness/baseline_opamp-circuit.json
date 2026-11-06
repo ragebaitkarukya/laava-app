@@ -1,0 +1,49 @@
+{
+  "fixture": {
+    "id": "opamp-circuit",
+    "domain": "electronics",
+    "prompt": "Inverting operational amplifier circuit with feedback resistor and gain formula",
+    "requiredPanels": [
+      "schematic"
+    ],
+    "checklist": [
+      "op-amp triangle symbol with inverting (-) and non-inverting (+) inputs",
+      "ground symbol connected to non-inverting input (+)",
+      "input resistor Rin on inverting input (-)",
+      "feedback resistor Rf bridging output to inverting input",
+      "input terminal Vin and output terminal Vout",
+      "closed-loop gain formula Vout = -(Rf/Rin) Vin"
+    ]
+  },
+  "output": {
+    "title": "Inverting Op-Amp Circuit",
+    "subtitle": "Feedback resistor sets gain: Vout = -RF/RIN × Vin",
+    "diagramType": "svg-sketch",
+    "sketchSvg": "<svg viewBox='0 0 640 400' xmlns='http://www.w3.org/2000/svg' font-family='Segoe Print, Comic Sans MS, cursive, sans-serif'><defs><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0 L10 5 L0 10 z' fill='#1F2937'/></marker></defs><rect x='120' y='140' width='80' height='80' fill='#DBEAFE' fill-opacity='0.45' stroke='#1E3A8A' stroke-width='2.5'/><line x1='160' y1='140' x2='160' y2='100' stroke='#1F2937' stroke-width='2'/><line x1='160' y1='100' x2='200' y2='100' stroke='#1F2937' stroke-width='2'/><line x1='200' y1='100' x2='200' y2='140' stroke='#1F2937' stroke-width='2'/><line x1='200' y1='140' x2='240' y2='140' stroke='#1F2937' stroke-width='2'/><line x1='240' y1='140' x2='240' y2='180' stroke='#1F2937' stroke-width='2'/><line x1='240' y1='180' x2='280' y2='180' stroke='#1F2937' stroke-width='2'/<line x1='280' y1='180' x2='280' y2='220' stroke='#1F2937' stroke-width='2'/<line x1='280' y1='220' x2='320' y2='220' stroke='#1F2937' stroke-width='2'/<line x1='320' y1='220' x2='320' y2='260' stroke='#1F2937' stroke-width='2'/<line x1='320' y1='260' x2='360' y2='260' stroke='#1F2937' stroke-width='2'/<line x1='360' y1='260' x2='360' y2='300' stroke='#1F2937' stroke-width='2'/<line x1='360' y1='300' x2='400' y2='300' stroke='#1F2937' stroke-width='2'/<line x1='400' y1='300' x2='400' y2='340' stroke='#1F2937' stroke-width='2'/<line x1='400' y1='340' x2='440' y2='340' stroke='#1F2937' stroke-width='2'/<line x1='440' y1='340' x2='440' y2='380' stroke='#1F2937' stroke-width='2'/<line x1='440' y1='380' x2='480' y2='380' stroke='#1F2937' stroke-width='2'/<line x1='100' y1='200' x2='120' y2='200' stroke='#1F2937' stroke-width='2'/<line x1='100' y1='200' x2='100' y2='180' stroke='#1F2937' stroke-width='2'/<line x1='100' y1='180' x2='120' y2='180' stroke='#1F2937' stroke-width='2'/<line x1='480' y1='380' x2='500' y2='380' stroke='#1F2937' stroke-width='2'/<line x1='500' y1='380' x2='500' y2='360' stroke='#1F2937' stroke-width='2'/<line x1='500' y1='360' x2='480' y2='360' stroke='#1F2937' stroke-width='2'/<circle cx='160' cy='100' r='6' fill='#059669'/<circle cx='320' cy='260' r='6' fill='#C45E3B'/<text x='160' y='92' font-size='14' text-anchor='middle' fill='#059669'>+</text><text x='320' y='252' font-size='14' text-anchor='middle' fill='#C45E3B'>-</text><text x='140' y='200' font-size='14' fill='#1F2937'>VIN</text><text x='500' y='380' font-size='14' fill='#1F2937'>VOUT</text><text x='120' y='132' font-size='14' fill='#1F2937'>IN</text><text x='240' y='172' font-size='14' fill='#1F2937'>OP</text><text x='360' y='292' font-size='14' fill='#1F2937'>AMP</text><line x1='200' y1='100' x2='200' y2='140' stroke='#9CA3AF' stroke-width='1' stroke-dasharray='4 4'/<line x1='320' y1='260' x2='320' y2='220' stroke='#9CA3AF' stroke-width='1' stroke-dasharray='4 4'/<text x='200' y='92' font-size='12' fill='#9CA3AF'>RF</text><text x='320' y='212' font-size='12' fill='#9CA3AF'>RF</text><text x='160' y='118' font-size='12' fill='#9CA3AF'>RIN</text><text x='280' y='188' font-size='12' fill='#9CA3AF'>RIN</text><line x1='100' y1='180' x2='120' y2='180' marker-end='url(#arr)' stroke='#1F2937' stroke-width='2'/<line x1='440' y1='340' x2='480' y2='340' marker-end='url(#arr)' stroke='#1F2937' stroke-width='2'/<rect x='420' y='70' width='200' height='100' rx='10' fill='none' stroke='#1F2937' stroke-width='2'/<text x='520' y='100' font-size='16' text-anchor='middle' fill='#1F2937'>Vout = -RF/RIN · Vin</text><text x='520' y='130' font-size='14' text-anchor='middle' fill='#1F2937'>RF = 100kΩ, RIN = 10kΩ → Gain = -10</text></svg>",
+    "handwrittenNotes": [
+      "Step 1: Inverting amplifier uses op-amp with input resistor RIN from Vin to inverting input (-) and feedback resistor RF from output to inverting input.",
+      "Step 2: Non-inverting input grounded; ideal op-amp has virtual ground at inverting input (same voltage as ground).",
+      "Step 3: Current through RIN equals Vin/RIN; same current flows through RF (no input current to op-amp).",
+      "Step 4: Vout = -RF/RIN × Vin; negative sign indicates 180° phase inversion.",
+      "Step 5: Gain magnitude set by resistor ratio; RF=100kΩ, RIN=10kΩ gives gain of -10 (Vout = -10·Vin).",
+      "Step 6: Bandwidth and gain-bandwidth product limit high-frequency performance; larger resistors increase noise and reduce speed."
+    ],
+    "clarification": null,
+    "marginDoodle": "Virtual ground at inverting input makes current flow through both resistors."
+  },
+  "metrics": {
+    "id": "opamp-circuit",
+    "domain": "electronics",
+    "title": "Inverting Op-Amp Circuit",
+    "totalTimeMs": 24764,
+    "timeToFirstStrokeMs": 24764,
+    "labelOverlaps": 0,
+    "clippedText": 1,
+    "outOfBounds": 0,
+    "fontSizeViolations": 0,
+    "checklistCoveragePct": 83,
+    "textCount": 13,
+    "elementsCount": 47,
+    "hasMultiPanel": false
+  }
+}

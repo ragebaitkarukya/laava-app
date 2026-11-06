@@ -1,0 +1,57 @@
+{
+  "fixture": {
+    "id": "pythagorean-theorem",
+    "domain": "geometry",
+    "prompt": "Pythagorean theorem geometric proof with squares on sides and step-by-step formula",
+    "requiredPanels": [
+      "geometry"
+    ],
+    "checklist": [
+      "right triangle with sides a=3, b=4, c=5",
+      "right-angle marker (90 deg)",
+      "outward square on leg a (area 9)",
+      "outward square on leg b (area 16)",
+      "outward square on hypotenuse c (area 25)",
+      "area labels a^2=9, b^2=16, c^2=25",
+      "formula equation card a^2 + b^2 = c^2"
+    ]
+  },
+  "output": {
+    "title": "Pythagorean Theorem: Geometric Proof",
+    "subtitle": "Squares on sides show a² + b² = c² visually",
+    "diagramType": "svg-sketch",
+    "sketchSvg": "<svg viewBox='0 0 640 400' xmlns='http://www.w3.org/2000/svg' font-family='Segoe Print, Comic Sans MS, cursive, sans-serif'><polygon points='120,180 120,240 60,240 60,180' fill='#DBEAFE' fill-opacity='0.45' stroke='#1E3A8A' stroke-width='2.5'/><polygon points='120,180 180,180 180,120 120,120' fill='#D1FAE5' fill-opacity='0.45' stroke='#059669' stroke-width='2.5'/><polygon points='180,180 240,180 240,240 180,240' fill='#FDE7DC' fill-opacity='0.5' stroke='#C45E3B' stroke-width='2.5'/><polygon points='180,180 240,240 120,240 120,180' fill='#FDE7DC' fill-opacity='0.5' stroke='#C45E3B' stroke-width='2.5'/><polygon points='180,180 240,180 240,240 180,240' fill='#FFFFFF' fill-opacity='0.8' stroke='#1F2937' stroke-width='3'/><path d='M192 180 L192 168 L180 168' fill='none' stroke='#1F2937' stroke-width='1.5'/><text x='90' y='214' font-size='14' text-anchor='middle' fill='#1E3A8A'>a²</text><text x='150' y='154' font-size='14' text-anchor='middle' fill='#059669'>b²</text><text x='210' y='214' font-size='14' text-anchor='middle' fill='#C45E3B'>a²</text><text x='270' y='154' font-size='14' text-anchor='middle' fill='#C45E3B'>b²</text><text x='168' y='198' font-size='14' fill='#1F2937' text-anchor='middle'>C</text><text x='272' y='176' font-size='14' fill='#1F2937' text-anchor='middle'>A</text><text x='168' y='114' font-size='14' fill='#1F2937' text-anchor='middle'>B</text><line x1='120' y1='180' x2='180' y2='180' stroke='#1F2937' stroke-width='3'/><line x1='180' y1='180' x2='240' y2='180' stroke='#1F2937' stroke-width='3'/><line x1='240' y1='180' x2='240' y2='240' stroke='#1F2937' stroke-width='3'/><line x1='240' y1='240' x2='180' y2='240' stroke='#1F2937' stroke-width='3'/><line x1='180' y1='240' x2='120' y2='240' stroke='#1F2937' stroke-width='3'/><line x1='120' y1='240' x2='120' y2='180' stroke='#1F2937' stroke-width='3'/><line x1='120' y1='180' x2='180' y2='120' stroke='#1F2937' stroke-width='3'/><line x1='180' y1='120' x2='240' y2='180' stroke='#1F2937' stroke-width='3'/><line x1='240' y1='180' x2='180' y2='240' stroke='#1F2937' stroke-width='3'/><rect x='380' y='90' width='230' height='130' rx='10' fill='none' stroke='#1F2937' stroke-width='2'/><text x='495' y='128' font-size='16' text-anchor='middle' fill='#1F2937'>a² + b² = c²</text><text x='495' y='160' font-size='16' text-anchor='middle' fill='#1F2937'>a² + b² = c²</text><text x='495' y='192' font-size='16' text-anchor='middle' fill='#C45E3B'>Proof: Rearranged areas</text></svg>",
+    "handwrittenNotes": [
+      "Step 1: In right triangle ABC with right angle at C, draw squares on all three sides: square on leg a, square on leg b, and square on hypotenuse c.",
+      "Step 2: The square on leg a has area a², the square on leg b has area b², and the square on hypotenuse c has area c².",
+      "Step 3: By rearranging the two smaller squares, they exactly fill the large square on the hypotenuse (proven via congruent triangles and area preservation).",
+      "Step 4: Therefore a² + b² = c², which is the Pythagorean theorem expressed as a relationship between areas.",
+      "Step 5: This geometric proof works for any right triangle; the algebraic form follows directly from the area equality."
+    ],
+    "clarification": {
+      "question": "What would you like to explore next?",
+      "options": [
+        "Algebraic proof of Pythagorean theorem",
+        "Pythagorean triples examples",
+        "3D Pythagorean theorem",
+        "Proof by similar triangles"
+      ]
+    },
+    "marginDoodle": "Areas rearrange to prove the theorem"
+  },
+  "metrics": {
+    "id": "pythagorean-theorem",
+    "domain": "geometry",
+    "title": "Pythagorean Theorem: Geometric Proof",
+    "totalTimeMs": 18138,
+    "timeToFirstStrokeMs": 18138,
+    "labelOverlaps": 0,
+    "clippedText": 0,
+    "outOfBounds": 0,
+    "fontSizeViolations": 0,
+    "checklistCoveragePct": 57,
+    "textCount": 10,
+    "elementsCount": 27,
+    "hasMultiPanel": false
+  }
+}

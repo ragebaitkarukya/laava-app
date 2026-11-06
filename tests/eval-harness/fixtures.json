@@ -1,0 +1,173 @@
+[
+  {
+    "id": "neuron-firing",
+    "domain": "neurobiology",
+    "prompt": "Neuron firing and action potential with anatomical diagram and voltage graph",
+    "requiredPanels": ["anatomy", "graph"],
+    "checklist": [
+      "soma / cell body",
+      "dendrites arbor",
+      "axon hillock",
+      "myelinated axon segments",
+      "nodes of ranvier",
+      "synaptic terminals / boutons",
+      "action potential direction arrow",
+      "membrane potential curve V_m(t)",
+      "resting potential -70 mV",
+      "threshold potential -55 mV",
+      "action potential peak +30 mV",
+      "hyperpolarization undershoot -80 mV",
+      "time scale (0-4 ms)",
+      "depolarization / repolarization phase markers"
+    ]
+  },
+  {
+    "id": "pythagorean-theorem",
+    "domain": "geometry",
+    "prompt": "Pythagorean theorem geometric proof with squares on sides and step-by-step formula",
+    "requiredPanels": ["geometry"],
+    "checklist": [
+      "right triangle with sides a=3, b=4, c=5",
+      "right-angle marker (90 deg)",
+      "outward square on leg a (area 9)",
+      "outward square on leg b (area 16)",
+      "outward square on hypotenuse c (area 25)",
+      "area labels a^2=9, b^2=16, c^2=25",
+      "formula equation card a^2 + b^2 = c^2"
+    ]
+  },
+  {
+    "id": "transformer-attention",
+    "domain": "deep-learning",
+    "prompt": "Transformer scaled dot-product self-attention mechanism with matrix flow",
+    "requiredPanels": ["architecture"],
+    "checklist": [
+      "token input embeddings",
+      "query, key, value linear projections (Q, K, V)",
+      "scaled dot-product score matrix Q K^T / sqrt(d_k)",
+      "softmax attention weights map",
+      "value weighting and output projection",
+      "residual skip connection arrow"
+    ]
+  },
+  {
+    "id": "opamp-circuit",
+    "domain": "electronics",
+    "prompt": "Inverting operational amplifier circuit with feedback resistor and gain formula",
+    "requiredPanels": ["schematic"],
+    "checklist": [
+      "op-amp triangle symbol with inverting (-) and non-inverting (+) inputs",
+      "ground symbol connected to non-inverting input (+)",
+      "input resistor Rin on inverting input (-)",
+      "feedback resistor Rf bridging output to inverting input",
+      "input terminal Vin and output terminal Vout",
+      "closed-loop gain formula Vout = -(Rf/Rin) Vin"
+    ]
+  },
+  {
+    "id": "mitosis-metaphase",
+    "domain": "cell-biology",
+    "prompt": "Mitosis metaphase cell stage with chromosomes aligned on equatorial plate",
+    "requiredPanels": ["cellular"],
+    "checklist": [
+      "cell membrane elliptical outline",
+      "opposing centrosome / spindle poles",
+      "mitotic spindle fiber microtubules",
+      "condensed sister chromatids / chromosomes",
+      "equatorial metaphase plate alignment",
+      "kinetochore attachment points"
+    ]
+  },
+  {
+    "id": "bst-deletion",
+    "domain": "data-structures",
+    "prompt": "Binary search tree node deletion with two children using in-order successor",
+    "requiredPanels": ["before-deletion", "after-deletion"],
+    "checklist": [
+      "binary tree hierarchy with root and child nodes",
+      "target node to delete having two children",
+      "in-order successor identified (min in right subtree)",
+      "pointer reassignment showing detached node",
+      "preserved binary search tree ordering invariant"
+    ]
+  },
+  {
+    "id": "supply-demand",
+    "domain": "economics",
+    "prompt": "Supply and demand market equilibrium with a rightward demand shift",
+    "requiredPanels": ["market-graph"],
+    "checklist": [
+      "price vertical axis (P) and quantity horizontal axis (Q)",
+      "upward sloping supply curve (S)",
+      "original downward sloping demand curve (D0)",
+      "shifted demand curve (D1)",
+      "initial equilibrium point E0 and new equilibrium E1",
+      "dashed projection guides to P and Q axes",
+      "direction arrows for price and quantity changes"
+    ]
+  },
+  {
+    "id": "flowchart-loop",
+    "domain": "algorithms",
+    "prompt": "Flowchart for finding prime numbers with a decision feedback loop",
+    "requiredPanels": ["flowchart"],
+    "checklist": [
+      "start and end terminal shapes",
+      "computation / process rectangles",
+      "decision diamond with exactly two labeled exits (Yes/No)",
+      "feedback loop edge returning to earlier stage",
+      "orthogonal directed arrows with arrowheads"
+    ]
+  },
+  {
+    "id": "function-integral",
+    "domain": "calculus",
+    "prompt": "Definite integral of a quadratic curve with shaded area between limits a and b",
+    "requiredPanels": ["function-plot"],
+    "checklist": [
+      "Cartesian coordinate axes x and y with origin",
+      "smooth polynomial function curve f(x)",
+      "shaded area bounded under curve",
+      "vertical interval lines at x = a and x = b",
+      "definite integral expression integral_a^b f(x) dx"
+    ]
+  },
+  {
+    "id": "free-body-diagram",
+    "domain": "physics",
+    "prompt": "Free-body diagram of a crate on a friction-laden inclined plane",
+    "requiredPanels": ["mechanics"],
+    "checklist": [
+      "inclined plane ramp surface at angle theta",
+      "crate object located on incline",
+      "normal force vector N perpendicular to ramp",
+      "gravitational force vector mg pointing downward",
+      "resolved gravity components mg sin(theta) and mg cos(theta)",
+      "kinetic friction vector fk opposing motion"
+    ]
+  },
+  {
+    "id": "molecule-bond-angles",
+    "domain": "chemistry",
+    "prompt": "Water molecule and benzene ring geometry with accurate bond angles",
+    "requiredPanels": ["molecular"],
+    "checklist": [
+      "water molecule bent geometry with 104.5 deg angle arc",
+      "oxygen and hydrogen atomic labels",
+      "benzene planar regular hexagon with 120 deg internal angles",
+      "alternating double bonds or delocalized aromatic ring"
+    ]
+  },
+  {
+    "id": "historical-timeline",
+    "domain": "history",
+    "prompt": "Timeline of space exploration milestones from Sputnik to Apollo 11",
+    "requiredPanels": ["timeline"],
+    "checklist": [
+      "horizontal timeline axis with chronological direction arrow",
+      "at least 4 milestone events (Sputnik 1957, Gagarin 1961, Apollo 11 1969)",
+      "proportional temporal spacing between dates",
+      "non-overlapping milestone cards with date and event label"
+    ]
+  }
+]

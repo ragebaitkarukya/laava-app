@@ -1,0 +1,23 @@
+{
+  "title": "Scaled Dot-Product Attention Mechanism",
+  "subtitle": "Computing attention weights via Q, K, and V matrices",
+  "diagramType": "svg-sketch",
+  "sketchSvg": "<svg viewBox='0 0 640 400' xmlns='http://www.w3.org/2000/svg' font-family='Segoe Print, Comic Sans MS, cursive, sans-serif'><defs><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0 L10 5 L0 10 z' fill='#1F2937'/></marker></defs><rect x='80' y='60' width='100' height='60' rx='5' fill='#DBEAFE' stroke='#1E3A8A' stroke-width='2'/><rect x='80' y='160' width='100' height='60' rx='5' fill='#D1FAE5' stroke='#059669' stroke-width='2'/><rect x='80' y='260' width='100' height='60' rx='5' fill='#EDE9FE' stroke='#6D28D9' stroke-width='2'/><text x='130' y='95' text-anchor='middle' font-size='14'>Query (Q)</text><text x='130' y='195' text-anchor='middle' font-size='14'>Key (Kᵀ)</text><text x='130' y='295' text-anchor='middle' font-size='14'>Value (V)</text><path d='M180 90 L240 150' stroke='#1F2937' stroke-width='2' marker-end='url(#arr)'/><path d='M180 190 L240 150' stroke='#1F2937' stroke-width='2' marker-end='url(#arr)'/><rect x='240' y='120' width='120' height='60' rx='5' fill='#FDE7DC' stroke='#C45E3B' stroke-width='2'/><text x='300' y='155' text-anchor='middle' font-size='14'>MatMul & Scale</text><path d='M360 150 L420 150' stroke='#1F2937' stroke-width='2' marker-end='url(#arr)'/><rect x='420' y='120' width='80' height='60' rx='5' fill='#FEF3C7' stroke='#B45309' stroke-width='2'/><text x='460' y='155' text-anchor='middle' font-size='14'>Softmax</text><path d='M500 150 L560 210' stroke='#1F2937' stroke-width='2' marker-end='url(#arr)'/><path d='M180 290 L560 210' stroke='#1F2937' stroke-width='2' marker-end='url(#arr)'/><rect x='560' y='180' width='60' height='60' rx='5' fill='#DBEAFE' stroke='#1E3A8A' stroke-width='2'/><text x='590' y='215' text-anchor='middle' font-size='14'>Out</text><rect x='400' y='300' width='200' height='80' rx='10' fill='none' stroke='#1F2937' stroke-width='2'/><text x='500' y='330' text-anchor='middle' font-size='14'>Attention(Q,K,V) =</text><text x='500' y='360' text-anchor='middle' font-size='14'>softmax(QKᵀ/√dₖ)V</text></svg>",
+  "handwrittenNotes": [
+    "Step 1: The attention mechanism maps a query and a set of key-value pairs to an output.",
+    "Step 2: Compute the dot product of Q and Kᵀ, then scale by 1/√dₖ to prevent vanishing gradients.",
+    "Step 3: Apply the softmax function to the scaled scores to obtain attention weights summing to 1.",
+    "Step 4: Multiply the resulting weights by the Value matrix V to get the weighted representation.",
+    "Step 5: The dₖ factor is the dimension of the keys; scaling ensures stable variance during training.",
+    "Step 6: This parallel matrix operation allows the model to focus on different parts of the input sequence."
+  ],
+  "clarification": {
+    "question": "Which aspect of the Transformer would you like to explore next?",
+    "options": [
+      "Multi-Head Attention structure",
+      "Positional Encoding logic",
+      "Feed-Forward Network layers"
+    ]
+  },
+  "marginDoodle": "Q·Kᵀ scales down, softmax picks up, V sums up."
+}

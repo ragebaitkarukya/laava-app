@@ -1,0 +1,56 @@
+{
+  "fixture": {
+    "id": "free-body-diagram",
+    "domain": "physics",
+    "prompt": "Free-body diagram of a crate on a friction-laden inclined plane",
+    "requiredPanels": [
+      "mechanics"
+    ],
+    "checklist": [
+      "inclined plane ramp surface at angle theta",
+      "crate object located on incline",
+      "normal force vector N perpendicular to ramp",
+      "gravitational force vector mg pointing downward",
+      "resolved gravity components mg sin(theta) and mg cos(theta)",
+      "kinetic friction vector fk opposing motion"
+    ]
+  },
+  "output": {
+    "title": "Free-Body Diagram: Crate on Incline",
+    "subtitle": "Decomposition of gravitational force into normal and parallel components",
+    "diagramType": "svg-sketch",
+    "sketchSvg": "<svg viewBox='0 0 640 400' xmlns='http://www.w3.org/2000/svg' font-family='Segoe Print, Comic Sans MS, cursive, sans-serif'><defs><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0 L10 5 L0 10 z' fill='#1F2937'/></marker></defs><line x1='100' y1='300' x2='500' y2='200' stroke='#9CA3AF' stroke-width='3'/><path d='M100 300 L500 300 L500 200 Z' fill='#F3F4F6' stroke='#9CA3AF' stroke-width='2'/><rect x='330' y='240' width='60' height='40' transform='rotate(-14 360 260)' fill='#DBEAFE' stroke='#1E3A8A' stroke-width='2'/><g stroke='#1F2937' stroke-width='2' marker-end='url(#arr)'><line x1='360' y1='260' x2='360' y2='160' /><line x1='360' y1='260' x2='457' y2='235' /><line x1='360' y1='260' x2='315' y2='370' /><line x1='360' y1='260' x2='263' y2='285' /></g><line x1='360' y1='160' x2='457' y2='235' stroke='#9CA3AF' stroke-dasharray='4 4'/><line x1='360' y1='160' x2='263' y2='285' stroke='#9CA3AF' stroke-dasharray='4 4'/><text x='380' y='160' font-size='14' fill='#1F2937'>mg</text><text x='470' y='230' font-size='14' fill='#1E3A8A'>N</text><text x='300' y='380' font-size='14' fill='#C45E3B'>mg sin θ</text><text x='230' y='280' font-size='14' fill='#B45309'>f_k</text><rect x='420' y='50' width='180' height='120' rx='10' fill='none' stroke='#1F2937' stroke-width='2'/><text x='510' y='85' font-size='14' text-anchor='middle'>ΣF_x = mg sin θ - f_k = ma</text><text x='510' y='115' font-size='14' text-anchor='middle'>ΣF_y = N - mg cos θ = 0</text><text x='510' y='145' font-size='14' text-anchor='middle'>f_k = μ_k N</text></svg>",
+    "handwrittenNotes": [
+      "Step 1: Define the coordinate system with the x-axis parallel to the incline and y-axis perpendicular.",
+      "Step 2: Gravitational force (mg) acts vertically downward; decompose it into mg cos θ (y-axis) and mg sin θ (x-axis).",
+      "Step 3: The normal force (N) balances the y-component of gravity: N = mg cos θ.",
+      "Step 4: Kinetic friction (f_k) opposes motion down the plane: f_k = μ_k N = μ_k mg cos θ.",
+      "Step 5: Net force along the incline is ΣF_x = mg sin θ - μ_k mg cos θ = ma.",
+      "Step 6: If the crate is stationary, replace μ_k with μ_s and set acceleration a = 0."
+    ],
+    "clarification": {
+      "question": "Which aspect of this system should we analyze next?",
+      "options": [
+        "Static vs Kinetic friction coefficients",
+        "Calculating terminal velocity on incline",
+        "Work-Energy theorem application"
+      ]
+    },
+    "marginDoodle": "Gravity splits: sin for slide, cos for press."
+  },
+  "metrics": {
+    "id": "free-body-diagram",
+    "domain": "physics",
+    "title": "Free-Body Diagram: Crate on Incline",
+    "totalTimeMs": 10800,
+    "timeToFirstStrokeMs": 10800,
+    "labelOverlaps": 0,
+    "clippedText": 0,
+    "outOfBounds": 0,
+    "fontSizeViolations": 0,
+    "checklistCoveragePct": 17,
+    "textCount": 7,
+    "elementsCount": 22,
+    "hasMultiPanel": false
+  }
+}

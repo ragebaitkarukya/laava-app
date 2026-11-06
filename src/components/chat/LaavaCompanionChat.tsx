@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { PromptInput } from '../ui/ai-chat-input';
+import { BobbingDots } from '../ui/bobbing-dots';
 import { brainService } from '../../lib/freellmapi';
 import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings';
 import { AlertCircle, CornerDownLeft, Minus, X, Square } from 'lucide-react';
@@ -310,7 +311,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           {/* Content Body Area */}
           <div
             ref={chatContainerRef}
-            className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-4 scroll-smooth"
+            className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col gap-3.5 scroll-smooth"
           >
             {/* Empty State: Sleek Warm Welcome in Liquid Glass with Time Sense */}
             {!hasMessages && (
@@ -346,6 +347,9 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
                 </div>
               </div>
             )}
+
+            {/* When conversation exists, anchor items directly above the separation line so there is no giant gap */}
+            {hasMessages && <div className="mt-auto" />}
 
             {/* Conversation Thread */}
             {messages.map((msg) => (
@@ -402,17 +406,24 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             {/* Streaming Live Bubble */}
             {isStreaming && (
               <div className="flex flex-col items-start max-w-full animate-in fade-in duration-200">
-                <div className="flex items-center gap-1.5 mb-1 px-1">
-                  <div className="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-2xs border border-black/10 animate-pulse">
+                <div className="flex items-center gap-2 mb-1.5 px-1">
+                  <div className="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-2xs border border-black/10">
                     <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
                   </div>
                   <span className="text-[11px] font-bold text-neutral-800">{companionName}</span>
-                  <span className="text-[10px] font-mono text-neutral-500 animate-pulse">
-                    thinking with {activeEffort.toLowerCase()} effort...
-                  </span>
+                  {!streamingDelta ? (
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/5 text-[10px] font-mono text-neutral-800">
+                      <span>Thinking</span>
+                      <BobbingDots className="w-4 text-black" dots={3} duration={0.8} />
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-mono text-neutral-500">
+                      {activeEffort.toLowerCase()} effort
+                    </span>
+                  )}
                   <button
                     onClick={handleStopStream}
-                    className="ml-auto flex items-center gap-1 text-[10px] font-mono text-neutral-600 hover:text-neutral-900 px-2 py-0.5 rounded-full bg-white/[0.25] hover:bg-white/[0.45] border border-white/40 transition-colors"
+                    className="ml-auto flex items-center gap-1 text-[10px] font-mono text-neutral-600 hover:text-neutral-900 px-2 py-0.5 rounded-full bg-white/[0.25] hover:bg-white/[0.45] border border-white/40 transition-colors cursor-pointer"
                   >
                     <Square className="w-2.5 h-2.5 fill-current" />
                     <span>Stop</span>
@@ -420,9 +431,13 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
                 </div>
 
                 <div className="p-3.5 sm:p-4 rounded-2xl rounded-tl-xs text-sm leading-relaxed max-w-[88%] bg-white/[0.30] backdrop-blur-md border border-white/50 text-neutral-900 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.45)]">
-                  <div className="whitespace-pre-wrap font-sans">
-                    {streamingDelta || <span className="inline-block w-2 h-4 bg-neutral-800 animate-pulse" />}
-                  </div>
+                  {streamingDelta ? (
+                    <div className="whitespace-pre-wrap font-sans">{streamingDelta}</div>
+                  ) : (
+                    <div className="flex items-center py-1 px-1">
+                      <BobbingDots className="w-7 text-black" dots={3} duration={0.9} />
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -436,8 +451,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             )}
           </div>
 
-          {/* Bottom AI Chat Input */}
-          <div className="p-3 sm:p-4 pt-1 flex justify-center items-center">
+          {/* Bottom AI Chat Input - Directly at the separation */}
+          <div className="p-3 sm:p-4 border-t border-white/20 bg-white/[0.04] flex justify-center items-center shrink-0">
             <PromptInput
               onSubmit={handleSendMessage}
               placeholder={`Ask ${companionName}... (Enter to send)`}

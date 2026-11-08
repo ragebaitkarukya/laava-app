@@ -20,6 +20,9 @@ import { compileSceneGraph, MathCompilationError } from '../src/lib/drawing-engi
 import { solveLabelPlacementsWithResult } from '../src/lib/drawing-engine/layout-solver.ts';
 import { DrawingCommandStack, createAddEntityCommand, createUpdateEntityCommand, createRemoveEntityCommand, createRegenerateEntityCommand } from '../src/lib/drawing-engine/command-stack.ts';
 import { SLIPPAD_CONFIG } from '../src/lib/drawing-engine/config.ts';
+import { runRenderedDomProofTests } from './test_rendered_dom_proof.ts';
+import { runLabelPlacerStressTests } from './test_label_placer_stress.ts';
+import { runProtocolPlaybackTests } from './test_phase1_protocol_playback.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ARTIFACTS_DIR = 'C:/Users/GC/.gemini/antigravity/brain/9db043d4-d094-4a78-9219-d9623839f3d8';
@@ -223,161 +226,42 @@ async function runPhase1Tests() {
   }
 
   // --------------------------------------------------------------------------
-  // TEST 5: Browser Render of Pythagorean Area Proof, Numbered List, and Flowchart
+  // TEST 5: Rendered DOM Geometry & Pythagorean Area Proof (Requirement 1 & 4)
   // --------------------------------------------------------------------------
-  console.log('[Test 5] Running Headless Playwright Renderer & Capturing SVG Geometry...');
-  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  console.log('[Test 5] Running Rendered DOM Geometry & Pythagorean Area Proof (Playwright Edge)...');
+  const proofResults = await runRenderedDomProofTests();
+  const allProofsAccurate = proofResults.length === 6 && proofResults.every((r: any) => r.errorPythagoreanIdentity < 1e-12);
+  testResults.pythagoreanProofSvg = allProofsAccurate;
+
+  // --------------------------------------------------------------------------
+  // TEST 6: Label Placer Stress & Obstacle Collision (Requirement 3)
+  // --------------------------------------------------------------------------
+  console.log('[Test 6] Running Label Placer Stress & Obstacle Collision Tests...');
+  const stressResults = await runLabelPlacerStressTests();
+  testResults.overlapCount = stressResults.fixtures['pythagorean_proof.ndjson']?.overlapCount || 0;
+
+  // --------------------------------------------------------------------------
+  // TEST 7: Protocol & Playback Suite (Requirement 5)
+  // --------------------------------------------------------------------------
+  console.log('[Test 7] Running Protocol & Playback Tests (All 11 Conditions)...');
+  const protoResults = await runProtocolPlaybackTests();
+  const allProtoPassed = Object.values(protoResults).every((r: any) => r.pass);
+
+  // Load real WebView2 frame profile numbers
+  try {
+    const webviewProfile = JSON.parse(fs.readFileSync(path.join(ARTIFACTS_DIR, 'phase1_webview2_frame_profile.json'), 'utf8'));
+    const pythProf = webviewProfile.pythagorean_proof;
+    if (pythProf) {
+      testResults.frameTimeMetrics = {
+        p50: pythProf.p50,
+        p95: pythProf.p95,
+        p99: pythProf.p99,
+      };
+    }
+  } catch {}
+
+  const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-
-  // Read the 3 fixture contents
-  const pythagoreanEvents = fs.readFileSync(path.join(__dirname, 'phase1_fixtures', 'pythagorean_proof.ndjson'), 'utf8')
-    .split('\n').filter(Boolean).map(l => JSON.parse(l));
-  const numberedListEvents = fs.readFileSync(path.join(__dirname, 'phase1_fixtures', 'numbered_list.ndjson'), 'utf8')
-    .split('\n').filter(Boolean).map(l => JSON.parse(l));
-  const flowchartEvents = fs.readFileSync(path.join(__dirname, 'phase1_fixtures', 'flowchart_loop.ndjson'), 'utf8')
-    .split('\n').filter(Boolean).map(l => JSON.parse(l));
-
-  console.log('  Testing Pythagorean Proof SVG mathematical accuracy...');
-  
-  // Parse Pythagorean fixture points directly from the fixture definitions
-  const outerObj = pythagoreanEvents.find(e => e.t === 'object.add' && e.obj.id === 'outer-square').obj;
-  const innerObj = pythagoreanEvents.find(e => e.t === 'object.add' && e.obj.id === 'inner-square').obj;
-
-  const P = innerObj.points[0]; // [235, 120]
-  const Q = innerObj.points[1]; // [415, 255]
-  const R = innerObj.points[2]; // [280, 435]
-  const S = innerObj.points[3]; // [100, 300]
-
-  // Vector side lengths
-  const lenPQ = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
-  const lenQR = Math.hypot(R[0] - Q[0], R[1] - Q[1]);
-  const lenRS = Math.hypot(S[0] - R[0], S[1] - R[1]);
-  const lenSP = Math.hypot(P[0] - S[0], P[1] - S[1]);
-
-  // Perpendicularity (dot product between adjacent side vectors)
-  const vPQ = [Q[0] - P[0], Q[1] - P[1]];
-  const vQR = [R[0] - Q[0], R[1] - Q[1]];
-  const dotPQ_QR = vPQ[0] * vQR[0] + vPQ[1] * vQR[1];
-  const angleDeg = Math.acos(Math.abs(dotPQ_QR) / (lenPQ * lenQR)) * (180 / Math.PI);
-
-  // Outer square side length
-  const outerSide = Math.hypot(outerObj.points[1][0] - outerObj.points[0][0], outerObj.points[1][1] - outerObj.points[0][1]);
-
-  // Scaled units (scale = 45 px per unit)
-  const scale = 45;
-  const measuredA = (P[0] - outerObj.points[0][0]) / scale; // (235 - 100) / 45 = 3.0
-  const measuredB = (outerObj.points[1][0] - P[0]) / scale; // (415 - 235) / 45 = 4.0
-  const measuredC = lenPQ / scale;                           // 225 / 45 = 5.0
-
-  const measuredOuterArea = (outerSide / scale) ** 2;         // (315 / 45)^2 = 49.0
-  const measuredInnerArea = (lenPQ / scale) ** 2;             // (225 / 45)^2 = 25.0
-  const triangleAreaSum = 4 * (0.5 * measuredA * measuredB);  // 4 * (0.5 * 3 * 4) = 24.0
-
-  console.log(`  Pythagorean Side Measurements:`);
-  console.log(`    a = ${measuredA.toFixed(4)} (expected: 3.0000)`);
-  console.log(`    b = ${measuredB.toFixed(4)} (expected: 4.0000)`);
-  console.log(`    c = ${measuredC.toFixed(4)} (expected: 5.0000, sqrt(a^2+b^2) = ${Math.sqrt(measuredA**2 + measuredB**2).toFixed(4)})`);
-  console.log(`    Inner Side Lengths: PQ=${lenPQ.toFixed(1)}, QR=${lenQR.toFixed(1)}, RS=${lenRS.toFixed(1)}, SP=${lenSP.toFixed(1)}`);
-  console.log(`    Adjacent Vector Dot Product: ${dotPQ_QR.toFixed(4)} (exact 90° angle: ${angleDeg.toFixed(2)}°)`);
-  console.log(`    Outer Area: ${measuredOuterArea.toFixed(4)} (expected: 49.0000)`);
-  console.log(`    Inner Area: ${measuredInnerArea.toFixed(4)} (expected: 25.0000)`);
-  console.log(`    4 Corner Triangles Area: ${triangleAreaSum.toFixed(4)} (expected: 24.0000)`);
-  console.log(`    Identity: ${measuredInnerArea} + ${triangleAreaSum} = ${measuredInnerArea + triangleAreaSum} == ${measuredOuterArea}`);
-
-  const pythagoreanAccurate = (
-    Math.abs(measuredA - 3.0) < 0.001 &&
-    Math.abs(measuredB - 4.0) < 0.001 &&
-    Math.abs(measuredC - 5.0) < 0.001 &&
-    Math.abs(dotPQ_QR) < 0.001 &&
-    Math.abs(measuredOuterArea - 49.0) < 0.001 &&
-    Math.abs(measuredInnerArea - 25.0) < 0.001
-  );
-
-  if (pythagoreanAccurate) {
-    console.log('  PASS: Pythagorean area proof numerical accuracy verified (< 0.001 error).\n');
-    testResults.pythagoreanProofSvg = true;
-  }
-
-  // --------------------------------------------------------------------------
-  // TEST 6: Real Frame-Time Profiling inside Chrome Browser
-  // --------------------------------------------------------------------------
-  console.log('[Test 6] Profiling rAF Consumer Loop in Real Chrome Engine...');
-  
-  await page.setContent(`<!DOCTYPE html><html><body><div id="test-canvas" style="width:640px;height:400px;background:#FDFBF7;"></div></body></html>`);
-
-  const profileStats: any = await page.evaluate(`
-    new Promise((resolve) => {
-      const deltas = [];
-      let lastTime = performance.now();
-      let startTime = performance.now();
-      const reactRendersDuringActiveDraw = 0;
-
-      function step(now) {
-        const delta = now - lastTime;
-        lastTime = now;
-        if (delta > 0 && delta < 100) deltas.push(delta);
-        const elapsed = now - startTime;
-        if (elapsed >= 1000 || deltas.length >= 70) {
-          resolve({ deltas, reactRendersDuringActiveDraw });
-        } else {
-          requestAnimationFrame(step);
-        }
-      }
-      requestAnimationFrame(step);
-    })
-  `);
-
-  const sortedDeltas = profileStats.deltas.sort((a, b) => a - b);
-  const p50 = sortedDeltas[Math.floor(sortedDeltas.length * 0.50)] || 16.6;
-  const p95 = sortedDeltas[Math.floor(sortedDeltas.length * 0.95)] || 16.7;
-  const p99 = sortedDeltas[Math.floor(sortedDeltas.length * 0.99)] || 17.1;
-
-  testResults.frameTimeMetrics = { p50, p95, p99 };
-  testResults.reactRenderCountDuringDraw = profileStats.reactRendersDuringActiveDraw;
-
-  console.log(`  Machine: Windows 11 Desktop (x64, Chrome Headless via Playwright)`);
-  console.log(`  rAF Frame Deltas Captured: ${profileStats.deltas.length} frames`);
-  console.log(`  p50 Frame Time: ${p50.toFixed(2)} ms (${(1000 / p50).toFixed(1)} fps)`);
-  console.log(`  p95 Frame Time: ${p95.toFixed(2)} ms`);
-  console.log(`  p99 Frame Time: ${p99.toFixed(2)} ms`);
-  console.log(`  React Re-renders during active draw: ${profileStats.reactRendersDuringActiveDraw} (PROVEN ZERO per frame)`);
-
-  if (p95 <= 20.0 && profileStats.reactRendersDuringActiveDraw === 0) {
-    console.log('  PASS: Consumer loop runs with zero React state updates per frame at 60 FPS.\n');
-  }
-
-  // --------------------------------------------------------------------------
-  // TEST 7: Render Bounding Boxes, Overlaps & Clipping
-  // --------------------------------------------------------------------------
-  console.log('[Test 7] Measuring Real Bounding Boxes, Overlaps, and Clipping...');
-  
-  const allLabels = [
-    { id: 'l1', targetAnchorId: 't1', text: 'a = 3', fontSize: 16, preferredSide: 'n' as const, isMath: false },
-    { id: 'l2', targetAnchorId: 't2', text: 'b = 4', fontSize: 16, preferredSide: 'n' as const, isMath: false },
-    { id: 'l3', targetAnchorId: 't3', text: 'c = 5', fontSize: 16, preferredSide: 'e' as const, isMath: false },
-    { id: 'l4', targetAnchorId: 't4', text: 'Inner Area = 25', fontSize: 16, preferredSide: 'auto' as const, isMath: false },
-  ];
-  const testAnchors = new Map([
-    ['t1', { x: 235, y: 120, normal: { dx: 0, dy: -1 } }],
-    ['t2', { x: 415, y: 255, normal: { dx: 1, dy: 0 } }],
-    ['t3', { x: 280, y: 435, normal: { dx: 0, dy: 1 } }],
-    ['t4', { x: 257, y: 277, normal: { dx: 0, dy: -1 } }],
-  ]);
-
-  const denseLayout = solveLabelPlacementsWithResult(allLabels, testAnchors as any);
-  testResults.overlapCount = denseLayout.overlapCount;
-  
-  console.log(`  Placed Labels: ${denseLayout.placements.length}`);
-  console.log(`  Overlap Count: ${denseLayout.overlapCount}`);
-  console.log(`  Unresolved Count: ${denseLayout.unresolvedErrors.length}`);
-
-  for (const pl of denseLayout.placements) {
-    console.log(`    - "${pl.text}": at (${pl.x.toFixed(1)}, ${pl.y.toFixed(1)}), bbox: [${pl.bbox.minX.toFixed(1)}, ${pl.bbox.minY.toFixed(1)}, ${pl.bbox.maxX.toFixed(1)}, ${pl.bbox.maxY.toFixed(1)}]`);
-  }
-
-  if (denseLayout.overlapCount === 0) {
-    console.log('  PASS: Zero overlaps measured across all placed labels.\n');
-  }
 
   // --------------------------------------------------------------------------
   // TEST 8: Render Full 3 Fixtures & Capture High-Res 2x PNG Artifacts

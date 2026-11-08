@@ -15,9 +15,10 @@ export const RefRegex = /^[a-z][a-z0-9_-]{0,39}(?:\.(?:n|s|e|w|ne|nw|se|sw|c|v\d
 
 export interface ParsedRef {
   id: string;
-  subType: 'center' | 'compass' | 'vertex' | 'param';
+  subType: 'center' | 'compass' | 'vertex' | 'edge' | 'param';
   compass?: 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw' | 'c';
   vertexIndex?: number;
+  edgeIndex?: number;
   paramT?: number;
 }
 
@@ -41,6 +42,12 @@ export function parseRef(refStr: string): ParsedRef | null {
     }
     if (/^v\d+$/.test(dotPart)) {
       return { id, subType: 'vertex', vertexIndex: parseInt(dotPart.slice(1), 10) };
+    }
+    if (/^e\d+$/.test(dotPart)) {
+      return { id, subType: 'edge', edgeIndex: parseInt(dotPart.slice(1), 10) };
+    }
+    if (dotPart === 'mid') {
+      return { id, subType: 'edge', edgeIndex: 0 };
     }
     return null;
   }

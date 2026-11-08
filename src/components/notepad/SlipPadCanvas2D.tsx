@@ -36,7 +36,7 @@ interface RenderableItem {
   textAnchor?: string;
   isText?: boolean;
   textLength?: number;
-  bbox?: { minX: number; minY: number; maxX: number; maxY: number };
+  bbox?: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number; x: number; y: number };
 }
 
 export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
@@ -125,9 +125,60 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
       }
       if ('points' in obj && Array.isArray(obj.points) && obj.points.length > 0) {
         anchorsMap.set(obj.id, { x: obj.points[0][0], y: obj.points[0][1] });
-        obj.points.forEach((pt, i) => {
+        let cx = 0;
+        let cy = 0;
+        const pts = obj.points;
+        const n = pts.length;
+        pts.forEach((pt, i) => {
+          cx += pt[0];
+          cy += pt[1];
           anchorsMap.set(`${obj.id}.v${i}`, { x: pt[0], y: pt[1] });
+          anchorsMap.set(`${obj.id}.vertex.${i}`, { x: pt[0], y: pt[1] });
+
+          // Midpoint of edge from pt[i] to pt[(i + 1) % n]
+          const nextPt = pts[(i + 1) % n];
+          const mx = (pt[0] + nextPt[0]) / 2;
+          const my = (pt[1] + nextPt[1]) / 2;
+          const edx = nextPt[0] - pt[0];
+          const edy = nextPt[1] - pt[1];
+          const elen = Math.hypot(edx, edy) || 1;
+          const normal = { dx: -edy / elen, dy: edx / elen };
+
+          anchorsMap.set(`${obj.id}.e${i}`, { x: mx, y: my, normal });
+          anchorsMap.set(`${obj.id}.edge.${i}`, { x: mx, y: my, normal });
+          anchorsMap.set(`${obj.id}.side.${i}`, { x: mx, y: my, normal });
+          anchorsMap.set(`${obj.id}.e${i}.mid`, { x: mx, y: my, normal });
         });
+        cx /= n;
+        cy /= n;
+        anchorsMap.set(`${obj.id}.c`, { x: cx, y: cy });
+        anchorsMap.set(`${obj.id}.center`, { x: cx, y: cy });
+      }
+      if (obj.type === 'line') {
+        const p1 = Array.isArray(obj.from) ? obj.from : [0, 0];
+        const p2 = Array.isArray(obj.to) ? obj.to : [0, 0];
+        const mx = (p1[0] + p2[0]) / 2;
+        const my = (p1[1] + p2[1]) / 2;
+        const ldx = p2[0] - p1[0];
+        const ldy = p2[1] - p1[1];
+        const llen = Math.hypot(ldx, ldy) || 1;
+        const normal = { dx: -ldy / llen, dy: ldx / llen };
+        anchorsMap.set(obj.id, { x: mx, y: my, normal });
+        anchorsMap.set(`${obj.id}.mid`, { x: mx, y: my, normal });
+        anchorsMap.set(`${obj.id}.start`, { x: p1[0], y: p1[1] });
+        anchorsMap.set(`${obj.id}.end`, { x: p2[0], y: p2[1] });
+      }
+      if (obj.type === 'ellipse') {
+        const cx = obj.center[0];
+        const cy = obj.center[1];
+        const rx = obj.rx;
+        const ry = obj.ry;
+        anchorsMap.set(obj.id, { x: cx, y: cy });
+        anchorsMap.set(`${obj.id}.c`, { x: cx, y: cy });
+        anchorsMap.set(`${obj.id}.n`, { x: cx, y: cy - ry, normal: { dx: 0, dy: -1 } });
+        anchorsMap.set(`${obj.id}.s`, { x: cx, y: cy + ry, normal: { dx: 0, dy: 1 } });
+        anchorsMap.set(`${obj.id}.e`, { x: cx + rx, y: cy, normal: { dx: 1, dy: 0 } });
+        anchorsMap.set(`${obj.id}.w`, { x: cx - rx, y: cy, normal: { dx: -1, dy: 0 } });
       }
       if (obj.type === 'rect') {
         const [rx, ry] = obj.at;
@@ -204,12 +255,18 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
       });
     });
 
-    // Collect pre-mounted text elements
+    // Collect pre-mounted text elements and pre-measure bounding boxes (BEFORE animation starts)
     const textNodes = svgRef.current.querySelectorAll<SVGTextElement>('text.anim-text');
     textNodes.forEach((node) => {
       const charCount = node.textContent?.length || 10;
       const durationMs = charCount * SLIPPAD_CONFIG.timing.textMsPerChar;
       node.style.opacity = '0';
+
+      let bbox = { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0, x: 0, y: 0 };
+      try {
+        const b = node.getBBox();
+        bbox = { minX: b.x, minY: b.y, maxX: b.x + b.width, maxY: b.y + b.height, width: b.width, height: b.height, x: b.x, y: b.y };
+      } catch {}
 
       elements.push({
         id: node.id || `text-${Math.random()}`,
@@ -221,6 +278,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
         hasFill: false,
         isText: true,
         textLength: charCount,
+        bbox,
       });
     });
 
@@ -283,16 +341,15 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
             const fullText = node.getAttribute('data-full-text') || node.textContent || '';
             node.textContent = fullText.slice(0, Math.max(1, revealedChars));
 
-            // Move pen to text writing edge
-            try {
-              const bbox = node.getBBox();
-              const penX = bbox.x + (bbox.width * (revealedChars / item.textLength));
-              const penY = bbox.y + bbox.height;
+            // Move pen to text writing edge using precomputed bounding box (ZERO layout thrashing)
+            if (item.bbox && item.bbox.width > 0) {
+              const penX = item.bbox.x + (item.bbox.width * (revealedChars / item.textLength));
+              const penY = item.bbox.y + item.bbox.height;
               if (penContainerRef.current) {
                 penContainerRef.current.style.transform = `translate(${penX}px, ${penY}px)`;
                 penContainerRef.current.style.opacity = '1';
               }
-            } catch {}
+            }
           }
         } else {
           // Path / line / circle stroke progression

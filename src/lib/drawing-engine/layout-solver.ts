@@ -25,9 +25,20 @@ export interface BoundingBox {
   h: number;
 }
 
+export type ObstacleType = 'text' | 'shape' | 'stroke' | 'heading' | 'control' | 'leader';
+
+export interface StrokeSegment {
+  p1: { x: number; y: number };
+  p2: { x: number; y: number };
+  width?: number;
+}
+
 export interface SolvedLabelPlacement {
   id: string;
   text: string;
+  targetAnchorId?: string;
+  anchorPoint?: { x: number; y: number };
+  distanceToTarget?: number;
   isComplexMath: boolean;
   htmlOrText: string;
   x: number;
@@ -50,7 +61,8 @@ export interface SolvedLabelPlacement {
 export interface ObstacleBox {
   id: string;
   bbox: BoundingBox;
-  type?: 'shape' | 'heading' | 'control' | 'label' | 'card-border';
+  type?: ObstacleType | 'label' | 'card-border';
+  stroke?: StrokeSegment;
 }
 
 export interface UnresolvedAnchorError {
@@ -65,6 +77,14 @@ export interface SolvedLayoutResult {
   unresolvedErrors: UnresolvedAnchorError[];
   honestNotes: string[];
   overlapCount: number;
+  overlapCountsByType: {
+    'text-vs-text': number;
+    'text-vs-shape': number;
+    'text-vs-stroke': number;
+    'text-vs-heading': number;
+    'text-vs-control': number;
+    'text-vs-leader': number;
+  };
 }
 
 export function doAABBOverlap(a: BoundingBox, b: BoundingBox, padding: number = 2): boolean {
@@ -77,7 +97,7 @@ export function doAABBOverlap(a: BoundingBox, b: BoundingBox, padding: number = 
 }
 
 // Line segment intersection test for leader lines
-function doSegmentsIntersect(
+export function doSegmentsIntersect(
   p1: { x: number; y: number },
   p2: { x: number; y: number },
   p3: { x: number; y: number },
@@ -87,6 +107,39 @@ function doSegmentsIntersect(
     return (c.y - a.y) * (b.x - a.x) > (b.y - a.y) * (c.x - a.x);
   }
   return ccw(p1, p3, p4) !== ccw(p2, p3, p4) && ccw(p1, p2, p3) !== ccw(p1, p2, p4);
+}
+
+/**
+ * Checks whether a 2D line segment intersects an AABB bounding box.
+ */
+export function doesSegmentIntersectAABB(
+  p1: { x: number; y: number },
+  p2: { x: number; y: number },
+  box: BoundingBox,
+  strokeWidth: number = 2
+): boolean {
+  const pad = strokeWidth / 2;
+  const minX = box.minX - pad;
+  const maxX = box.maxX + pad;
+  const minY = box.minY - pad;
+  const maxY = box.maxY + pad;
+
+  // 1. Either endpoint inside box
+  if (p1.x >= minX && p1.x <= maxX && p1.y >= minY && p1.y <= maxY) return true;
+  if (p2.x >= minX && p2.x <= maxX && p2.y >= minY && p2.y <= maxY) return true;
+
+  // 2. Check intersection with 4 sides of the AABB
+  const tl = { x: minX, y: minY };
+  const tr = { x: maxX, y: minY };
+  const bl = { x: minX, y: maxY };
+  const br = { x: maxX, y: maxY };
+
+  if (doSegmentsIntersect(p1, p2, tl, tr)) return true;
+  if (doSegmentsIntersect(p1, p2, bl, br)) return true;
+  if (doSegmentsIntersect(p1, p2, tl, bl)) return true;
+  if (doSegmentsIntersect(p1, p2, tr, br)) return true;
+
+  return false;
 }
 
 /**
@@ -250,9 +303,13 @@ export function solveLabelPlacementsWithResult(
         // Score this candidate
         let score = 0;
 
-        // 1. Hard overlap penalty (with labels, shapes, headings, controls)
-        for (const occ of occupiedBoxes) {
-          if (doAABBOverlap(candidateBbox, occ, 3)) {
+        // 1. Hard overlap penalty (with labels, shapes, strokes, headings, controls)
+        for (const occ of allObstacles) {
+          if (occ.stroke) {
+            if (doesSegmentIntersectAABB(occ.stroke.p1, occ.stroke.p2, candidateBbox, occ.stroke.width || 2)) {
+              score += 20000;
+            }
+          } else if (occ.bbox && doAABBOverlap(candidateBbox, occ.bbox, 3)) {
             score += 20000; // Hard collision penalty
           }
         }
@@ -353,9 +410,14 @@ export function solveLabelPlacementsWithResult(
       fill: SLIPPAD_CONFIG.palette.haloBg,
     };
 
+    const distToTarget = Math.hypot(bestCandidate.x - ax, bestCandidate.y - ay);
+
     const placement: SolvedLabelPlacement = {
       id: label.id,
       text: label.text,
+      targetAnchorId: label.targetAnchorId,
+      anchorPoint: { x: ax, y: ay },
+      distanceToTarget: distToTarget,
       isComplexMath: !!mathResult && mathResult.isComplex,
       htmlOrText: mathResult?.pureSvgSnippet || mathResult?.htmlOrText || label.text,
       x: bestCandidate.x,
@@ -371,26 +433,75 @@ export function solveLabelPlacementsWithResult(
 
     placements.push(placement);
     occupiedBoxes.push(bestCandidate.bbox);
+    allObstacles.push({
+      id: `label-${label.id}`,
+      type: 'text',
+      bbox: bestCandidate.bbox,
+    });
     if (bestCandidate.leaderSegment) {
       committedLeaderSegments.push(bestCandidate.leaderSegment);
+      allObstacles.push({
+        id: `leader-${label.id}`,
+        type: 'leader',
+        bbox: {
+          minX: Math.min(bestCandidate.leaderSegment.from.x, bestCandidate.leaderSegment.to.x),
+          minY: Math.min(bestCandidate.leaderSegment.from.y, bestCandidate.leaderSegment.to.y),
+          maxX: Math.max(bestCandidate.leaderSegment.from.x, bestCandidate.leaderSegment.to.x),
+          maxY: Math.max(bestCandidate.leaderSegment.from.y, bestCandidate.leaderSegment.to.y),
+          w: Math.abs(bestCandidate.leaderSegment.to.x - bestCandidate.leaderSegment.from.x),
+          h: Math.abs(bestCandidate.leaderSegment.to.y - bestCandidate.leaderSegment.from.y),
+        },
+        stroke: {
+          p1: bestCandidate.leaderSegment.from,
+          p2: bestCandidate.leaderSegment.to,
+          width: 1.5,
+        },
+      });
     }
   }
 
-  // Count overlaps between placed labels
-  let overlapCount = 0;
+  // Count overlaps categorized by obstacle type
+  const overlapCountsByType = {
+    'text-vs-text': 0,
+    'text-vs-shape': 0,
+    'text-vs-stroke': 0,
+    'text-vs-heading': 0,
+    'text-vs-control': 0,
+    'text-vs-leader': 0,
+  };
+
+  // 1. Text vs Text overlaps
   for (let i = 0; i < placements.length; i++) {
     for (let j = i + 1; j < placements.length; j++) {
       if (doAABBOverlap(placements[i].bbox, placements[j].bbox, 0)) {
-        overlapCount++;
+        overlapCountsByType['text-vs-text']++;
       }
     }
   }
+
+  // 2. Text vs existing obstacles
+  for (const pl of placements) {
+    for (const obs of existingObstacles) {
+      if (obs.type === 'shape' && obs.bbox && doAABBOverlap(pl.bbox, obs.bbox, 0)) {
+        overlapCountsByType['text-vs-shape']++;
+      } else if (obs.type === 'stroke' && obs.stroke && doesSegmentIntersectAABB(obs.stroke.p1, obs.stroke.p2, pl.bbox, obs.stroke.width || 2)) {
+        overlapCountsByType['text-vs-stroke']++;
+      } else if (obs.type === 'heading' && obs.bbox && doAABBOverlap(pl.bbox, obs.bbox, 0)) {
+        overlapCountsByType['text-vs-heading']++;
+      } else if (obs.type === 'control' && obs.bbox && doAABBOverlap(pl.bbox, obs.bbox, 0)) {
+        overlapCountsByType['text-vs-control']++;
+      }
+    }
+  }
+
+  const totalOverlapCount = Object.values(overlapCountsByType).reduce((a, b) => a + b, 0);
 
   return {
     placements,
     unresolvedErrors,
     honestNotes,
-    overlapCount,
+    overlapCount: totalOverlapCount,
+    overlapCountsByType,
   };
 }
 

@@ -16,7 +16,7 @@ export const SetupLaavaScreen: React.FC<SetupLaavaScreenProps> = ({ onComplete }
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // Form State
-  const [companionName, setCompanionName] = useState('Laava');
+  const [companionName, setCompanionName] = useState('AskLaava');
   const [keybind, setKeybind] = useState('Alt + Space');
   const [userName, setUserName] = useState('');
   const [userContext, setUserContext] = useState('');
@@ -43,7 +43,7 @@ export const SetupLaavaScreen: React.FC<SetupLaavaScreenProps> = ({ onComplete }
       setStep(3);
     } else {
       onComplete({
-        companionName: companionName.trim() || 'Laava',
+        companionName: companionName.trim() || 'AskLaava',
         keybind,
         userName: userName.trim() || 'GC',
         userContext: userContext.trim(),
@@ -94,7 +94,7 @@ export const SetupLaavaScreen: React.FC<SetupLaavaScreenProps> = ({ onComplete }
               Name your companion
             </h1>
             <p className="text-[#1D1D1D]/60 text-base mb-8">
-              Give your desktop agent a name. By default, it's Laava.
+              Give your desktop agent a name. By default, it's AskLaava.
             </p>
 
             <div className="flex flex-col gap-6">
@@ -103,7 +103,7 @@ export const SetupLaavaScreen: React.FC<SetupLaavaScreenProps> = ({ onComplete }
                   type="text"
                   value={companionName}
                   onChange={(e) => setCompanionName(e.target.value)}
-                  placeholder="Laava"
+                  placeholder="AskLaava"
                   className="w-full bg-transparent text-2xl font-bold text-[#1D1D1D] border-none outline-none placeholder-[#1D1D1D]/20"
                   style={{ fontFamily: "'Clash Display', sans-serif" }}
                   autoFocus

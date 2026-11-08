@@ -1134,7 +1134,7 @@ export function GlassRevealLaava({
   return (
     <GlassIconReveal
       logo={LAAVA_LOGO_SVG}
-      label="Laava"
+      label="AskLaava"
       look={look}
       background={background}
       logoColor={logoColor}

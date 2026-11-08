@@ -1,0 +1,28 @@
+{"v":1,"scene":"numbered-list-slide","seq":0,"t":"scene.begin","title":"Three Principles of Distributed Consensus","canvas":{"w":1000,"h":600},"mode":"card"}
+{"v":1,"scene":"numbered-list-slide","seq":1,"t":"group.begin","group":"g1-header","beat":1}
+{"v":1,"scene":"numbered-list-slide","seq":2,"t":"object.add","group":"g1-header","obj":{"type":"text","id":"header-title","role":"structure","at":[80,55],"text":"Core Properties of Replicated State Machines","size":"h1","anchor":"start","write":true}}
+{"v":1,"scene":"numbered-list-slide","seq":3,"t":"narration.add","beat":1,"text":"Every robust consensus protocol guarantees three foundational invariants across distributed nodes."}
+{"v":1,"scene":"numbered-list-slide","seq":4,"t":"group.commit","group":"g1-header","ids":["header-title"]}
+{"v":1,"scene":"numbered-list-slide","seq":5,"t":"group.begin","group":"g2-item1","beat":2}
+{"v":1,"scene":"numbered-list-slide","seq":6,"t":"object.add","group":"g2-item1","obj":{"type":"badge","id":"badge-1","role":"primary","at":[100,140],"number":1}}
+{"v":1,"scene":"numbered-list-slide","seq":7,"t":"object.add","group":"g2-item1","obj":{"type":"ellipse","id":"icon-1","role":"secondary","center":[160,140],"rx":16,"ry":16,"fill":true}}
+{"v":1,"scene":"numbered-list-slide","seq":8,"t":"object.add","group":"g2-item1","obj":{"type":"text","id":"row1-title","role":"primary","at":[200,135],"text":"Safety & Agreement","size":"h2","anchor":"start","write":true}}
+{"v":1,"scene":"numbered-list-slide","seq":9,"t":"object.add","group":"g2-item1","obj":{"type":"text","id":"row1-desc","role":"context","at":[200,160],"text":"No two non-faulty nodes ever commit conflicting log entries at the same index.","size":"note","anchor":"start","write":true}}
+{"v":1,"scene":"numbered-list-slide","seq":10,"t":"narration.add","beat":2,"text":"First is safety: non-faulty servers never commit conflicting values."}
+{"v":1,"scene":"numbered-list-slide","seq":11,"t":"group.commit","group":"g2-item1","ids":["badge-1","icon-1","row1-title","row1-desc"]}
+{"v":1,"scene":"numbered-list-slide","seq":12,"t":"group.begin","group":"g3-item2","beat":3}
+{"v":1,"scene":"numbered-list-slide","seq":13,"t":"object.add","group":"g3-item2","obj":{"type":"badge","id":"badge-2","role":"primary","at":[100,240],"number":2}}
+{"v":1,"scene":"numbered-list-slide","seq":14,"t":"object.add","group":"g3-item2","obj":{"type":"rect","id":"icon-2","role":"secondary","at":[146,226],"size":[28,28],"radius":4,"fill":true}}
+{"v":1,"scene":"numbered-list-slide","seq":15,"t":"object.add","group":"g3-item2","obj":{"type":"text","id":"row2-title","role":"primary","at":[200,235],"text":"Liveness & Progress","size":"h2","anchor":"start","write":true}}
+{"v":1,"scene":"numbered-list-slide","seq":16,"t":"object.add","group":"g3-item2","obj":{"type":"text","id":"row2-desc","role":"context","at":[200,260],"text":"As long as a majority of replicas are reachable, progress continues.","size":"note","anchor":"start","write":true}}
+{"v":1,"scene":"numbered-list-slide","seq":17,"t":"narration.add","beat":3,"text":"Second is liveness: a majority quorum guarantees requests continue committing."}
+{"v":1,"scene":"numbered-list-slide","seq":18,"t":"group.commit","group":"g3-item2","ids":["badge-2","icon-2","row2-title","row2-desc"]}
+{"v":1,"scene":"numbered-list-slide","seq":19,"t":"group.begin","group":"g4-item3","beat":4}
+{"v":1,"scene":"numbered-list-slide","seq":20,"t":"object.add","group":"g4-item3","obj":{"type":"badge","id":"badge-3","role":"primary","at":[100,340],"number":3}}
+{"v":1,"scene":"numbered-list-slide","seq":21,"t":"object.add","group":"g4-item3","obj":{"type":"polyline","id":"icon-3","role":"secondary","points":[[146,354],[160,326],[174,354]],"fill":true}}
+{"v":1,"scene":"numbered-list-slide","seq":22,"t":"object.add","group":"g4-item3","obj":{"type":"text","id":"row3-title","role":"primary","at":[200,335],"text":"State Machine Replay","size":"h2","anchor":"start","write":true}}
+{"v":1,"scene":"numbered-list-slide","seq":23,"t":"object.add","group":"g4-item3","obj":{"type":"text","id":"row3-desc","role":"context","at":[200,360],"text":"Deterministic state transition functions ensure identical state across peers.","size":"note","anchor":"start","write":true}}
+{"v":1,"scene":"numbered-list-slide","seq":24,"t":"narration.add","beat":4,"text":"Third is state machine replay: identical committed log sequences yield identical deterministic state."}
+{"v":1,"scene":"numbered-list-slide","seq":25,"t":"group.commit","group":"g4-item3","ids":["badge-3","icon-3","row3-title","row3-desc"]}
+{"v":1,"scene":"numbered-list-slide","seq":26,"t":"chips.add","options":["Raft Leader Election","Paxos vs Raft Quorums","Byzantine Fault Tolerance"]}
+{"v":1,"scene":"numbered-list-slide","seq":27,"t":"scene.end"}

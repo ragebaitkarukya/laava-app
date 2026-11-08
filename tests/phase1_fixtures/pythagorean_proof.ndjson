@@ -1,0 +1,35 @@
+{"v":1,"scene":"pythagorean-proof","seq":0,"t":"scene.begin","title":"Pythagorean Area Proof (a=3, b=4)","canvas":{"w":1000,"h":600},"mode":"card"}
+{"v":1,"scene":"pythagorean-proof","seq":1,"t":"group.begin","group":"g1-outer-frame","beat":1}
+{"v":1,"scene":"pythagorean-proof","seq":2,"t":"object.add","group":"g1-outer-frame","obj":{"type":"text","id":"title-heading","role":"structure","at":[80,55],"text":"Pythagorean Area Proof: a² + b² = c²","size":"h1","anchor":"start","write":true}}
+{"v":1,"scene":"pythagorean-proof","seq":3,"t":"object.add","group":"g1-outer-frame","obj":{"type":"polygon","id":"outer-square","role":"structure","points":[[100,120],[415,120],[415,435],[100,435]],"fill":false}}
+{"v":1,"scene":"pythagorean-proof","seq":4,"t":"object.add","group":"g1-outer-frame","obj":{"type":"path","id":"right-angle-c1","role":"context","d":"M 100 134 L 114 134 L 114 120","fill":false,"width":1}}
+{"v":1,"scene":"pythagorean-proof","seq":5,"t":"object.add","group":"g1-outer-frame","obj":{"type":"path","id":"right-angle-c2","role":"context","d":"M 415 134 L 401 134 L 401 120","fill":false,"width":1}}
+{"v":1,"scene":"pythagorean-proof","seq":6,"t":"object.add","group":"g1-outer-frame","obj":{"type":"path","id":"right-angle-c3","role":"context","d":"M 415 421 L 401 421 L 401 435","fill":false,"width":1}}
+{"v":1,"scene":"pythagorean-proof","seq":7,"t":"object.add","group":"g1-outer-frame","obj":{"type":"path","id":"right-angle-c4","role":"context","d":"M 100 421 L 114 421 L 114 435","fill":false,"width":1}}
+{"v":1,"scene":"pythagorean-proof","seq":8,"t":"narration.add","beat":1,"text":"We begin with an outer square of side length a plus b, giving total side length seven."}
+{"v":1,"scene":"pythagorean-proof","seq":9,"t":"group.commit","group":"g1-outer-frame","ids":["title-heading","outer-square","right-angle-c1","right-angle-c2","right-angle-c3","right-angle-c4"]}
+{"v":1,"scene":"pythagorean-proof","seq":10,"t":"group.begin","group":"g2-inner-square","beat":2}
+{"v":1,"scene":"pythagorean-proof","seq":11,"t":"object.add","group":"g2-inner-square","obj":{"type":"polygon","id":"inner-square","role":"primary","points":[[235,120],[415,255],[280,435],[100,300]],"fill":true}}
+{"v":1,"scene":"pythagorean-proof","seq":12,"t":"constraint.add","group":"g2-inner-square","c":{"type":"label","target":"inner-square.c","text":"Inner Area = c² = 25","side":"auto","leader":"none","role":"primary"}}
+{"v":1,"scene":"pythagorean-proof","seq":13,"t":"narration.add","beat":2,"text":"Connecting side partitions creates an inner tilted square of side c, with area twenty-five."}
+{"v":1,"scene":"pythagorean-proof","seq":14,"t":"group.commit","group":"g2-inner-square","ids":["inner-square"]}
+{"v":1,"scene":"pythagorean-proof","seq":15,"t":"group.begin","group":"g3-triangles","beat":3}
+{"v":1,"scene":"pythagorean-proof","seq":16,"t":"object.add","group":"g3-triangles","obj":{"type":"polygon","id":"corner-t1","role":"secondary","points":[[100,120],[235,120],[100,300]],"fill":true}}
+{"v":1,"scene":"pythagorean-proof","seq":17,"t":"object.add","group":"g3-triangles","obj":{"type":"polygon","id":"corner-t2","role":"secondary","points":[[235,120],[415,120],[415,255]],"fill":true}}
+{"v":1,"scene":"pythagorean-proof","seq":18,"t":"object.add","group":"g3-triangles","obj":{"type":"polygon","id":"corner-t3","role":"secondary","points":[[415,255],[415,435],[280,435]],"fill":true}}
+{"v":1,"scene":"pythagorean-proof","seq":19,"t":"object.add","group":"g3-triangles","obj":{"type":"polygon","id":"corner-t4","role":"secondary","points":[[280,435],[100,435],[100,300]],"fill":true}}
+{"v":1,"scene":"pythagorean-proof","seq":20,"t":"constraint.add","group":"g3-triangles","c":{"type":"label","target":"corner-t1.v1","text":"a = 3","side":"n","leader":"auto","role":"emphasis"}}
+{"v":1,"scene":"pythagorean-proof","seq":21,"t":"constraint.add","group":"g3-triangles","c":{"type":"label","target":"corner-t2.v1","text":"b = 4","side":"n","leader":"auto","role":"emphasis"}}
+{"v":1,"scene":"pythagorean-proof","seq":22,"t":"constraint.add","group":"g3-triangles","c":{"type":"label","target":"inner-square.v0","text":"c = 5","side":"e","leader":"auto","role":"output"}}
+{"v":1,"scene":"pythagorean-proof","seq":23,"t":"narration.add","beat":3,"text":"Four congruent right-angle corner triangles are formed, each with legs three and four."}
+{"v":1,"scene":"pythagorean-proof","seq":24,"t":"group.commit","group":"g3-triangles","ids":["corner-t1","corner-t2","corner-t3","corner-t4"]}
+{"v":1,"scene":"pythagorean-proof","seq":25,"t":"group.begin","group":"g4-equations","beat":4}
+{"v":1,"scene":"pythagorean-proof","seq":26,"t":"object.add","group":"g4-equations","obj":{"type":"text","id":"eq-line1","role":"structure","at":[520,160],"text":"Outer Area = (a + b)² = 49","size":"label","anchor":"start","write":true}}
+{"v":1,"scene":"pythagorean-proof","seq":27,"t":"object.add","group":"g4-equations","obj":{"type":"text","id":"eq-line2","role":"secondary","at":[520,210],"text":"4 Triangles = 4 × (½ × 3 × 4) = 24","size":"label","anchor":"start","write":true}}
+{"v":1,"scene":"pythagorean-proof","seq":28,"t":"object.add","group":"g4-equations","obj":{"type":"text","id":"eq-line3","role":"primary","at":[520,260],"text":"Inner Area = c² = 25","size":"label","anchor":"start","write":true}}
+{"v":1,"scene":"pythagorean-proof","seq":29,"t":"object.add","group":"g4-equations","obj":{"type":"text","id":"eq-line4","role":"output","at":[520,330],"text":"∴ a² + b² = c²  (9 + 16 = 25)","size":"h2","anchor":"start","write":true}}
+{"v":1,"scene":"pythagorean-proof","seq":30,"t":"object.add","group":"g4-equations","obj":{"type":"check","id":"qed-check","role":"output","at":[820,335],"size":22}}
+{"v":1,"scene":"pythagorean-proof","seq":31,"t":"narration.add","beat":4,"text":"Subtracting the four triangles from the outer square leaves the area c squared, proving a squared plus b squared equals c squared."}
+{"v":1,"scene":"pythagorean-proof","seq":32,"t":"group.commit","group":"g4-equations","ids":["eq-line1","eq-line2","eq-line3","eq-line4","qed-check"]}
+{"v":1,"scene":"pythagorean-proof","seq":33,"t":"chips.add","options":["Explore 3D Pythagoras","Algebraic expansion proof","Non-Euclidean triangles"]}
+{"v":1,"scene":"pythagorean-proof","seq":34,"t":"scene.end"}

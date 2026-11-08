@@ -1,4 +1,7 @@
 import React from 'react';
+import { SLIPPAD_CONFIG } from '../../lib/drawing-engine/config.ts';
+
+export type PenStyle = 'dot' | 'arrow' | 'nib';
 
 interface PenNibProps {
   x: number;
@@ -6,17 +9,83 @@ interface PenNibProps {
   visible: boolean;
   inkColor?: string;
   isWriting?: boolean;
+  style?: PenStyle;
+  angleRad?: number;
 }
 
 export const PenNib: React.FC<PenNibProps> = ({
   x,
   y,
   visible,
-  inkColor = '#1e3a8a',
+  inkColor = SLIPPAD_CONFIG.palette.primary,
   isWriting = true,
+  style = SLIPPAD_CONFIG.pen.style,
+  angleRad = 0,
 }) => {
   if (!visible) return null;
 
+  // 1. Minimal Blue Dot style (matching HeyClicky reference)
+  if (style === 'dot') {
+    const r = SLIPPAD_CONFIG.pen.dotRadius;
+    const color = SLIPPAD_CONFIG.pen.dotColor || inkColor;
+
+    return (
+      <div
+        className="absolute pointer-events-none z-40"
+        style={{
+          left: `${x}px`,
+          top: `${y}px`,
+          transform: 'translate(-50%, -50%)',
+        }}
+      >
+        <svg width="24" height="24" viewBox="-12 -12 24 24" fill="none">
+          {/* Subtle pulse ring while active */}
+          {isWriting && (
+            <circle
+              cx="0"
+              cy="0"
+              r={r * 1.8}
+              fill={color}
+              opacity="0.25"
+            />
+          )}
+          {/* Crisp solid pen dot */}
+          <circle
+            cx="0"
+            cy="0"
+            r={r}
+            fill={color}
+            className="filter drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]"
+          />
+        </svg>
+      </div>
+    );
+  }
+
+  // 2. Minimal Arrowhead style
+  if (style === 'arrow') {
+    const deg = (angleRad * 180) / Math.PI;
+    return (
+      <div
+        className="absolute pointer-events-none z-40"
+        style={{
+          left: `${x}px`,
+          top: `${y}px`,
+          transform: `translate(-50%, -50%) rotate(${deg}deg)`,
+        }}
+      >
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <polygon
+            points="16,9 2,2 6,9 2,16"
+            fill={inkColor}
+            className="filter drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]"
+          />
+        </svg>
+      </div>
+    );
+  }
+
+  // 3. Classic Fountain Pen Nib style
   return (
     <div
       className="absolute pointer-events-none z-40 transition-transform duration-75 ease-out"

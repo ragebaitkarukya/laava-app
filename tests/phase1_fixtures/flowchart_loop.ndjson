@@ -1,0 +1,27 @@
+{"v":1,"scene":"flowchart-loop-slide","seq":0,"t":"scene.begin","title":"Edge Cache Eviction & Retry Flow","canvas":{"w":1000,"h":600},"mode":"card"}
+{"v":1,"scene":"flowchart-loop-slide","seq":1,"t":"group.begin","group":"g1-client-req","beat":1}
+{"v":1,"scene":"flowchart-loop-slide","seq":2,"t":"object.add","group":"g1-client-req","obj":{"type":"text","id":"flow-title","role":"structure","at":[80,55],"text":"Read-Through Edge Cache with Conditional Refresh","size":"h1","anchor":"start","write":true}}
+{"v":1,"scene":"flowchart-loop-slide","seq":3,"t":"object.add","group":"g1-client-req","obj":{"type":"rect","id":"client-box","role":"primary","at":[100,200],"size":[160,56],"radius":6,"fill":true,"text":"Client App"}}
+{"v":1,"scene":"flowchart-loop-slide","seq":4,"t":"narration.add","beat":1,"text":"Incoming requests first hit the regional gateway from the client application."}
+{"v":1,"scene":"flowchart-loop-slide","seq":5,"t":"group.commit","group":"g1-client-req","ids":["flow-title","client-box"]}
+{"v":1,"scene":"flowchart-loop-slide","seq":6,"t":"group.begin","group":"g2-cache-check","beat":2}
+{"v":1,"scene":"flowchart-loop-slide","seq":7,"t":"object.add","group":"g2-cache-check","obj":{"type":"line","id":"conn-1","role":"structure","from":[260,228],"to":[360,228],"route":"straight","arrow":"end","width":2}}
+{"v":1,"scene":"flowchart-loop-slide","seq":8,"t":"object.add","group":"g2-cache-check","obj":{"type":"rect","id":"cache-box","role":"secondary","at":[360,200],"size":[160,56],"radius":6,"fill":true,"text":"Edge Memory Cache"}}
+{"v":1,"scene":"flowchart-loop-slide","seq":9,"t":"narration.add","beat":2,"text":"The gateway queries local in-memory Redis or RAM cache for a cached response."}
+{"v":1,"scene":"flowchart-loop-slide","seq":10,"t":"group.commit","group":"g2-cache-check","ids":["conn-1","cache-box"]}
+{"v":1,"scene":"flowchart-loop-slide","seq":11,"t":"group.begin","group":"g3-decision","beat":3}
+{"v":1,"scene":"flowchart-loop-slide","seq":12,"t":"object.add","group":"g3-decision","obj":{"type":"line","id":"conn-2","role":"structure","from":[520,228],"to":[600,228],"route":"straight","arrow":"end","width":2}}
+{"v":1,"scene":"flowchart-loop-slide","seq":13,"t":"object.add","group":"g3-decision","obj":{"type":"polygon","id":"decision-diamond","role":"emphasis","points":[[660,190],[730,228],[660,266],[590,228]],"fill":true}}
+{"v":1,"scene":"flowchart-loop-slide","seq":14,"t":"constraint.add","group":"g3-decision","c":{"type":"label","target":"decision-diamond.c","text":"Cache Hit?","side":"auto","leader":"none","role":"emphasis"}}
+{"v":1,"scene":"flowchart-loop-slide","seq":15,"t":"narration.add","beat":3,"text":"If an unexpired entry is present in memory, it is immediately returned to the caller."}
+{"v":1,"scene":"flowchart-loop-slide","seq":16,"t":"group.commit","group":"g3-decision","ids":["conn-2","decision-diamond"]}
+{"v":1,"scene":"flowchart-loop-slide","seq":17,"t":"group.begin","group":"g4-origin-loop","beat":4}
+{"v":1,"scene":"flowchart-loop-slide","seq":18,"t":"object.add","group":"g4-origin-loop","obj":{"type":"line","id":"conn-miss","role":"error","from":[660,266],"to":[660,340],"route":"straight","arrow":"none","width":2}}
+{"v":1,"scene":"flowchart-loop-slide","seq":19,"t":"object.add","group":"g4-origin-loop","obj":{"type":"rect","id":"origin-box","role":"error","at":[580,340],"size":[160,56],"radius":6,"fill":true,"text":"Query Database"}}
+{"v":1,"scene":"flowchart-loop-slide","seq":20,"t":"object.add","group":"g4-origin-loop","obj":{"type":"path","id":"conn-loop-back","role":"output","d":"M 580 368 L 180 368 L 180 256","fill":false,"width":2}}
+{"v":1,"scene":"flowchart-loop-slide","seq":21,"t":"constraint.add","group":"g4-origin-loop","c":{"type":"label","target":"conn-miss.c","text":"Miss","side":"e","leader":"none","role":"error"}}
+{"v":1,"scene":"flowchart-loop-slide","seq":22,"t":"constraint.add","group":"g4-origin-loop","c":{"type":"label","target":"conn-loop-back.c","text":"Write Back & Return","side":"s","leader":"none","role":"output"}}
+{"v":1,"scene":"flowchart-loop-slide","seq":23,"t":"narration.add","beat":4,"text":"On a cache miss, the origin database is queried and the result is written back to edge memory."}
+{"v":1,"scene":"flowchart-loop-slide","seq":24,"t":"group.commit","group":"g4-origin-loop","ids":["conn-miss","origin-box","conn-loop-back"]}
+{"v":1,"scene":"flowchart-loop-slide","seq":25,"t":"chips.add","options":["Cache Invalidation Patterns","Thundering Herd Mitigation","Redis Cluster Failover"]}
+{"v":1,"scene":"flowchart-loop-slide","seq":26,"t":"scene.end"}

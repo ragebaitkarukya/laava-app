@@ -23,8 +23,14 @@ import {
   generateDimensionLine,
   generateAngleArc,
   generateGear,
-  generateCoil
+  generateCoil,
+  generateShapePolygon,
+  generateShapeBox,
+  generateConnector,
+  generateRightAngleMarker,
+  generateDiagramLayout
 } from './generators.ts';
+import { compile as mathCompile } from 'mathjs';
 
 export const DEFAULT_THEME: SceneTheme = {
   paper: '#FAF7F0',
@@ -36,6 +42,18 @@ export const DEFAULT_THEME: SceneTheme = {
   dotGrid: true
 };
 
+export class MathCompilationError extends Error {
+  constructor(
+    message: string,
+    public entityId: string,
+    public rawExpr?: string,
+    public isRepairable: boolean = true
+  ) {
+    super(message);
+    this.name = 'MathCompilationError';
+  }
+}
+
 export interface CompiledRenderOutput {
   svgMarkup: string;
   viewBox: string;
@@ -46,6 +64,8 @@ export interface CompiledRenderOutput {
   }[];
   allAnchors: Map<string, SceneAnchor>;
   labelsToSolve: SceneLabel[];
+  structuredErrors: { entityId: string; error: string; isRepairable: boolean }[];
+  honestNotes: string[];
 }
 
 /**
@@ -99,40 +119,60 @@ export function compileEntityGeometry(entity: SceneEntity): {
 
     case 'functionPlot': {
       const {
-        fnType = 'action-potential',
         xDomain = [0, 4],
         yDomain = [-90, 40],
         viewport = { x: 380, y: 80, w: 220, h: 220 },
-        xTicks = [0, 1, 2, 3, 4],
-        yTicks = [-70, -55, 0, 30],
-        xLabel = 'Time (ms)',
-        yLabel = 'V_m (mV)'
-      } = params;
-
-      // Mathematical functions
-      let fn = (_x: number) => -70;
-      if (fnType === 'action-potential') {
-        fn = (t: number) => {
-          if (t < 0.5) return -70;
-          if (t < 1.0) return -70 + (t - 0.5) * 30; // Depolarization to threshold (-55)
-          if (t < 1.4) return -55 + ((t - 1.0) / 0.4) * 85; // Spike to +30
-          if (t < 1.9) return 30 - ((t - 1.4) / 0.5) * 110; // Repolarization down to -80
-          if (t < 2.8) return -80 + ((t - 1.9) / 0.9) * 10; // Hyperpolarization undershoot recovery
-          return -70; // Resting
-        };
-      } else if (fnType === 'quadratic') {
-        const { a = 0.2, b = -1, c = 2 } = params;
-        fn = (x: number) => a * x * x + b * x + c;
-      } else if (fnType === 'custom' && typeof params.customFn === 'function') {
-        fn = params.customFn;
-      }
-
-      const res = generateFunctionPlot(fn, xDomain, yDomain, viewport, {
-        samples: 60,
         xTicks,
         yTicks,
         xLabel,
-        yLabel,
+        yLabel
+      } = params;
+
+      const rawExpr = params.expr || params.formula || params.equation || params.expression || params.fn;
+      if (!rawExpr && typeof params.customFn !== 'function') {
+        throw new MathCompilationError(
+          `functionPlot entity "${entity.id}" missing mathematical expression. No default curves permitted.`,
+          entity.id,
+          rawExpr,
+          true
+        );
+      }
+
+      let fn: (x: number) => number;
+      if (typeof params.customFn === 'function') {
+        fn = params.customFn;
+      } else {
+        const exprClean = String(rawExpr).replace(/^(?:y|f\(x\)|V\(t\)|v\(t\))\s*=\s*/i, '').trim();
+        try {
+          const compiled = mathCompile(exprClean);
+          fn = (x: number) => {
+            const val = compiled.evaluate({ x, t: x });
+            if (typeof val !== 'number' || !isFinite(val)) {
+              throw new MathCompilationError(
+                `Expression "${exprClean}" produced non-finite value at x=${x}: ${val}`,
+                entity.id,
+                rawExpr,
+                true
+              );
+            }
+            return val;
+          };
+        } catch (err: any) {
+          throw new MathCompilationError(
+            `functionPlot entity "${entity.id}" has unparseable mathematical expression "${rawExpr}": ${err.message}`,
+            entity.id,
+            rawExpr,
+            true
+          );
+        }
+      }
+
+      const res = generateFunctionPlot(fn, xDomain, yDomain, viewport, {
+        samples: params.samples || 80,
+        xTicks: xTicks || [xDomain[0], (xDomain[0] + xDomain[1]) / 2, xDomain[1]],
+        yTicks: yTicks || [yDomain[0], (yDomain[0] + yDomain[1]) / 2, yDomain[1]],
+        xLabel: xLabel || 'x',
+        yLabel: yLabel || 'y',
         shadeAreaUnderCurve: params.shadeAreaUnderCurve,
         integralLimits: params.integralLimits
       });
@@ -198,18 +238,56 @@ export function compileEntityGeometry(entity: SceneEntity): {
     }
 
     case 'shapePolygon': {
-      const { points = [] } = params;
-      if (points.length >= 3) {
-        let d = `M ${points[0].x} ${points[0].y}`;
-        for (let i = 1; i < points.length; i++) {
-          d += ` L ${points[i].x} ${points[i].y}`;
-        }
-        d += ' Z';
-        paths.push({ d, style: entity.style });
+      const rawPoints = params.points || params.vertices || [];
+      const res = generateShapePolygon(rawPoints, params.closed ?? true);
+      paths.push({ d: res.path, style: entity.style });
+      for (const a of res.anchors) {
+        generatedAnchors.push({ ...a, id: `${entity.id}.${a.id}` });
+      }
+      break;
+    }
 
-        points.forEach((p: { x: number; y: number }, i: number) => {
-          generatedAnchors.push({ id: `${entity.id}.v${i}`, x: p.x, y: p.y });
-        });
+    case 'shapeBox': {
+      const { x = 0, y = 0, width = 120, height = 60, radius = 6, label = '' } = params;
+      const res = generateShapeBox(x, y, width, height, radius, label);
+      paths.push({ d: res.path, style: entity.style });
+      for (const a of res.anchors) {
+        generatedAnchors.push({ ...a, id: `${entity.id}.${a.id}` });
+      }
+      break;
+    }
+
+    case 'connector': {
+      const { from = { x: 0, y: 0 }, to = { x: 100, y: 0 }, route = 'straight', arrow = 'end' } = params;
+      const res = generateConnector(from, to, route, arrow);
+      paths.push({ d: res.path, style: entity.style });
+      for (const a of res.anchors) {
+        generatedAnchors.push({ ...a, id: `${entity.id}.${a.id}` });
+      }
+      break;
+    }
+
+    case 'rightAngleMarker': {
+      const { vertex = { x: 0, y: 0 }, dirA = { dx: 1, dy: 0 }, dirB = { dx: 0, dy: 1 }, size = 10 } = params;
+      const res = generateRightAngleMarker(vertex, dirA, dirB, size);
+      paths.push({ d: res.path, style: entity.style });
+      for (const a of res.anchors) {
+        generatedAnchors.push({ ...a, id: `${entity.id}.${a.id}` });
+      }
+      break;
+    }
+
+    case 'diagramLayout': {
+      const { nodes = [], edges = [], direction = 'TB', viewport = { x: 40, y: 40, w: 560, h: 320 } } = params;
+      const res = generateDiagramLayout(nodes, edges, { direction, viewport });
+      for (const nb of res.nodeBoxes) {
+        paths.push({ d: nb.path, style: entity.style });
+      }
+      for (const ep of res.edgePaths) {
+        paths.push({ d: ep.path, style: { ...entity.style, fill: 'none' } });
+      }
+      for (const a of res.anchors) {
+        generatedAnchors.push({ ...a, id: `${entity.id}.${a.id}` });
       }
       break;
     }
@@ -236,6 +314,8 @@ export function compileSceneGraph(scene: SceneGraph): CompiledRenderOutput {
   const allAnchors = new Map<string, SceneAnchor>();
   const labelsToSolve: SceneLabel[] = [];
   const panelsSummary: { id: string; title?: string; bounds: { x: number; y: number; w: number; h: number } }[] = [];
+  const structuredErrors: { entityId: string; error: string; isRepairable: boolean }[] = [];
+  const honestNotes: string[] = [];
 
   let svgElementsMarkup = '';
 
@@ -259,23 +339,45 @@ export function compileSceneGraph(scene: SceneGraph): CompiledRenderOutput {
     for (const entity of panel.entities) {
       if (entity.hidden) continue;
 
-      const { paths, anchors } = compileEntityGeometry(entity);
-      entity.renderedPaths = paths;
+      try {
+        const { paths, anchors } = compileEntityGeometry(entity);
+        entity.renderedPaths = paths;
 
-      // Register anchors
-      for (const anchor of anchors) {
-        allAnchors.set(anchor.id, anchor);
-      }
+        // Register anchors
+        for (const anchor of anchors) {
+          allAnchors.set(anchor.id, anchor);
+        }
 
-      // Add to SVG markup
-      for (const p of paths) {
-        const strokeColor = p.style?.stroke || scene.theme.inkPrimary;
-        const strokeWidth = p.style?.strokeWidth || 2;
-        const fill = p.style?.fill || 'none';
-        const fillOpacity = p.style?.fillOpacity !== undefined ? p.style.fillOpacity : 1;
-        const dash = p.style?.strokeDasharray ? `stroke-dasharray='${p.style.strokeDasharray}'` : '';
+        // Add to SVG markup
+        for (const p of paths) {
+          const strokeColor = p.style?.stroke || scene.theme.inkPrimary;
+          const strokeWidth = p.style?.strokeWidth || 2;
+          const fill = p.style?.fill || 'none';
+          const fillOpacity = p.style?.fillOpacity !== undefined ? p.style.fillOpacity : 1;
+          const dash = p.style?.strokeDasharray ? `stroke-dasharray='${p.style.strokeDasharray}'` : '';
 
-        svgElementsMarkup += `\n  <path id='${entity.id}' d='${p.d}' stroke='${strokeColor}' stroke-width='${strokeWidth}' fill='${fill}' fill-opacity='${fillOpacity}' stroke-linecap='round' stroke-linejoin='round' ${dash}/>`;
+          svgElementsMarkup += `\n  <path id='${entity.id}' d='${p.d}' stroke='${strokeColor}' stroke-width='${strokeWidth}' fill='${fill}' fill-opacity='${fillOpacity}' stroke-linecap='round' stroke-linejoin='round' ${dash}/>`;
+        }
+      } catch (err: any) {
+        if (err instanceof MathCompilationError) {
+          structuredErrors.push({
+            entityId: err.entityId,
+            error: err.message,
+            isRepairable: err.isRepairable,
+          });
+          honestNotes.push(`could not draw: functionPlot "${err.entityId}"`);
+          const vx = entity.geometry.params?.viewport?.x ?? 380;
+          const vy = entity.geometry.params?.viewport?.y ?? 80;
+          const vw = entity.geometry.params?.viewport?.w ?? 220;
+          const vh = entity.geometry.params?.viewport?.h ?? 50;
+          svgElementsMarkup += `\n  <g id='error-fallback-${entity.id}'>
+    <rect x='${vx}' y='${vy}' width='${vw}' height='${vh}' rx='6' fill='#FEF2F2' stroke='#EF4444' stroke-width='1.2' stroke-dasharray='4 4'/>
+    <text x='${vx + 10}' y='${vy + 22}' font-size='12' font-weight='600' fill='#DC2626'>could not draw: ${entity.id}</text>
+    <text x='${vx + 10}' y='${vy + 38}' font-size='10' fill='#991B1B'>unparseable expression</text>
+  </g>`;
+        } else {
+          throw err;
+        }
       }
     }
 
@@ -301,7 +403,9 @@ export function compileSceneGraph(scene: SceneGraph): CompiledRenderOutput {
     viewBox: scene.viewBox || '0 0 640 400',
     panels: panelsSummary,
     allAnchors,
-    labelsToSolve
+    labelsToSolve,
+    structuredErrors,
+    honestNotes
   };
 }
 

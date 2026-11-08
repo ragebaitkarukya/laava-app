@@ -7,6 +7,7 @@
  */
 
 import type { SceneAnchor } from './types.ts';
+import dagre from 'dagre';
 
 // Deterministic Pseudo-Random Number Generator (Linear Congruential Generator)
 function createPRNG(seed: number = 42) {
@@ -536,4 +537,318 @@ export function generateCoil(
   ];
 
   return { path: d, anchors };
+}
+
+/**
+ * 7. shapePolygon: Generates arbitrary geometric polygon with anchors on vertices, edges, and centroid.
+ */
+export function generateShapePolygon(
+  verticesInput: any[],
+  closed: boolean = true
+): { path: string; anchors: SceneAnchor[] } {
+  const vertices = (Array.isArray(verticesInput) ? verticesInput : []).map((v) => {
+    if (Array.isArray(v)) return { x: Number(v[0]) || 0, y: Number(v[1]) || 0 };
+    return { x: Number(v?.x) || 0, y: Number(v?.y) || 0 };
+  });
+
+  if (vertices.length === 0) {
+    return { path: 'M 0 0', anchors: [] };
+  }
+
+  let d = `M ${vertices[0].x.toFixed(1)} ${vertices[0].y.toFixed(1)}`;
+  for (let i = 1; i < vertices.length; i++) {
+    d += ` L ${vertices[i].x.toFixed(1)} ${vertices[i].y.toFixed(1)}`;
+  }
+  if (closed) d += ' Z';
+
+  const anchors: SceneAnchor[] = [];
+  let cx = 0;
+  let cy = 0;
+
+  for (let i = 0; i < vertices.length; i++) {
+    const v = vertices[i];
+    cx += v.x;
+    cy += v.y;
+    anchors.push({ id: `v${i}`, x: v.x, y: v.y, normal: { dx: 0, dy: -1 } });
+    anchors.push({ id: `vertex.${i}`, x: v.x, y: v.y, normal: { dx: 0, dy: -1 } });
+
+    // Edge midpoint
+    if (closed || i < vertices.length - 1) {
+      const nextV = vertices[(i + 1) % vertices.length];
+      const mx = (v.x + nextV.x) / 2;
+      const my = (v.y + nextV.y) / 2;
+      const edx = nextV.x - v.x;
+      const edy = nextV.y - v.y;
+      const elen = Math.hypot(edx, edy) || 1;
+      anchors.push({ id: `e${i}`, x: mx, y: my, normal: { dx: -edy / elen, dy: edx / elen } });
+      anchors.push({ id: `edge.${i}`, x: mx, y: my, normal: { dx: -edy / elen, dy: edx / elen } });
+    }
+  }
+
+  cx /= vertices.length;
+  cy /= vertices.length;
+  anchors.push({ id: 'center', x: cx, y: cy, normal: { dx: 0, dy: 0 } });
+
+  return { path: d, anchors };
+}
+
+/**
+ * 8. shapeBox: Generates rectangular or rounded box cards for block diagrams, matrices, and UI cards.
+ */
+export function generateShapeBox(
+  xInput: number = 0,
+  yInput: number = 0,
+  wInput: number = 100,
+  hInput: number = 50,
+  rxInput: number = 6,
+  text?: string
+): {
+  path: string;
+  anchors: SceneAnchor[];
+  textElement?: { x: number; y: number; text: string };
+} {
+  const x = Number(xInput) || 0;
+  const y = Number(yInput) || 0;
+  const w = Math.max(10, Number(wInput) || 100);
+  const h = Math.max(10, Number(hInput) || 50);
+  const rx = Math.max(0, Math.min(Number(rxInput) ?? 6, Math.min(w, h) / 2));
+
+  let d = '';
+  if (rx > 0) {
+    d = `M ${(x + rx).toFixed(1)} ${y.toFixed(1)} ` +
+        `H ${(x + w - rx).toFixed(1)} ` +
+        `A ${rx} ${rx} 0 0 1 ${(x + w).toFixed(1)} ${(y + rx).toFixed(1)} ` +
+        `V ${(y + h - rx).toFixed(1)} ` +
+        `A ${rx} ${rx} 0 0 1 ${(x + w - rx).toFixed(1)} ${(y + h).toFixed(1)} ` +
+        `H ${(x + rx).toFixed(1)} ` +
+        `A ${rx} ${rx} 0 0 1 ${x.toFixed(1)} ${(y + h - rx).toFixed(1)} ` +
+        `V ${(y + rx).toFixed(1)} ` +
+        `A ${rx} ${rx} 0 0 1 ${(x + rx).toFixed(1)} ${y.toFixed(1)} Z`;
+  } else {
+    d = `M ${x.toFixed(1)} ${y.toFixed(1)} H ${(x + w).toFixed(1)} V ${(y + h).toFixed(1)} H ${x.toFixed(1)} Z`;
+  }
+
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+
+  const anchors: SceneAnchor[] = [
+    { id: 'top', x: cx, y, normal: { dx: 0, dy: -1 } },
+    { id: 'bottom', x: cx, y: y + h, normal: { dx: 0, dy: 1 } },
+    { id: 'left', x, y: cy, normal: { dx: -1, dy: 0 } },
+    { id: 'right', x: x + w, y: cy, normal: { dx: 1, dy: 0 } },
+    { id: 'center', x: cx, y: cy, normal: { dx: 0, dy: 0 } },
+    { id: 'topLeft', x, y, normal: { dx: -0.707, dy: -0.707 } },
+    { id: 'topRight', x: x + w, y, normal: { dx: 0.707, dy: -0.707 } },
+    { id: 'bottomLeft', x, y: y + h, normal: { dx: -0.707, dy: 0.707 } },
+    { id: 'bottomRight', x: x + w, y: y + h, normal: { dx: 0.707, dy: 0.707 } },
+  ];
+
+  return {
+    path: d,
+    anchors,
+    textElement: text ? { x: cx, y: cy + 5, text } : undefined,
+  };
+}
+
+/**
+ * 9. connector: Generates straight or orthogonal routed connectors bound to anchors with optional arrows.
+ */
+export function generateConnector(
+  startInput: { x: number; y: number },
+  endInput: { x: number; y: number },
+  routing: 'straight' | 'orthogonal' = 'straight',
+  arrowEnd: boolean = true
+): { path: string; anchors: SceneAnchor[]; arrowEnd: boolean } {
+  const sx = Number(startInput?.x) || 0;
+  const sy = Number(startInput?.y) || 0;
+  const ex = Number(endInput?.x) || 0;
+  const ey = Number(endInput?.y) || 0;
+
+  let d = '';
+  const midX = (sx + ex) / 2;
+  const midY = (sy + ey) / 2;
+
+  if (routing === 'orthogonal') {
+    d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${midX.toFixed(1)} ${sy.toFixed(1)} L ${midX.toFixed(1)} ${ey.toFixed(1)} L ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+  } else {
+    d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+  }
+
+  const dx = ex - sx;
+  const dy = ey - sy;
+  const len = Math.hypot(dx, dy) || 1;
+
+  const anchors: SceneAnchor[] = [
+    { id: 'start', x: sx, y: sy, normal: { dx: -dx / len, dy: -dy / len } },
+    { id: 'end', x: ex, y: ey, normal: { dx: dx / len, dy: dy / len } },
+    { id: 'mid', x: midX, y: midY, normal: { dx: -dy / len, dy: dx / len } },
+  ];
+
+  return { path: d, anchors, arrowEnd };
+}
+
+/**
+ * 10. rightAngleMarker: Generates a square right-angle symbol between two vectors.
+ */
+export function generateRightAngleMarker(
+  vertexInput: { x: number; y: number },
+  armAInput: { x: number; y: number },
+  armBInput: { x: number; y: number },
+  sizeInput: number = 14
+): { path: string; anchors: SceneAnchor[] } {
+  const vx = Number(vertexInput?.x) || 0;
+  const vy = Number(vertexInput?.y) || 0;
+  const ax = Number(armAInput?.x) || 0;
+  const ay = Number(armAInput?.y) || 0;
+  const bx = Number(armBInput?.x) || 0;
+  const by = Number(armBInput?.y) || 0;
+  const size = Math.max(4, Number(sizeInput) || 14);
+
+  const lenA = Math.hypot(ax - vx, ay - vy) || 1;
+  const lenB = Math.hypot(bx - vx, by - vy) || 1;
+
+  const uAx = (ax - vx) / lenA;
+  const uAy = (ay - vy) / lenA;
+  const uBx = (bx - vx) / lenB;
+  const uBy = (by - vy) / lenB;
+
+  const p1x = vx + uAx * size;
+  const p1y = vy + uAy * size;
+  const p2x = p1x + uBx * size;
+  const p2y = p1y + uBy * size;
+  const p3x = vx + uBx * size;
+  const p3y = vy + uBy * size;
+
+  const d = `M ${p1x.toFixed(1)} ${p1y.toFixed(1)} L ${p2x.toFixed(1)} ${p2y.toFixed(1)} L ${p3x.toFixed(1)} ${p3y.toFixed(1)}`;
+
+  const anchors: SceneAnchor[] = [
+    { id: 'corner', x: p2x, y: p2y, normal: { dx: (uAx + uBx) / 1.414, dy: (uAy + uBy) / 1.414 } },
+  ];
+
+  return { path: d, anchors };
+}
+
+/**
+ * 11. diagramLayout: Dagre-powered orthogonal block & flowchart generator.
+ */
+export function generateDiagramLayout(
+  nodesInput: any[] = [],
+  edgesInput: any[] = [],
+  options: {
+    direction?: 'TB' | 'LR';
+    viewport?: { x: number; y: number; w: number; h: number };
+    nodeSep?: number;
+    rankSep?: number;
+  } = {}
+): {
+  nodeBoxes: { id: string; path: string; text: string; x: number; y: number; w: number; h: number }[];
+  edgePaths: { from: string; to: string; path: string; label?: string; mid: { x: number; y: number } }[];
+  anchors: SceneAnchor[];
+} {
+  const g = new dagre.graphlib.Graph();
+  const dir = options.direction || 'TB';
+  g.setGraph({
+    rankdir: dir,
+    nodesep: options.nodeSep || 25,
+    ranksep: options.rankSep || 35,
+    marginx: 10,
+    marginy: 10,
+  });
+  g.setDefaultEdgeLabel(() => ({}));
+
+  const nodes = Array.isArray(nodesInput) ? nodesInput : [];
+  for (const n of nodes) {
+    const w = Number(n.width || n.w) || 90;
+    const h = Number(n.height || n.h) || 40;
+    g.setNode(n.id, { label: n.label || n.text || n.id, width: w, height: h });
+  }
+
+  const edges = Array.isArray(edgesInput) ? edgesInput : [];
+  for (const e of edges) {
+    g.setEdge(e.from, e.to, { label: e.label || '' });
+  }
+
+  dagre.layout(g);
+
+  const vp = options.viewport || { x: 50, y: 50, w: 540, h: 300 };
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  g.nodes().forEach((nId) => {
+    const node = g.node(nId);
+    if (!node) return;
+    minX = Math.min(minX, node.x - node.width / 2);
+    minY = Math.min(minY, node.y - node.height / 2);
+    maxX = Math.max(maxX, node.x + node.width / 2);
+    maxY = Math.max(maxY, node.y + node.height / 2);
+  });
+
+  const gw = Math.max(1, maxX - minX);
+  const gh = Math.max(1, maxY - minY);
+  const scale = Math.min(1.2, Math.min(vp.w / gw, vp.h / gh));
+
+  const nodeBoxes: any[] = [];
+  const anchors: SceneAnchor[] = [];
+
+  g.nodes().forEach((nId) => {
+    const node = g.node(nId);
+    if (!node) return;
+
+    const actualW = node.width * scale;
+    const actualH = node.height * scale;
+    const actualX = vp.x + (node.x - minX) * scale - actualW / 2;
+    const actualY = vp.y + (node.y - minY) * scale - actualH / 2;
+
+    const boxRes = generateShapeBox(actualX, actualY, actualW, actualH, 6, node.label);
+    nodeBoxes.push({
+      id: nId,
+      path: boxRes.path,
+      text: node.label,
+      x: actualX,
+      y: actualY,
+      w: actualW,
+      h: actualH,
+    });
+
+    for (const a of boxRes.anchors) {
+      anchors.push({ ...a, id: `${nId}.${a.id}` });
+    }
+  });
+
+  const edgePaths: any[] = [];
+  g.edges().forEach((e) => {
+    const edge = g.edge(e);
+    if (!edge || !edge.points || edge.points.length === 0) return;
+
+    const pts = edge.points.map((p) => ({
+      x: vp.x + (p.x - minX) * scale,
+      y: vp.y + (p.y - minY) * scale,
+    }));
+
+    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    for (let i = 1; i < pts.length; i++) {
+      d += ` L ${pts[i].x.toFixed(1)} ${pts[i].y.toFixed(1)}`;
+    }
+
+    const midPt = pts[Math.floor(pts.length / 2)] || pts[0];
+    edgePaths.push({
+      from: e.v,
+      to: e.w,
+      path: d,
+      label: edge.label,
+      mid: midPt,
+    });
+
+    anchors.push({
+      id: `${e.v}_to_${e.w}.mid`,
+      x: midPt.x,
+      y: midPt.y,
+      normal: { dx: 0, dy: -1 },
+    });
+  });
+
+  return { nodeBoxes, edgePaths, anchors };
 }

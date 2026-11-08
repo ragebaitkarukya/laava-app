@@ -30,7 +30,7 @@ import { DEFAULT_THEME, compileSceneGraph } from './compiler.ts';
 import { solveLabelPlacements, computePanelLayout } from './layout-solver.ts';
 
 // Feature flag: keep old renderer as fallback (Amendment H)
-export const USE_SCENE_GRAPH_ENGINE = true;
+export const USE_SCENE_GRAPH_ENGINE = false;
 
 export interface IllustrationPlan {
   title: string;
@@ -54,6 +54,10 @@ export interface IllustrationPlan {
         | 'gear'
         | 'coil'
         | 'shapePolygon'
+        | 'shapeBox'
+        | 'connector'
+        | 'rightAngleMarker'
+        | 'diagramLayout'
         | 'dimensionLine'
         | 'angleArc'
         | 'customPath';
@@ -189,7 +193,7 @@ export async function generateIllustrationPlan(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'auto',
+      model: (typeof process !== 'undefined' && process.env?.PLANNER_MODEL) || 'auto',
       messages: [
         { role: 'system', content: STAGE1_PLANNER_PROMPT },
         {

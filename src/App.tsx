@@ -9,6 +9,11 @@ type AppPhase = 'preloader' | 'auth' | 'setup' | 'mascot';
 export function App() {
   const [phase, setPhase] = useState<AppPhase>(() => {
     try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const forced = urlParams.get('phase') as AppPhase;
+      if (forced && ['preloader', 'auth', 'setup', 'mascot'].includes(forced)) {
+        return forced;
+      }
       if (localStorage.getItem('laava_config') || localStorage.getItem('laava_onboarding_completed') === 'true') {
         return 'mascot';
       }

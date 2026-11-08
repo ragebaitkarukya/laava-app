@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Ask Laava",
+        "title": "AskLaava",
         "width": 800,
         "height": 600,
         "resizable": true,

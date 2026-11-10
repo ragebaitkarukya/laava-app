@@ -16,12 +16,23 @@ import { WordScheduleAudioClock, type AudioClock } from '../../lib/drawing-engin
 import type { SlipPadEvent, SceneObject } from '../../lib/drawing-engine/protocol.ts';
 import { solveLabelPlacementsWithResult, type SolvedLabelPlacement } from '../../lib/drawing-engine/layout-solver.ts';
 
+export interface OpTimingMeasurement {
+  id: string;
+  type: string;
+  groupId: string;
+  intendedMs: number;
+  measuredMs: number;
+  deltaMs: number;
+}
+
 export interface SlipPadCanvas2DProps {
   events: SlipPadEvent[];
   autoPlay?: boolean;
   penStyle?: PenStyle;
+  debugShowBeat?: boolean;
   onAnimationComplete?: () => void;
   onFrameStats?: (stats: { p50: number; p95: number; p99: number; totalFrames: number }) => void;
+  onOpTimings?: (timings: OpTimingMeasurement[]) => void;
 }
 
 interface RenderableItem {
@@ -37,14 +48,19 @@ interface RenderableItem {
   isText?: boolean;
   textLength?: number;
   bbox?: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number; x: number; y: number };
+  actualStart?: number;
+  actualEnd?: number;
+  measuredMs?: number;
 }
 
 export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
   events,
   autoPlay = true,
   penStyle = SLIPPAD_CONFIG.pen.style,
+  debugShowBeat = false,
   onAnimationComplete,
   onFrameStats,
+  onOpTimings,
 }) => {
   // React render tracking to prove ZERO re-renders during active animation
   const renderCounterRef = useRef<number>(0);
@@ -220,7 +236,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
 
     // Collect pre-mounted SVG stroke elements
     const elements: RenderableItem[] = [];
-    const pathNodes = svgRef.current.querySelectorAll<SVGGeometryElement>('path.anim-stroke, line.anim-stroke, rect.anim-stroke, polygon.anim-stroke, circle.anim-stroke');
+    const pathNodes = svgRef.current.querySelectorAll<SVGGeometryElement>('path.anim-stroke, line.anim-stroke, rect.anim-stroke, polygon.anim-stroke, circle.anim-stroke, ellipse.anim-stroke');
 
     pathNodes.forEach((node) => {
       let len = 100;
@@ -232,6 +248,10 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
           len = (node.width.baseVal.value + node.height.baseVal.value) * 2;
         } else if (node instanceof SVGCircleElement) {
           len = 2 * Math.PI * node.r.baseVal.value;
+        } else if (node instanceof SVGEllipseElement) {
+          const rx = node.rx.baseVal.value;
+          const ry = node.ry.baseVal.value;
+          len = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
         }
       }
 
@@ -240,12 +260,20 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
       node.style.strokeDashoffset = `${len}`;
       node.style.opacity = '1';
 
-      // Duration formula from Section 5
-      const durationMs = Math.max(160, Math.min(800, len * SLIPPAD_CONFIG.timing.lineMsPerPx + SLIPPAD_CONFIG.timing.lineBaseMs));
+      // Duration formula from Section 5 & Reference calibration
+      let durationMs: number;
+      const tag = node.tagName.toLowerCase();
+      if (tag === 'circle' || tag === 'ellipse') {
+        durationMs = SLIPPAD_CONFIG.timing.circleMs; // 380 ms
+      } else if (tag === 'line') {
+        durationMs = SLIPPAD_CONFIG.timing.lineBaseMs; // 400 ms
+      } else {
+        durationMs = Math.max(160, Math.min(800, len * SLIPPAD_CONFIG.timing.lineMsPerPx + SLIPPAD_CONFIG.timing.lineBaseMs));
+      }
 
       elements.push({
         id: node.id || `node-${Math.random()}`,
-        type: node.tagName.toLowerCase(),
+        type: tag === 'ellipse' || tag === 'circle' ? 'circle' : tag,
         groupId: node.getAttribute('data-group') || 'g0',
         domId: node.id,
         totalLength: len,
@@ -259,6 +287,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
     const textNodes = svgRef.current.querySelectorAll<SVGTextElement>('text.anim-text');
     textNodes.forEach((node) => {
       const charCount = node.textContent?.length || 10;
+      const isH1 = node.classList.contains('text-h1') || node.getAttribute('data-size') === 'h1';
       const durationMs = charCount * SLIPPAD_CONFIG.timing.textMsPerChar;
       node.style.opacity = '0';
 
@@ -270,7 +299,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
 
       elements.push({
         id: node.id || `text-${Math.random()}`,
-        type: 'text',
+        type: isH1 ? 'title' : 'text',
         groupId: node.getAttribute('data-group') || 'g0',
         domId: node.id,
         totalLength: charCount,
@@ -310,6 +339,20 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
           penContainerRef.current.style.opacity = '0';
         }
 
+        // Emit real measured op timings (C2)
+        const opTimings: OpTimingMeasurement[] = queue.map((q) => ({
+          id: q.id,
+          type: q.type,
+          groupId: q.groupId,
+          intendedMs: Math.round(q.durationMs * 10) / 10,
+          measuredMs: Math.round((q.measuredMs || q.durationMs) * 10) / 10,
+          deltaMs: Math.round(((q.measuredMs || q.durationMs) - q.durationMs) * 10) / 10,
+        }));
+        (window as any).__lastSlipPadOpTimings = opTimings;
+        if (onOpTimings) {
+          onOpTimings(opTimings);
+        }
+
         // Report real frame stats (p50, p95, p99)
         const deltas = frameDeltasRef.current.sort((a, b) => a - b);
         if (deltas.length > 0 && onFrameStats) {
@@ -326,6 +369,9 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
       }
 
       const item = queue[index];
+      if (item.actualStart === undefined) {
+        item.actualStart = performance.now();
+      }
       const elapsed = now - itemStartTimeRef.current;
       const progress = Math.min(1, elapsed / item.durationMs);
 
@@ -380,6 +426,8 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
 
       // Progress to next item if current item is complete
       if (progress >= 1) {
+        item.actualEnd = performance.now();
+        item.measuredMs = item.actualEnd - (item.actualStart || itemStartTimeRef.current);
         currentItemIndexRef.current++;
         itemStartTimeRef.current = performance.now() + SLIPPAD_CONFIG.timing.gapBetweenOpsMs;
       }
@@ -402,35 +450,33 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
     }
   }, [autoPlay, shellMounted, startConsumerLoop]);
 
-  if (!shellMounted) {
-    return null; // Mounts ONLY after first validated group (Section 6)
-  }
-
   return (
     <div
-      className="relative flex flex-col rounded-xl border border-[#E2DEC9] bg-[#FDFBF7] shadow-[0_8px_30px_rgba(0,0,0,0.08)] overflow-hidden font-body select-none"
+      className={`relative flex flex-col rounded-xl border border-[#E2DEC9] bg-[#FDFBF7] shadow-[0_4px_20px_rgba(0,0,0,0.06)] overflow-hidden font-body select-none transition-opacity duration-150 ${shellMounted ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
       style={{
         width: '640px',
         maxWidth: '100%',
         minHeight: '380px',
       }}
     >
-      {/* 1. Title Bar (Section 6: Height 28px, small uppercase topic label) */}
-      <div className="flex h-7 items-center justify-between px-4 border-b border-[#E2DEC9]/60 bg-[#F7F3E9] text-[11px] font-mono tracking-wider text-slate-500 uppercase">
+      {/* 1. Title Bar (Section 6: Height 24px, subtle neutral paper header) */}
+      <div className="flex h-6 items-center justify-between px-4 border-b border-[#E2DEC9]/60 bg-[#F7F5EC] text-[11px] font-sans tracking-wide text-slate-500">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-blue-500/80 inline-block" />
-          <span>{sceneTitle || 'AskLaava Lesson'}</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-blue-500/80 inline-block" />
+          <span>{sceneTitle || 'neural network'}</span>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-slate-400">Phase 1 Engine</span>
-        </div>
+        {debugShowBeat && (
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] text-slate-400 font-mono">Beat</span>
+          </div>
+        )}
       </div>
 
       {/* 2. Main SVG Canvas Area */}
       <div className="relative flex-1 p-4 overflow-hidden bg-[#FDFBF7]">
         {/* Subtle Notebook Grid Background */}
         <div
-          className="absolute inset-0 pointer-events-none opacity-40"
+          className="absolute inset-0 pointer-events-none opacity-30"
           style={{
             backgroundImage: `radial-gradient(${SLIPPAD_CONFIG.palette.gridColor} 1px, transparent 1px)`,
             backgroundSize: '16px 16px',
@@ -479,6 +525,10 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
               const x2 = Array.isArray(obj.to) ? obj.to[0] : 100;
               const y2 = Array.isArray(obj.to) ? obj.to[1] : 100;
               const arrowMarker = obj.arrow === 'end' ? 'url(#arr-end)' : undefined;
+              const isEmphasized = obj.role === 'emphasis';
+              const isContext = obj.role === 'context';
+              const strokeOpacity = isContext ? 0.65 : 1.0;
+              const strokeWidth = isEmphasized ? 2.5 : (isContext ? 1.0 : (obj.width || 1.5));
 
               return (
                 <line
@@ -489,11 +539,66 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
                   x2={x2}
                   y2={y2}
                   stroke={strokeColor}
-                  strokeWidth={obj.width || 2}
+                  strokeWidth={strokeWidth}
+                  strokeOpacity={strokeOpacity}
                   strokeLinecap="round"
                   markerEnd={arrowMarker}
                   className="anim-stroke"
                 />
+              );
+            }
+
+            if (obj.type === 'ellipse' || (obj as any).type === 'circle') {
+              const cx = (obj as any).center ? (obj as any).center[0] : ((obj as any).at ? (obj as any).at[0] : 0);
+              const cy = (obj as any).center ? (obj as any).center[1] : ((obj as any).at ? (obj as any).at[1] : 0);
+              const rx = (obj as any).rx || (obj as any).r || 10;
+              const ry = (obj as any).ry || (obj as any).r || 10;
+              const isEmphasized = obj.role === 'emphasis';
+              const isOutput = obj.role === 'output';
+
+              return (
+                <g key={obj.id}>
+                  {obj.fill && (
+                    <ellipse
+                      id={`fill-${obj.id}`}
+                      cx={cx}
+                      cy={cy}
+                      rx={rx}
+                      ry={ry}
+                      fill={strokeColor}
+                      fillOpacity={isOutput ? 0.35 : 0.20}
+                      className="transition-opacity duration-300"
+                      style={{ opacity: 0 }}
+                    />
+                  )}
+                  <ellipse
+                    id={obj.id}
+                    cx={cx}
+                    cy={cy}
+                    rx={rx}
+                    ry={ry}
+                    stroke={strokeColor}
+                    strokeWidth={isEmphasized ? 2.5 : 1.5}
+                    fill="none"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    data-fill-id={`fill-${obj.id}`}
+                    className={`anim-stroke ${obj.fill ? 'has-fill' : ''}`}
+                  />
+                  {isEmphasized && (
+                    <ellipse
+                      cx={cx}
+                      cy={cy}
+                      rx={rx + 3}
+                      ry={ry + 3}
+                      stroke={strokeColor}
+                      strokeWidth={1.2}
+                      fill="none"
+                      strokeDasharray="2 2"
+                      opacity={0.8}
+                    />
+                  )}
+                </g>
               );
             }
 
@@ -541,7 +646,8 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
                       fontWeight="600"
                       fill={SLIPPAD_CONFIG.palette.darkInk}
                       data-full-text={obj.text}
-                      className="anim-text"
+                      className="anim-text font-handwriting"
+                      style={{ fontFamily: "'Caveat', cursive, sans-serif" }}
                     >
                       {obj.text}
                     </text>
@@ -586,6 +692,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
             }
 
             if (obj.type === 'text') {
+              const isH1 = obj.size === 'h1';
               return (
                 <text
                   key={obj.id}
@@ -593,11 +700,13 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
                   x={obj.at[0]}
                   y={obj.at[1]}
                   textAnchor={obj.anchor || 'start'}
-                  fontSize={obj.size === 'h1' ? SLIPPAD_CONFIG.tokens.fontSizeH1 : SLIPPAD_CONFIG.tokens.fontSizeLabel}
-                  fontWeight={obj.size === 'h1' ? '700' : '500'}
+                  fontSize={isH1 ? SLIPPAD_CONFIG.tokens.fontSizeH1 : SLIPPAD_CONFIG.tokens.fontSizeLabel}
+                  fontWeight={isH1 ? '700' : '600'}
                   fill={SLIPPAD_CONFIG.palette.darkInk}
                   data-full-text={obj.text}
-                  className="anim-text"
+                  data-size={obj.size}
+                  className={`anim-text font-handwriting ${isH1 ? 'text-h1' : ''}`}
+                  style={{ fontFamily: "'Caveat', cursive, sans-serif" }}
                 >
                   {obj.text}
                 </text>
@@ -631,6 +740,31 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
                   fill={SLIPPAD_CONFIG.palette.primary}
                 />
               )}
+              {/* Key Badge on Figure if present */}
+              {lbl.keyBadge && (
+                <g id={`badge-group-${lbl.id}`}>
+                  <circle
+                    cx={lbl.keyBadge.x}
+                    cy={lbl.keyBadge.y}
+                    r="8"
+                    fill="#EFF6FF"
+                    stroke="#2563EB"
+                    strokeWidth="1.5"
+                  />
+                  <text
+                    x={lbl.keyBadge.x}
+                    y={lbl.keyBadge.y + 3.5}
+                    fontSize="10"
+                    fontWeight="700"
+                    fill="#1D4ED8"
+                    textAnchor="middle"
+                    className="font-handwriting select-none"
+                    style={{ fontFamily: "'Caveat', cursive, sans-serif" }}
+                  >
+                    {lbl.keyBadge.number}
+                  </text>
+                </g>
+              )}
               {/* Paper Halo */}
               {lbl.halo && (
                 <rect
@@ -652,7 +786,8 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
                 fontWeight="600"
                 fill={lbl.color || SLIPPAD_CONFIG.palette.darkInk}
                 data-full-text={lbl.text}
-                className="anim-text"
+                className="anim-text font-handwriting"
+                style={{ fontFamily: "'Caveat', cursive, sans-serif" }}
               >
                 {lbl.text}
               </text>

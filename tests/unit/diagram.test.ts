@@ -261,6 +261,10 @@ describe('illustration regions', () => {
     // The electron sits where it was put (on the n = 1 ring), not shoved outside every shell.
     const [ex] = centre('e1');
     expect(Math.abs(ex - 0.63 * 400)).toBeLessThan(4);
+    // Untoned layers each get their own colour; the model's own tone (the nucleus) is kept.
+    const role = (id: string) => sketch.parts.find((p) => p.id === id)!.shapes[0].role;
+    expect(new Set(['n3', 'n2', 'n1'].map(role)).size).toBe(3);
+    expect(role('nuc')).toBe('error');
   });
 });
 

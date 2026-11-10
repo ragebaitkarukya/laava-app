@@ -44,6 +44,8 @@ const GLYPH: Record<Glyph, { size: number; aspect: number; tone: Tone }> = {
 const REGION_GLYPHS = new Set<Glyph>(['oval', 'circle', 'blob', 'rings', 'vacuole']);
 /** Width (fraction of the body) from which a plain shape counts as a region. */
 const REGION_MIN = 0.2;
+/** Tones for concentric layers, outermost first (the innermost of four is warm, like a core). */
+const LAYER_TONES: Tone[] = ['main', 'alt', 'accent', 'warn', 'output', 'input'];
 
 /** A hand-drawn closed loop around an ellipse (see drawing-engine/hand.ts). */
 export function organicLoop(cx: number, cy: number, rx: number, ry: number, key: string): Seg[] {
@@ -255,9 +257,17 @@ export function layoutIllustration(card: Illustration, sketch: Sketch): void {
       }
     if (!moved) break;
   }
+  // Concentric layers the model left untoned get a tone per depth, so each layer reads apart.
+  const layerTone = (i: number): Tone | undefined => {
+    const ring = placed.map((_, j) => (i < j ? rel[i][j] : rel[j][i]) === 'concentric');
+    if (!ring.some(Boolean)) return undefined;
+    const depth = placed.filter((p, j) => ring[j] && p.rx > placed[i].rx).length;
+    return LAYER_TONES[depth % LAYER_TONES.length];
+  };
   card.parts.forEach((part, i) => {
     sketch.part(part.id, [], ['body']);
-    drawGlyph(sketch, part.id, part.glyph, placed[i].cx, placed[i].cy, placed[i].rx * 2, ROLE[part.tone ?? GLYPH[part.glyph].tone]);
+    const tone = part.tone ?? layerTone(i) ?? GLYPH[part.glyph].tone;
+    drawGlyph(sketch, part.id, part.glyph, placed[i].cx, placed[i].cy, placed[i].rx * 2, ROLE[tone]);
   });
 
   // 3. Callouts: label columns left and right of the body, leaders to each part.

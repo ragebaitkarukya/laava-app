@@ -4,6 +4,8 @@ import { toCanvas } from 'html-to-image';
 import { DesktopFloatingMascot } from '../mascot/DesktopFloatingMascot';
 import { LaavaCompanionChat } from '../chat/LaavaCompanionChat';
 import { LaavaSlipPad } from '../notepad/LaavaSlipPad';
+import { useLessonStream } from '../notepad/useLessonStream';
+import type { SlipPadEvent } from '../../lib/drawing-engine/protocol';
 import { renderGenie, Point, GenieDirection } from '../../lib/genie';
 import { scanScreenContext, ScreenScanResult } from '../../lib/screen-scanner';
 
@@ -27,8 +29,6 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
   // Phase of the companion: idle (mascot visible), opening (genie expand), open (live chat), minimizing (genie suction)
   const [phase, setPhase] = useState<'idle' | 'opening' | 'open' | 'minimizing'>('idle');
   const [slipPadOpen, setSlipPadOpen] = useState(false);
-  const [slipPadPrompt, setSlipPadPrompt] = useState<string | undefined>(undefined);
-  const [slipPadEvents, setSlipPadEvents] = useState<any[] | undefined>(undefined);
   const [scannedContext, setScannedContext] = useState<ScreenScanResult | null>(null);
 
   // Mascot position (center point)
@@ -241,20 +241,16 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
     });
   }, [scannedContext]);
 
-  // Automatic SlipPad Opening driven by AI
-  const handleOpenSlipPadFromAI = useCallback((promptOrEvents?: any) => {
-    if (typeof promptOrEvents === 'string') {
-      setSlipPadPrompt(promptOrEvents);
-      setSlipPadEvents(undefined);
-    } else if (Array.isArray(promptOrEvents)) {
-      setSlipPadEvents(promptOrEvents);
-      setSlipPadPrompt(undefined);
-    } else {
-      setSlipPadPrompt(undefined);
-      setSlipPadEvents(undefined);
+  // Live lesson stream: the card opens when a new lesson commits its first group.
+  const lesson = useLessonStream();
+  const openedLessonRef = useRef<SlipPadEvent | undefined>(undefined);
+  useEffect(() => {
+    const first = lesson.events?.[0];
+    if (first && first !== openedLessonRef.current) {
+      openedLessonRef.current = first;
+      setSlipPadOpen(true);
     }
-    setSlipPadOpen(true);
-  }, []);
+  }, [lesson.events]);
 
   // Global keybind listener: Alt + Space toggles chat, Esc minimizes
   useEffect(() => {
@@ -317,8 +313,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
       <LaavaSlipPad
         visible={slipPadOpen}
         dockPosition={mascotCenter}
-        prompt={slipPadPrompt}
-        events={slipPadEvents}
+        events={lesson.events ?? undefined}
         onClose={() => setSlipPadOpen(false)}
       />
 
@@ -339,7 +334,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
             userProfile={{ name: userName || 'GC', context: userContext }}
             domRef={liveChatRef}
             onCaptureScreen={handleCaptureScreen}
-            onOpenSlipPad={handleOpenSlipPadFromAI}
+            onUserMessage={lesson.start}
             onClose={handleMinimize}
             onMinimize={handleMinimize}
           />

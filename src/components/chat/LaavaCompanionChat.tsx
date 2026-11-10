@@ -21,7 +21,8 @@ interface LaavaCompanionChatProps {
   onClose: () => void;
   onMinimize?: () => void;
   onCaptureScreen?: () => Promise<string | null>;
-  onOpenSlipPad?: (promptOrEvents?: any) => void;
+  /** Called with the conversation (ending in the new user message) each time the user sends. */
+  onUserMessage?: (history: { role: 'user' | 'assistant'; content: string }[]) => void;
   domRef?: React.Ref<HTMLDivElement>;
   style?: React.CSSProperties;
   className?: string;
@@ -34,7 +35,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   onClose,
   onMinimize,
   onCaptureScreen,
-  onOpenSlipPad,
+  onUserMessage,
   domRef,
   style,
   className = '',
@@ -153,13 +154,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     // Casual greetings ("hello", "hi") should NEVER trigger unprompted wallpaper/screen commentary!
     const isVisualQuery = /look|screen|wallpaper|code|design|ui|error|bug|wrong|see|review|critique|check|help|inspect|diagram|fix|page/i.test(text);
 
-    // Automatic SlipPad trigger by AI:
-    // When the user asks an educational, technical, or visual question (e.g. "can you draw benzene"),
-    // the AI automatically opens SlipPad and passes the topic to generate live notes & sketches!
-    const isEducationalOrVisual = /draw|sketch|diagram|explain|how|what|show|teach|step|math|code|neuron|network|pythagor|derive|benzene|molecule|structure|illustrate|visual|card|note/i.test(text);
-    if (onOpenSlipPad && (isEducationalOrVisual || newHistory.length <= 2)) {
-      onOpenSlipPad(text);
-    }
+    // The lesson drawer runs alongside this reply and decides for itself whether to draw.
+    onUserMessage?.(historyPayload.map(({ role, content }) => ({ role, content })));
 
     let ambientScreen: string | undefined;
     if (onCaptureScreen && (isVisualQuery || (attachmentPreviews && attachmentPreviews.length > 0))) {

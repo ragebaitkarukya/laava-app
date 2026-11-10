@@ -12,7 +12,7 @@ export interface LaavaSlipPadProps {
   dockPosition?: { x: number; y: number };
   prompt?: string;
   screenContext?: Partial<ScreenScanResult>;
-  events?: SlipPadEvent[];
+  events?: readonly SlipPadEvent[];
   title?: string;
   onClose: () => void;
   onPinChange?: (pinned: boolean) => void;

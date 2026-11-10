@@ -10,7 +10,10 @@
 
 import { memo } from 'react';
 import { SLIPPAD_CONFIG } from '../../lib/drawing-engine/config.ts';
-import { handRoundedRect, handEllipse, toPathD } from '../../lib/drawing-engine/hand.ts';
+import { handRoundedRect, handEllipse, handPolyline, handPathD, toPathD } from '../../lib/drawing-engine/hand.ts';
+
+/** Dots and small markers stay true circles; only circles big enough to read as drawn are traced by hand. */
+const MIN_HAND_RADIUS = 6;
 import type { CommittedGroup, RenderObject } from '../../lib/drawing-engine/scene-assembler.ts';
 import type { SolvedLabelPlacement } from '../../lib/drawing-engine/layout-solver.ts';
 
@@ -76,7 +79,7 @@ function SceneObjectShape({ obj }: { obj: RenderObject }) {
           {obj.fill && (
             <ellipse cx={cx} cy={cy} rx={obj.rx} ry={obj.ry} fill={stroke} fillOpacity={obj.role === 'output' ? 0.35 : 0.2} className="anim-fill" style={HIDDEN} />
           )}
-          {obj.rough ? (
+          {obj.rough && obj.rx >= MIN_HAND_RADIUS ? (
             <path
               id={obj.id}
               d={toPathD(handEllipse(cx, cy, obj.rx, obj.ry, obj.id, 0.02))}
@@ -168,6 +171,24 @@ function SceneObjectShape({ obj }: { obj: RenderObject }) {
     case 'polygon': {
       const points = obj.points.map((p) => `${p[0]},${p[1]}`).join(' ');
       const Tag = obj.type;
+      if (obj.rough) {
+        // The fill stays the exact figure; the outline is traced by hand over it.
+        return (
+          <g>
+            {obj.fill && <polygon points={points} fill={stroke} fillOpacity={0.15} stroke="none" className="anim-fill" style={HIDDEN} />}
+            <path
+              id={obj.id}
+              d={toPathD(handPolyline(obj.points as [number, number][], obj.id, obj.type === 'polygon'))}
+              stroke={stroke}
+              strokeWidth={2}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="anim-stroke"
+            />
+          </g>
+        );
+      }
       return (
         <Tag
           id={obj.id}
@@ -193,7 +214,7 @@ function SceneObjectShape({ obj }: { obj: RenderObject }) {
           )}
           <path
             id={obj.id}
-            d={obj.d}
+            d={(obj.rough && handPathD(obj.d, obj.id)) || obj.d}
             stroke={stroke}
             strokeWidth={obj.width || 2}
             fill="none"

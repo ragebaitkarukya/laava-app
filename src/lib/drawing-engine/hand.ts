@@ -2,8 +2,12 @@
  * Hand-drawn outlines: shapes traced the way a person draws them, with a
  * gently uneven line and an end that runs a little past the start. The
  * unevenness is seeded from a stable key (the object id), so a drawing looks
- * the same every time it is shown. Used for illustrative shapes only; plots,
- * geometry and chemistry stay exact.
+ * the same every time it is shown.
+ *
+ * Straight strokes (sides, arrows, bonds, axes) keep their exact end points
+ * and stray from the true line by about a pixel in between, so figures read
+ * as drawn by hand while lengths, angles and positions stay accurate. Data
+ * curves (plotted functions) are never altered.
  */
 
 export type HandPt = [number, number];
@@ -95,3 +99,64 @@ export function handEllipse(cx: number, cy: number, rx: number, ry: number, key:
 }
 
 export const toPathD = (pts: HandPt[]) => pts.map((p, i) => `${i ? 'L' : 'M'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+
+/** Strokes shorter than this are left straight (tick marks, arrow stubs, short bonds' double lines). */
+const MIN_HAND_SEGMENT = 18;
+
+/**
+ * A polyline traced by hand: every vertex stays exactly where it is; between
+ * vertices the line bows very slightly and wavers by about a pixel. A closed
+ * figure runs a little past its starting corner, as a pen does.
+ */
+export function handPolyline(pts: HandPt[], key: string, closed = false): HandPt[] {
+  if (pts.length < 2) return pts;
+  const rnd = seeded(key);
+  const ring = closed ? [...pts, pts[0]] : pts;
+  const out: HandPt[] = [ring[0]];
+  for (let i = 0; i < ring.length - 1; i++) {
+    const [a, b] = [ring[i], ring[i + 1]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len >= MIN_HAND_SEGMENT) {
+      const n: HandPt = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
+      const waver = wobble(rnd, Math.min(0.9, 0.25 + len * 0.003));
+      const bow = (rnd() - 0.5) * Math.min(2.2, len * 0.011);
+      const steps = Math.ceil(len / 9);
+      for (let j = 1; j < steps; j++) {
+        const t = j / steps;
+        // Both fade to nothing at the vertices, so corners and arrow tips are exact.
+        const d = bow * Math.sin(Math.PI * t) + waver(t * len) * Math.min(1, Math.sin(Math.PI * t) * 3);
+        out.push([a[0] + (b[0] - a[0]) * t + n[0] * d, a[1] + (b[1] - a[1]) * t + n[1] * d]);
+      }
+    }
+    out.push(b);
+  }
+  if (closed) {
+    const [a, b] = [pts[0], pts[1]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len >= MIN_HAND_SEGMENT) {
+      const over = Math.min(9, len * 0.2);
+      const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+      const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+      let n: HandPt = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
+      if ((cx - a[0]) * n[0] + (cy - a[1]) * n[1] < 0) n = [-n[0], -n[1]];
+      for (const t of [0.5, 1]) out.push([a[0] + ((b[0] - a[0]) / len) * over * t + n[0] * 1.1 * t, a[1] + ((b[1] - a[1]) / len) * over * t + n[1] * 1.1 * t]);
+    }
+  }
+  return out;
+}
+
+/**
+ * The hand-drawn version of a path made only of straight strokes (absolute
+ * M and L commands), or null for any other path, which is drawn as given.
+ */
+export function handPathD(d: string, key: string): string | null {
+  if (/[^ML\d\s.,-]/.test(d)) return null;
+  const subpaths: HandPt[][] = [];
+  for (const m of d.matchAll(/([ML])\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/g)) {
+    const p: HandPt = [Number(m[2]), Number(m[3])];
+    if (m[1] === 'M' || !subpaths.length) subpaths.push([p]);
+    else subpaths[subpaths.length - 1].push(p);
+  }
+  if (!subpaths.length) return null;
+  return subpaths.map((pts, i) => toPathD(handPolyline(pts, `${key}:${i}`))).join(' ');
+}

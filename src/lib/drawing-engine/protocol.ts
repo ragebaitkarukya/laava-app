@@ -112,6 +112,8 @@ export const PolylineObjectSchema = z.object({
   role: RoleSchema,
   points: z.array(PointSchema).min(2).max(SLIPPAD_CONFIG.limits.maxPolygonPoints),
   fill: z.boolean().default(false),
+  /** Trace the outline by hand (vertices stay exact). */
+  rough: z.boolean().default(false),
   z: z.number().optional(),
 });
 
@@ -141,6 +143,8 @@ export const PathObjectSchema = z.object({
   width: z.number().default(2),
   arrow: z.enum(['none', 'end', 'start', 'both']).default('none'),
   dash: z.enum(['solid', 'dashed', 'dotted']).default('solid'),
+  /** Trace straight strokes by hand (end points stay exact); paths with curves are drawn as given. */
+  rough: z.boolean().default(false),
   z: z.number().optional(),
 });
 

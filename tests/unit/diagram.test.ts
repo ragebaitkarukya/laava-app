@@ -214,6 +214,23 @@ describe('molecules', () => {
     expect(mol.bonds.filter((b) => b.order === 2)).toHaveLength(1); // C=O
   });
 
+  it('draws stereo SMILES as a skeletal formula, without hydrogens on the ring carbons', () => {
+    const plain = moleculeGeometry('OCC1OC(O)C(O)C(O)C1O')!;
+    const stereo = moleculeGeometry('OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@H]1O')!;
+    expect(stereo.atoms.length).toBe(plain.atoms.length);
+    expect(stereo.atoms.filter((a) => a.el === 'H')).toEqual([]);
+  });
+
+  it('keeps notes under a molecule apart, however long they are', () => {
+    const { compileIssues, objects } = run([
+      { t: 'card', kind: 'molecule', molecules: [{ id: 'glc', smiles: 'OCC1OC(O)C(O)C(O)C1O', name: 'D-Glucose', note: 'Alpha-D-glucopyranose ring' }], notes: [
+        { id: 'a', text: 'Anomeric carbon (C1)' }, { id: 'b', text: 'Hydroxyl group (-OH)' }, { id: 'c', text: 'CH2OH on carbon 5' },
+      ] },
+    ]);
+    expect(compileIssues).toEqual([]);
+    expectCleanLayout(objects);
+  });
+
   it('returns null for invalid SMILES', () => {
     expect(moleculeGeometry('c1ccc(')).toBeNull();
   });

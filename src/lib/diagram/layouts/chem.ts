@@ -49,8 +49,10 @@ interface SdEdge {
 /** 2D structure for a SMILES string (bond length 30 x `scale`), or null if it does not parse. */
 export function moleculeGeometry(smiles: string, scale = SCALE): MoleculeGeometry | null {
   let tree: unknown = null;
+  // A skeletal formula does not show stereo hydrogens: [C@@H] and [C@H] are drawn as plain carbons.
+  const skeletal = smiles.replace(/\[C@{1,2}H?\]/g, 'C');
   try {
-    SmilesDrawer.parse(smiles, (t: unknown) => (tree = t), () => (tree = null));
+    SmilesDrawer.parse(skeletal, (t: unknown) => (tree = t), () => (tree = null));
   } catch {
     return null;
   }
@@ -271,13 +273,35 @@ export function layoutReaction(card: Reaction, sketch: Sketch): void {
   x += arrowLen + gap;
   place(right);
 
-  // Notes: one row under the scheme, spread across its width.
-  const total = x;
-  const notesY = nameY + lineHeight(FONT.label) + 18;
-  card.notes.forEach((note, i) => {
-    sketch.text(note.id, [formatScience(note.text)], (total / Math.max(1, card.notes.length)) * i, notesY, {
-      role: note.tone === 'muted' ? 'context' : 'primary',
-    });
+  noteRows(sketch, card.notes, x / 2, nameY + lineHeight(FONT.label) + 18);
+}
+
+/**
+ * Notes under a scheme: side by side, centred on `cx`, each as wide as its
+ * text; a row that would be wider than the card wraps onto the next line.
+ */
+function noteRows(sketch: Sketch, notes: { id: string; text: string; tone: string }[], cx: number, y: number): void {
+  const GAP = 30;
+  const MAX_ROW = 540;
+  const rows: { id: string; text: string; w: number; tone: string }[][] = [[]];
+  let rowW = 0;
+  for (const note of notes) {
+    const text = formatScience(note.text);
+    const w = textWidth(text, FONT.label);
+    if (rows[rows.length - 1].length && rowW + GAP + w > MAX_ROW) {
+      rows.push([]);
+      rowW = 0;
+    }
+    rowW += (rows[rows.length - 1].length ? GAP : 0) + w;
+    rows[rows.length - 1].push({ id: note.id, text, w, tone: note.tone });
+  }
+  rows.forEach((row, r) => {
+    const total = row.reduce((s, n) => s + n.w, 0) + GAP * (row.length - 1);
+    let x = cx - total / 2;
+    for (const note of row) {
+      sketch.text(note.id, [note.text], x, y + r * lineHeight(FONT.label), { role: note.tone === 'muted' ? 'context' : 'primary' });
+      x += note.w + GAP;
+    }
   });
 }
 
@@ -314,12 +338,5 @@ export function layoutMolecules(card: Molecules, sketch: Sketch): void {
     if (item.note) sketch.text(item.id, [formatScience(item.note)], cx, nameY + lineHeight(FONT.label), { px: FONT.note, anchor: 'middle', role: 'context' });
     x += item.slot + 56;
   }
-  const total = x - 56;
-  const notesY = nameY + lineHeight(FONT.label) * (items.some((i) => i.note) ? 2 : 1) + 14;
-  card.notes.forEach((note, i) => {
-    sketch.text(note.id, [formatScience(note.text)], (total / card.notes.length) * (i + 0.5), notesY, {
-      anchor: 'middle',
-      role: note.tone === 'muted' ? 'context' : 'primary',
-    });
-  });
+  noteRows(sketch, card.notes, (x - 56) / 2, nameY + lineHeight(FONT.label) * (items.some((i) => i.note) ? 2 : 1) + 14);
 }

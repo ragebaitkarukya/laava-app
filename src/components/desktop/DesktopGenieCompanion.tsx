@@ -27,6 +27,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
   // Phase of the companion: idle (mascot visible), opening (genie expand), open (live chat), minimizing (genie suction)
   const [phase, setPhase] = useState<'idle' | 'opening' | 'open' | 'minimizing'>('idle');
   const [slipPadOpen, setSlipPadOpen] = useState(false);
+  const [slipPadEvents, setSlipPadEvents] = useState<any[] | undefined>(undefined);
   const [scannedContext, setScannedContext] = useState<ScreenScanResult | null>(null);
 
   // Mascot position (center point)
@@ -239,7 +240,13 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
     });
   }, [scannedContext]);
 
-  // Global keybind listener: Alt + Space toggles chat, Alt + N toggles slip-pad, Esc minimizes
+  // Automatic SlipPad Opening driven by AI
+  const handleOpenSlipPadFromAI = useCallback((events?: any[]) => {
+    setSlipPadEvents(events);
+    setSlipPadOpen(true);
+  }, []);
+
+  // Global keybind listener: Alt + Space toggles chat, Esc minimizes
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && (e.code === 'Space' || e.key === ' ')) {
@@ -249,9 +256,6 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
         } else if (phase === 'idle') {
           handleOpen();
         }
-      } else if (e.altKey && (e.code === 'KeyN' || e.key === 'n' || e.key === 'N')) {
-        e.preventDefault();
-        handleToggleSlipPad();
       } else if (e.key === 'Escape' && slipPadOpen) {
         setSlipPadOpen(false);
       }
@@ -259,7 +263,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [phase, slipPadOpen, handleOpen, handleMinimize, handleToggleSlipPad]);
+  }, [phase, slipPadOpen, handleOpen, handleMinimize]);
 
   // Clean up RAF on unmount and handle window resizing
   useEffect(() => {
@@ -299,11 +303,11 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
         onOpenNotes={handleToggleSlipPad}
       />
 
-      {/* 2.5 Handwritten Slip-Pad (Slides organically from the Mascot, no chat box) */}
+      {/* 2.5 Pure Vector Slip-Pad Card (AI Automatically Controls This) */}
       <LaavaSlipPad
         visible={slipPadOpen}
         dockPosition={mascotCenter}
-        screenContext={scannedContext || undefined}
+        events={slipPadEvents}
         onClose={() => setSlipPadOpen(false)}
       />
 
@@ -324,6 +328,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
             userProfile={{ name: userName || 'GC', context: userContext }}
             domRef={liveChatRef}
             onCaptureScreen={handleCaptureScreen}
+            onOpenSlipPad={handleOpenSlipPadFromAI}
             onClose={handleMinimize}
             onMinimize={handleMinimize}
           />

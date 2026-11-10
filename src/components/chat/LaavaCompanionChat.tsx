@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { PromptInput } from '../ui/ai-chat-input';
 import { BobbingDots } from '../ui/bobbing-dots';
 import { brainService } from '../../lib/freellmapi';
 import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings';
-import { AlertCircle, CornerDownLeft, Minus, Plus, Mic, X } from 'lucide-react';
+import { AlertCircle, Minus, CornerDownLeft } from 'lucide-react';
 
 export interface ChatMessage {
   id: string;
@@ -20,6 +21,7 @@ interface LaavaCompanionChatProps {
   onClose: () => void;
   onMinimize?: () => void;
   onCaptureScreen?: () => Promise<string | null>;
+  onOpenSlipPad?: (events?: any[]) => void;
   domRef?: React.Ref<HTMLDivElement>;
   style?: React.CSSProperties;
   className?: string;
@@ -32,6 +34,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   onClose,
   onMinimize,
   onCaptureScreen,
+  onOpenSlipPad,
   domRef,
   style,
   className = '',
@@ -42,47 +45,9 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   const [activeEffort, setActiveEffort] = useState<'Low' | 'Medium' | 'Max Effort'>('Medium');
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
-  // Input & Toolbar State (Matching Image 1)
-  const [inputText, setInputText] = useState('');
-  const [attachments, setAttachments] = useState<File[]>([]);
-  const [isRecording, setIsRecording] = useState(false);
-  const [manualMode, setManualMode] = useState(true);
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const inputContainerRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
-
-  const cycleEffort = () => {
-    setActiveEffort((prev) => {
-      if (prev === 'Low') return 'Medium';
-      if (prev === 'Medium') return 'Max Effort';
-      return 'Low';
-    });
-  };
-
-  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInputText(e.target.value);
-    const target = e.target;
-    target.style.height = 'auto';
-    target.style.height = `${Math.min(target.scrollHeight, 120)}px`;
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const files = Array.from(e.target.files);
-      setAttachments((prev) => [...prev, ...files]);
-    }
-  };
-
-  const removeAttachment = (index: number) => {
-    setAttachments((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const toggleRecording = () => {
-    setIsRecording((prev) => !prev);
-  };
 
   // Smoothly move the entire chat upward as the input capsule expands or resizes
   useEffect(() => {
@@ -188,6 +153,13 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     // Casual greetings ("hello", "hi") should NEVER trigger unprompted wallpaper/screen commentary!
     const isVisualQuery = /look|screen|wallpaper|code|design|ui|error|bug|wrong|see|review|critique|check|help|inspect|diagram|fix|page/i.test(text);
 
+    // Automatic SlipPad trigger by AI:
+    // When the user asks an educational, technical, or visual question, the AI automatically opens SlipPad to illustrate!
+    const isEducationalOrVisual = /explain|draw|how|what|show|teach|step|math|code|neuron|network|pythagor|derive|diagram|illustrate|visual|card|note/i.test(text);
+    if (onOpenSlipPad && (isEducationalOrVisual || newHistory.length <= 2)) {
+      onOpenSlipPad();
+    }
+
     let ambientScreen: string | undefined;
     if (onCaptureScreen && (isVisualQuery || (attachmentPreviews && attachmentPreviews.length > 0))) {
       try {
@@ -250,29 +222,6 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         ]);
       }
       setStreamingDelta('');
-    }
-  };
-
-  const handleSubmitInput = () => {
-    if (!inputText.trim() && attachments.length === 0) return;
-    const textToSend = inputText;
-    const filesToSend = [...attachments];
-    setInputText('');
-    setAttachments([]);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-    }
-    handleSendMessage(textToSend, {
-      effort: activeEffort,
-      attachments: filesToSend,
-      tokenLimit: activeEffort === 'Low' ? 1024 : activeEffort === 'Medium' ? 2048 : 4096,
-    });
-  };
-
-  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmitInput();
     }
   };
 
@@ -517,150 +466,31 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             )}
           </div>
 
-          {/* Bottom Chat Input Bar Matching Image 1 Exactly */}
+          {/* Bottom AI Chat Input - Seamless floating capsule (No separation line) */}
           <div
             ref={inputContainerRef}
             className="p-3 sm:p-4 pt-1 flex flex-col justify-center items-center shrink-0 w-full"
           >
-            <div className="w-full bg-[#1e1e22]/95 backdrop-blur-xl border border-white/10 rounded-2xl p-2.5 shadow-2xl transition-all">
-              {/* Attachment Previews */}
-              {attachments.length > 0 && (
-                <div className="flex items-center gap-2 mb-2 px-1 overflow-x-auto pb-1">
-                  {attachments.map((file, idx) => (
-                    <div key={idx} className="relative group w-12 h-12 rounded-lg overflow-hidden border border-white/20 shrink-0">
-                      <img
-                        src={URL.createObjectURL(file)}
-                        alt={file.name}
-                        className="w-full h-full object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeAttachment(idx)}
-                        className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Input Row: Reply Box with Enter Icon */}
-              <div className="relative flex items-center w-full bg-[#26262a] border border-white/10 hover:border-white/20 focus-within:border-white/30 rounded-xl px-3.5 py-2 transition-colors">
-                <textarea
-                  ref={textareaRef}
-                  value={inputText}
-                  onChange={handleTextareaChange}
-                  onKeyDown={handleTextareaKeyDown}
-                  placeholder="Reply"
-                  rows={1}
-                  disabled={isStreaming}
-                  className="w-full bg-transparent text-sm text-neutral-100 placeholder:text-neutral-500 font-sans outline-none resize-none leading-5 max-h-28 pr-8"
-                  style={{ minHeight: '22px' }}
-                />
-                {isStreaming ? (
-                  <button
-                    type="button"
-                    onClick={handleStopStream}
-                    aria-label="Stop response"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-red-500 hover:bg-red-600 text-white transition-colors cursor-pointer"
-                  >
-                    <div className="w-2.5 h-2.5 bg-white rounded-xs" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleSubmitInput}
-                    disabled={!inputText.trim() && attachments.length === 0}
-                    aria-label="Send message"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-neutral-400 hover:text-white disabled:opacity-30 disabled:hover:text-neutral-400 transition-colors cursor-pointer"
-                  >
-                    <CornerDownLeft className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-
-              {/* Toolbar Line Directly Below Input: Image 1 Precision */}
-              <div className="flex items-center justify-between w-full pt-2.5 px-1 select-none">
-                {/* Left Controls: +, Mic, Soundwave with Dropdown */}
-                <div className="flex items-center gap-3">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    accept="image/*"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    aria-label="Add attachment"
-                    className="text-neutral-400 hover:text-white transition-colors cursor-pointer p-0.5"
-                    title="Add image attachment"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={toggleRecording}
-                    aria-label="Voice input"
-                    className={`transition-colors cursor-pointer p-0.5 ${
-                      isRecording ? 'text-red-400 animate-pulse' : 'text-neutral-400 hover:text-white'
-                    }`}
-                    title="Voice input"
-                  >
-                    <Mic className="w-4 h-4" />
-                  </button>
-                  <div
-                    className="flex items-center gap-1 text-neutral-400 hover:text-white transition-colors cursor-pointer p-0.5"
-                    title="Voice output & sound settings"
-                  >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      strokeLinecap="round"
-                    >
-                      <path d="M2 8v0.01M5 5v6M8 2v12M11 5v6M14 8v0.01" />
-                    </svg>
-                    <svg width="7" height="7" viewBox="0 0 10 6" fill="currentColor">
-                      <path d="M0 0l5 5 5-5z" />
-                    </svg>
-                  </div>
-                </div>
-
-                {/* Center Disclaimer: AskLaava is AI and can make mistakes */}
-                <div className="text-center px-2">
-                  <span className="text-[11px] sm:text-[12px] text-neutral-400 font-normal tracking-tight">
-                    AskLaava is AI and can make mistakes.
-                  </span>
-                </div>
-
-                {/* Right Controls: Model Pill & Mode Badge */}
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={cycleEffort}
-                    className="flex items-center gap-1.5 text-xs text-neutral-300 hover:text-white transition-colors cursor-pointer px-1 py-0.5 rounded hover:bg-white/5"
-                    title="Toggle reasoning effort"
-                  >
-                    <span className="font-bold text-white">Sonnet 5.5</span>
-                    <span className="text-neutral-400 font-normal">{activeEffort}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setManualMode(!manualMode)}
-                    className="text-xs font-medium text-neutral-400 hover:text-white transition-colors cursor-pointer px-1.5 py-0.5 rounded hover:bg-white/5"
-                    title="Toggle mode"
-                  >
-                    {manualMode ? 'Manual' : 'Auto'}
-                  </button>
-                </div>
-              </div>
+            <PromptInput
+              onSubmit={handleSendMessage}
+              isStreaming={isStreaming}
+              onStop={handleStopStream}
+              onExpandedChange={() => {
+                if (chatContainerRef.current) {
+                  chatContainerRef.current.scrollTo({
+                    top: chatContainerRef.current.scrollHeight,
+                    behavior: 'smooth',
+                  });
+                }
+              }}
+              placeholder={`Ask ${companionName}... (Enter to send)`}
+              className="w-full"
+            />
+            {/* Disclaimer directly below the input box */}
+            <div className="w-full text-center pt-2 pb-0.5 select-none">
+              <span className="text-[11px] sm:text-[12px] text-neutral-400 font-normal tracking-tight">
+                AskLaava is AI and can make mistakes.
+              </span>
             </div>
           </div>
         </div>

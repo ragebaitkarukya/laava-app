@@ -29,6 +29,19 @@ export const SceneGroupLayer = memo(function SceneGroupLayer({ group }: { group:
   );
 });
 
+const DASH: Record<string, string | undefined> = { solid: undefined, dashed: '6 5', dotted: '1.5 4', dashdot: '6 4 1.5 4' };
+const markers = (arrow: string | undefined) => ({
+  markerEnd: arrow === 'end' || arrow === 'both' ? 'url(#arr-end)' : undefined,
+  markerStart: arrow === 'start' || arrow === 'both' ? 'url(#arr-end)' : undefined,
+});
+/** Text is ink by default; muted roles read as secondary, a few roles keep their colour. */
+function textFill(role: RenderObject['role']): string {
+  if (role === 'context') return '#6B7280';
+  if (role === 'error' || role === 'output' || role === 'emphasis') return SLIPPAD_CONFIG.palette[role];
+  return SLIPPAD_CONFIG.palette.darkInk;
+}
+const TEXT_PX = { h1: SLIPPAD_CONFIG.tokens.fontSizeH1, h2: 20, label: SLIPPAD_CONFIG.tokens.fontSizeLabel, note: 14 };
+
 function SceneObjectShape({ obj }: { obj: RenderObject }) {
   const stroke = SLIPPAD_CONFIG.palette[obj.role] || SLIPPAD_CONFIG.palette.primary;
 
@@ -47,8 +60,8 @@ function SceneObjectShape({ obj }: { obj: RenderObject }) {
           strokeWidth={isEmphasized ? 2.5 : isContext ? 1.0 : obj.width || 1.5}
           strokeOpacity={isContext ? 0.65 : 1.0}
           strokeLinecap="round"
-          markerEnd={obj.arrow === 'end' || obj.arrow === 'both' ? 'url(#arr-end)' : undefined}
-          markerStart={obj.arrow === 'start' || obj.arrow === 'both' ? 'url(#arr-end)' : undefined}
+          strokeDasharray={DASH[obj.dash]}
+          {...markers(obj.arrow)}
           className="anim-stroke"
         />
       );
@@ -153,6 +166,8 @@ function SceneObjectShape({ obj }: { obj: RenderObject }) {
           fillOpacity={obj.fill ? 0.15 : 0}
           strokeLinecap="round"
           strokeLinejoin="round"
+          strokeDasharray={DASH[obj.dash]}
+          {...markers(obj.arrow)}
           className="anim-stroke"
         />
       );
@@ -165,9 +180,9 @@ function SceneObjectShape({ obj }: { obj: RenderObject }) {
           x={obj.at[0]}
           y={obj.at[1]}
           textAnchor={obj.anchor || 'start'}
-          fontSize={isH1 ? SLIPPAD_CONFIG.tokens.fontSizeH1 : SLIPPAD_CONFIG.tokens.fontSizeLabel}
-          fontWeight={isH1 ? '700' : '600'}
-          fill={SLIPPAD_CONFIG.palette.darkInk}
+          fontSize={obj.px ?? TEXT_PX[obj.size]}
+          fontWeight={obj.bold || isH1 ? '700' : '500'}
+          fill={textFill(obj.role)}
           className={`anim-text font-handwriting ${isH1 ? 'text-h1' : ''}`}
           style={HANDWRITING}
         >

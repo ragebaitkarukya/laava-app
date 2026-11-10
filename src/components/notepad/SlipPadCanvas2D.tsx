@@ -407,9 +407,8 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
           ref={svgRef}
           role="img"
           aria-label={scene.title ? `Sketch: ${scene.title}. The narration below describes each step.` : 'Sketch'}
-          viewBox={`0 0 ${SLIPPAD_CONFIG.canvas.w} ${SLIPPAD_CONFIG.canvas.h}`}
-          className="w-full h-auto block select-none pointer-events-auto"
-          style={{ maxHeight: '340px' }}
+          viewBox={`0 0 ${scene.canvas.w} ${scene.canvas.h}`}
+          className="block h-full w-full select-none pointer-events-auto"
         >
           <defs>
             <marker
@@ -421,7 +420,8 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
               markerHeight="6"
               orient="auto-start-reverse"
             >
-              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill={SLIPPAD_CONFIG.palette.primary} />
+              {/* Arrowheads take the colour of the stroke they end. */}
+              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="context-stroke" />
             </marker>
           </defs>
 

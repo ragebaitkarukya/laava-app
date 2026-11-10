@@ -29,6 +29,8 @@ export interface CommittedGroup {
 export interface AssembledScene {
   readonly sceneId: string;
   readonly title: string;
+  /** Drawing coordinate space, from scene.begin. */
+  readonly canvas: { readonly w: number; readonly h: number };
   readonly groups: readonly CommittedGroup[];
   readonly chips: readonly string[];
   readonly notes: readonly string[];
@@ -38,6 +40,7 @@ export interface AssembledScene {
 export const EMPTY_SCENE: AssembledScene = Object.freeze({
   sceneId: '',
   title: '',
+  canvas: { w: SLIPPAD_CONFIG.canvas.w, h: SLIPPAD_CONFIG.canvas.h },
   groups: [],
   chips: [],
   notes: [],
@@ -74,7 +77,7 @@ export class SceneAssembler {
   ingest(event: SlipPadEvent): boolean {
     switch (event.t) {
       case 'scene.begin':
-        this.scene = { ...this.scene, sceneId: event.scene, title: event.title };
+        this.scene = { ...this.scene, sceneId: event.scene, title: event.title, canvas: { w: event.canvas.w, h: event.canvas.h } };
         return true;
 
       case 'group.begin':

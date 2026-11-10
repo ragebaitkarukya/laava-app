@@ -86,6 +86,9 @@ export const TextObjectSchema = z.object({
   size: z.enum(['h1', 'h2', 'label', 'note']).default('label'),
   anchor: z.enum(['start', 'middle', 'end']).default('start'),
   write: z.boolean().default(true),
+  /** Explicit font size in canvas units (overrides `size`); set by the layout engine. */
+  px: z.number().min(8).max(48).optional(),
+  bold: z.boolean().optional(),
   z: z.number().optional(),
 });
 
@@ -133,6 +136,8 @@ export const PathObjectSchema = z.object({
   }, 'Path d contains invalid SVG commands'),
   fill: z.boolean().default(false),
   width: z.number().default(2),
+  arrow: z.enum(['none', 'end', 'start', 'both']).default('none'),
+  dash: z.enum(['solid', 'dashed', 'dotted']).default('solid'),
   z: z.number().optional(),
 });
 

@@ -187,7 +187,7 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
         if (!shape.r) break;
         const r = shape.r * k;
         const c = ps[0];
-        sketch.add(shape.id, { kind: 'ellipse', cx: c[0], cy: c[1], rx: r, ry: r, role, fill: shape.fill ?? false });
+        sketch.add(shape.id, { kind: 'ellipse', cx: c[0], cy: c[1], rx: r, ry: r, role, fill: shape.fill ?? false, hand: true });
         const steps = Math.max(12, Math.ceil(r / 2));
         const ring: Pt[] = Array.from({ length: steps + 1 }, (_, i) => [c[0] + r * Math.cos((i / steps) * Math.PI * 2), c[1] + r * Math.sin((i / steps) * Math.PI * 2)]);
         strokeLine(ring);
@@ -248,8 +248,9 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
       }
     }
     // Point names belong to figures (triangles, angles). In a physical diagram (forces, a trajectory,
-    // rays through a lens) the points are construction points, and their names would only be clutter.
-    if (shape.type === 'polygon' || shape.type === 'angle' || shape.type === 'right' || (shape.type === 'segment' && !physical)) namePoints(shape.id, shape.pts);
+    // rays through a lens) the points are construction points, and their names would only be clutter;
+    // so are the ends of a dashed line (an axis, a construction line).
+    if (shape.type === 'polygon' || shape.type === 'angle' || shape.type === 'right' || (shape.type === 'segment' && !physical && !shape.dashed)) namePoints(shape.id, shape.pts);
   }
 
   // 2. Labels: point names first (they are tied to their vertex), then the rest in drawing order.

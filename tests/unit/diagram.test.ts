@@ -7,6 +7,7 @@ import { compileFormula, niceTicks, resolveMark } from '../../src/lib/diagram/la
 import { moleculeGeometry } from '../../src/lib/diagram/layouts/chem.ts';
 import { parseLenient, splitObjects, DiagramStream } from '../../src/lib/diagram/stream.ts';
 import { layoutIllustration } from '../../src/lib/diagram/layouts/illustration.ts';
+import { handPolyline, handPathD } from '../../src/lib/drawing-engine/hand.ts';
 import { Sketch, shapeBoxes } from '../../src/lib/diagram/sketch.ts';
 import { IllustrationSchema } from '../../src/lib/diagram/spec.ts';
 import { DIAGRAM_CARDS } from '../fixtures/diagram-cards.ts';
@@ -339,6 +340,22 @@ describe('geometry labels', () => {
     expectCleanLayout(objects);
   });
 
+  it('takes coordinates written inside pts, and leaves the ends of a dashed line unnamed', () => {
+    const { compileIssues, objects } = run([
+      { t: 'card', kind: 'geometry', points: { O: [0, 0], P: [3, 4], L: [-5, 0], R: [5, 0] }, shapes: [
+        { id: 'axis', type: 'segment', pts: ['L', 'R'], dashed: true },
+        { id: 'r', type: 'segment', pts: ['O', 'P'], text: 'r = 5' },
+        { id: 'drop', type: 'segment', pts: ['P', [3, 0]] },
+      ] },
+    ]);
+    expect(compileIssues).toEqual([]);
+    expect(objects.filter((o) => o.type === 'path')).toHaveLength(3);
+    const texts = objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text);
+    expect(texts).toEqual(expect.arrayContaining(['O', 'P', 'r = 5']));
+    expect(texts).not.toContain('L');
+    expect(texts).not.toContain('R');
+  });
+
   it('draws a curve through three points as the parabola through them', () => {
     const { objects } = run([
       { t: 'card', kind: 'geometry', points: { O: [0, 0], H: [5, 2.5], L: [10, 0] }, shapes: [{ id: 'path', type: 'curve', pts: ['O', 'H', 'L'], dashed: true }] },
@@ -444,7 +461,7 @@ describe('lesson prompt', () => {
     const examples = LESSON_SYSTEM_PROMPT.split('\n')
       .filter((l) => l.includes('{"t":"card","kind":"') && !l.includes('"kind":"..."'))
       .map((l) => splitObjects(l.slice(l.indexOf('{"t":"card"')))[0]);
-    expect(examples.length).toBeGreaterThanOrEqual(12);
+    expect(examples.length).toBeGreaterThanOrEqual(14);
     const kinds = new Set<string>();
     for (const example of examples) {
       const card = JSON.parse(example);
@@ -456,5 +473,64 @@ describe('lesson prompt', () => {
     }
     // Every kind the engine draws has an example.
     expect([...kinds].sort()).toEqual(CardSchema.options.map((o) => o.shape.kind.value).sort());
+  });
+});
+
+describe('hand-drawn strokes', () => {
+  const dist = (p: number[], a: number[], b: number[]) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / len;
+  };
+
+  it('keeps every vertex exact and strays from the true line by at most a few pixels', () => {
+    const tri: [number, number][] = [[0, 0], [300, 0], [0, 220]];
+    const drawn = handPolyline(tri, 'tri', true);
+    for (const v of tri) expect(drawn.some((p) => p[0] === v[0] && p[1] === v[1])).toBe(true);
+    const off = drawn.map((p) => Math.min(dist(p, tri[0], tri[1]), dist(p, tri[1], tri[2]), dist(p, tri[2], tri[0])));
+    // Every drawn point lies within 3 px of one of the three true sides...
+    expect(Math.max(...off)).toBeLessThan(3);
+    // ...but it is not the ruled line: somewhere it visibly leaves it.
+    expect(Math.max(...off)).toBeGreaterThan(0.3);
+    // And it is the same every time.
+    expect(handPolyline(tri, 'tri', true)).toEqual(drawn);
+  });
+
+  it('leaves short strokes and anything with curves exactly as given', () => {
+    expect(handPolyline([[0, 0], [10, 0]], 'tick')).toEqual([[0, 0], [10, 0]]);
+    expect(handPathD('M 0 0 Q 5 5 10 0', 'q')).toBeNull();
+    expect(handPathD('M 0 0 A 5 5 0 0 1 10 0', 'a')).toBeNull();
+    const d = handPathD('M 0 0 L 200 0', 'line')!;
+    expect(d.startsWith('M 0.0 0.0')).toBe(true);
+    expect(d.endsWith('L 200.0 0.0')).toBe(true);
+  });
+
+  it('marks ruled lines as hand-drawn and sampled curves as exact', () => {
+    const { objects } = run(DIAGRAM_CARDS.tangent);
+    const paths = objects.filter((o): o is Extract<SceneObject, { type: 'path' }> => o.type === 'path');
+    const curve = paths.reduce((a, b) => (a.d.length > b.d.length ? a : b));
+    expect(curve.rough).toBe(false); // the plotted function
+    expect(paths.some((p) => p.rough)).toBe(true); // axes
+  });
+});
+
+describe('circuit and atom cards', () => {
+  it('draws parallel branches as branches, each with its own label', () => {
+    const { objects, compileIssues } = run(DIAGRAM_CARDS.circuit);
+    expect(compileIssues).toEqual([]);
+    const texts = objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text);
+    expect(texts).toEqual(expect.arrayContaining(['R₁ = 4 Ω', 'R₂ = 6 Ω', 'R₃ = 3 Ω', '12 V', 'Lamp', 'I = 2 A']));
+    expectCleanLayout(objects);
+  });
+
+  it('places exactly the electrons the shells say, on their rings', () => {
+    const { objects } = run(DIAGRAM_CARDS.bohr);
+    const ellipses = objects.filter((o): o is Extract<SceneObject, { type: 'ellipse' }> => o.type === 'ellipse');
+    const rings = ellipses.filter((e) => !e.fill).sort((a, b) => a.rx - b.rx);
+    const electrons = ellipses.filter((e) => e.fill && e.rx < 8);
+    expect(rings).toHaveLength(3);
+    expect(electrons).toHaveLength(2 + 8 + 1);
+    const [cx, cy] = rings[0].center;
+    const onRing = (r: number) => electrons.filter((e) => Math.abs(Math.hypot(e.center[0] - cx, e.center[1] - cy) - r) < 1).length;
+    expect(rings.map((ring) => onRing(ring.rx))).toEqual([2, 8, 1]);
   });
 });

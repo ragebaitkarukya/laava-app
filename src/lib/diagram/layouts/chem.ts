@@ -188,7 +188,7 @@ export function drawMolecule(sketch: Sketch, partId: string, mol: MoleculeGeomet
       ringBonds.forEach(strokeBond);
     }
     if (ring.aromatic) {
-      sketch.add(partId, { kind: 'ellipse', cx: ring.center[0] + dx, cy: ring.center[1] + dy, rx: ring.radius * 0.6, ry: ring.radius * 0.6, role, fill: false });
+      sketch.add(partId, { kind: 'ellipse', cx: ring.center[0] + dx, cy: ring.center[1] + dy, rx: ring.radius * 0.6, ry: ring.radius * 0.6, role, fill: false, hand: true });
     }
     ring.members.forEach(writeLabel);
   });
@@ -307,8 +307,12 @@ function noteRows(sketch: Sketch, notes: { id: string; text: string; tone: strin
 
 type Molecules = z.infer<typeof MoleculeSchema>;
 
-/** Bond scale by how many structures share the card: one molecule is drawn large. */
-const MOLECULE_SCALE = [1.6, 1.4, 1.15];
+/** Target box (px) for each structure, by how many share the card, and the range the bond scale may take to reach it. */
+const MOLECULE_BOX = [
+  { w: 330, h: 175, min: 1.2, max: 2.3 },
+  { w: 220, h: 170, min: 1.1, max: 1.8 },
+  { w: 160, h: 160, min: 1, max: 1.4 },
+];
 
 /**
  * One to three structures side by side, each with its name underneath (the
@@ -316,7 +320,11 @@ const MOLECULE_SCALE = [1.6, 1.4, 1.15];
  * A SMILES string that does not parse falls back to the name written large.
  */
 export function layoutMolecules(card: Molecules, sketch: Sketch): void {
-  const scale = MOLECULE_SCALE[card.molecules.length - 1] ?? SCALE;
+  const box = MOLECULE_BOX[card.molecules.length - 1];
+  // One scale for all, so bond lengths match across the card: the largest that lets every structure fit its box.
+  const natural = card.molecules.map((m) => (m.smiles ? moleculeGeometry(m.smiles, 1) : null)).filter((g) => g !== null);
+  const fitScale = Math.min(...natural.map((g) => Math.min(box.w / Math.max(1, g.box.maxX - g.box.minX), box.h / Math.max(1, g.box.maxY - g.box.minY))));
+  const scale = natural.length ? Math.max(box.min, Math.min(box.max, fitScale)) : SCALE;
   const items = card.molecules.map((m) => {
     const mol = m.smiles ? moleculeGeometry(m.smiles, scale) : null;
     const name = formatScience(m.name);

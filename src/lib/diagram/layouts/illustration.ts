@@ -45,6 +45,7 @@ const REGION_GLYPHS = new Set<Glyph>(['oval', 'circle', 'blob', 'rings', 'vacuol
 /** Width (fraction of the body) from which a plain shape counts as a region. */
 const REGION_MIN = 0.2;
 /** Tones for concentric layers, outermost first (the innermost of four is warm, like a core). */
+const LAYER_TINT = 0.13;
 const LAYER_TONES: Tone[] = ['main', 'alt', 'accent', 'warn', 'output', 'input'];
 
 /** A hand-drawn closed loop around an ellipse (see drawing-engine/hand.ts). */
@@ -61,7 +62,7 @@ function organicShape(sketch: Sketch, part: string, cx: number, cy: number, rx: 
 const stroke = (segs: Seg[], role: Role, width = 1.6): Parameters<Sketch['add']>[1] => ({ kind: 'path', segs, role, width, arrow: 'none', dash: 'solid', fill: false });
 
 /** Draws one glyph centred at (cx, cy), w wide; returns the half-extents used for labels and spacing. */
-function drawGlyph(sketch: Sketch, part: string, glyph: Glyph, cx: number, cy: number, w: number, role: Role): { rx: number; ry: number } {
+function drawGlyph(sketch: Sketch, part: string, glyph: Glyph, cx: number, cy: number, w: number, role: Role, tint?: number): { rx: number; ry: number } {
   const h = w * GLYPH[glyph].aspect;
   const rx = w / 2;
   const ry = h / 2;
@@ -88,7 +89,7 @@ function drawGlyph(sketch: Sketch, part: string, glyph: Glyph, cx: number, cy: n
     case 'blob':
     case 'oval':
     case 'circle':
-      organicShape(sketch, part, cx, cy, rx, ry, role, key, glyph === 'vacuole' ? 0.22 : 0.3);
+      organicShape(sketch, part, cx, cy, rx, ry, role, key, tint ?? (glyph === 'vacuole' ? 0.22 : 0.3));
       break;
     case 'vesicle':
       organicShape(sketch, part, cx, cy, rx, ry, role, key, 0.45, 1.4);
@@ -269,7 +270,8 @@ export function layoutIllustration(card: Illustration, sketch: Sketch): void {
     const depth = layerDepth(i);
     const tone = part.tone ?? (depth === undefined ? undefined : LAYER_TONES[depth % LAYER_TONES.length]) ?? GLYPH[part.glyph].tone;
     const glyph = depth !== undefined && part.glyph === 'rings' ? 'circle' : part.glyph;
-    drawGlyph(sketch, part.id, glyph, placed[i].cx, placed[i].cy, placed[i].rx * 2, ROLE[tone]);
+    // Layers sit on top of one another, so each is tinted lightly; stacked tints would otherwise go opaque.
+    drawGlyph(sketch, part.id, glyph, placed[i].cx, placed[i].cy, placed[i].rx * 2, ROLE[tone], depth !== undefined ? LAYER_TINT : undefined);
   });
 
   // 3. Callouts: label columns left and right of the body, leaders to each part.

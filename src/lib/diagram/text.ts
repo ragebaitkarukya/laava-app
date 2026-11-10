@@ -7,9 +7,9 @@
 
 export const FONT = {
   title: 26,
-  heading: 19,
-  label: 16,
-  note: 14,
+  heading: 21,
+  label: 18,
+  note: 15,
   lineHeight: 1.3,
 } as const;
 

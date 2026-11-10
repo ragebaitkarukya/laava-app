@@ -237,7 +237,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
     const caption = captionRef.current;
     if (caption) {
       caption.textContent = group.narration ?? '';
-      caption.style.display = group.narration ? '' : 'none';
+      caption.style.visibility = group.narration ? 'visible' : 'hidden';
     }
     if (group.narration) audioClock.start(group.narration, group.beat);
   };
@@ -451,13 +451,12 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
       {/* 3. Bottom Captions Bar (Section 5): text set by the loop as each group starts */}
       <div
         ref={captionRef}
-        className="border-t border-[var(--laava-paper-border)] px-4 py-2 text-[13px] leading-snug text-[var(--laava-ink-muted)]"
-        style={{ display: 'none' }}
+        className="h-9 shrink-0 truncate border-t border-[var(--laava-paper-border)] px-4 py-2 text-[13px] leading-snug text-[var(--laava-ink-muted)]"
+        style={{ visibility: 'hidden' }}
       />
 
-      {/* 4. Follow-up Topic Chips (Section 6) */}
-      {scene.chips.length > 0 && (
-        <div className="flex flex-wrap gap-2 border-t border-[var(--laava-paper-border)] px-4 py-2.5">
+      {/* 4. Follow-up Topic Chips (Section 6). Their row is always reserved so the drawing never resizes. */}
+      <div className="flex h-11 shrink-0 items-center gap-2 overflow-hidden border-t border-[var(--laava-paper-border)] px-4">
           {scene.chips.map((chip, idx) => (
             <button
               key={idx}
@@ -467,8 +466,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
               {chip}
             </button>
           ))}
-        </div>
-      )}
+      </div>
     </div>
   );
 };

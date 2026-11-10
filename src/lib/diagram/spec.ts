@@ -107,7 +107,38 @@ export const ReactionSchema = z.object({
   notes: z.array(z.object({ id, text: z.string().max(50), tone: tone.default('main') })).max(3).default([]),
 });
 
+export const GLYPHS = ['nucleus', 'mitochondrion', 'er', 'golgi', 'ribosomes', 'vacuole', 'chloroplast', 'vesicle', 'oval', 'circle', 'blob', 'rings', 'stack', 'wave', 'coil'] as const;
+
+/** A labelled figure: parts drawn as recognisable glyphs inside a body, with callout labels. */
+export const IllustrationSchema = z.object({
+  kind: z.literal('illustration'),
+  body: z
+    .object({
+      shape: z.enum(['oval', 'circle', 'rect', 'blob', 'none']).default('oval'),
+      text: z.string().max(40).optional(),
+      tone: tone.default('accent'),
+      double: z.boolean().default(false),
+    })
+    .default({ shape: 'oval', tone: 'accent', double: false }),
+  parts: z
+    .array(
+      z.object({
+        id,
+        glyph: z.enum(GLYPHS).catch('blob'),
+        text: z.string().max(40).optional(),
+        /** Position inside the body, as fractions of its width and height (0..1). */
+        at: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
+        /** Width as a fraction of the body's width. */
+        size: z.number().min(0.03).max(0.6).optional(),
+        tone: tone.optional(),
+      })
+    )
+    .min(1)
+    .max(12),
+});
+
 export const CardSchema = z.discriminatedUnion('kind', [
+  IllustrationSchema,
   FlowSchema,
   CycleSchema,
   SequenceSchema,

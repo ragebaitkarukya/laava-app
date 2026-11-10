@@ -20,6 +20,7 @@ import { layoutCycle, layoutSequence, layoutNetwork, layoutCompare, layoutSteps,
 import { layoutPlot } from './layouts/plot';
 import { layoutGeometry } from './layouts/geometry';
 import { layoutReaction } from './layouts/chem';
+import { layoutIllustration } from './layouts/illustration';
 import { SLIPPAD_CONFIG } from '../drawing-engine/config';
 
 export const CANVAS = { w: 640, h: 380 } as const;
@@ -55,6 +56,7 @@ function draw(card: Card): Sketch {
     case 'timeline': layoutTimeline(card, sketch); break;
     case 'geometry': layoutGeometry(card, sketch); break;
     case 'reaction': layoutReaction(card, sketch); break;
+    case 'illustration': layoutIllustration(card, sketch); break;
   }
   return sketch;
 }

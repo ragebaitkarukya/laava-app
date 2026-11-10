@@ -139,4 +139,20 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'step', show: ['f'], say: 'The parabola f of x equals x squared.' },
     { t: 'step', show: ['p', 't'], say: 'At x equals 1 the tangent has slope 2, which is 2x.' },
   ],
+  cell: [
+    { t: 'title', text: 'Inside a human cell' },
+    { t: 'card', kind: 'illustration', body: { shape: 'oval', text: 'Cell membrane', tone: 'accent', double: true }, parts: [
+      { id: 'nuc', glyph: 'nucleus', text: 'Nucleus', at: [0.36, 0.5] },
+      { id: 'er', glyph: 'er', text: 'Rough ER', at: [0.3, 0.24] },
+      { id: 'mito', glyph: 'mitochondrion', text: 'Mitochondrion', at: [0.74, 0.34] },
+      { id: 'mito2', glyph: 'mitochondrion', at: [0.4, 0.82], size: 0.13 },
+      { id: 'golgi', glyph: 'golgi', text: 'Golgi apparatus', at: [0.68, 0.7] },
+      { id: 'lys', glyph: 'vesicle', text: 'Lysosome', at: [0.88, 0.55], tone: 'warn' },
+      { id: 'ribo', glyph: 'ribosomes', text: 'Ribosomes', at: [0.56, 0.2] },
+    ] },
+    { t: 'step', show: ['body', 'nuc'], say: 'The membrane encloses the cell; the nucleus holds the DNA.' },
+    { t: 'step', show: ['er', 'ribo'], say: 'Ribosomes on the rough ER build proteins.' },
+    { t: 'step', show: ['mito', 'mito2'], say: 'Mitochondria supply ATP, the cell’s energy.' },
+    { t: 'step', show: ['golgi', 'lys'], say: 'The Golgi packages proteins; lysosomes digest waste.' },
+  ],
 };

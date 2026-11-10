@@ -9,7 +9,7 @@
  * - Token Abstraction for User Safety (Graceful error degradation)
  */
 
-import { buildLaavaMessages } from './laava-persona';
+import { buildLaavaMessages, type ChatMessage } from './laava-persona';
 import { quotaManager, modelRouter, estimateTokens } from './quota-gateway';
 
 export const FREELLMAPI_CONFIG = {
@@ -84,7 +84,6 @@ export class FreeLLMAPIService {
 
   /**
    * Send a prompt to Laava's brain and stream the response token-by-token.
-   * Employs the Estimate-Admit-Reconcile pattern + Circuit Breaker failover.
    */
   async streamChat(
     history: { role: 'user' | 'assistant'; content: string; attachments?: { url: string; name?: string }[] }[],
@@ -98,46 +97,51 @@ export class FreeLLMAPIService {
       signal?: AbortSignal;
     }
   ): Promise<void> {
-    const {
-      model: preferredModel = FREELLMAPI_CONFIG.defaultModel,
-      activeWindow,
-      screenContext,
-      screenSnapshot,
-      userProfile,
-      callbacks,
-      signal,
-    } = options;
+    const { model, activeWindow, screenContext, screenSnapshot, userProfile, callbacks, signal } = options;
+    const messages = buildLaavaMessages(history, { activeWindow, screenContext, screenSnapshot, userProfile });
 
-    const messages = buildLaavaMessages(history, {
-      activeWindow,
-      screenContext,
-      screenSnapshot,
-      userProfile,
-    });
+    try {
+      const fullText = await this.streamCompletion({
+        model,
+        messages,
+        temperature: 0.7,
+        signal,
+        onDelta: callbacks.onToken,
+      });
+      callbacks.onComplete(fullText);
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') return; // client closed: silent exit
+      callbacks.onError(err as Error);
+    }
+  }
 
-    // 1. ESTIMATE: Calculate prompt tokens using local tokenizer heuristic
-    const promptText = JSON.stringify(messages);
-    const inputTokens = estimateTokens(promptText);
-    const reservationMaxTokens = 1000;
-    const estimatedTotal = inputTokens + reservationMaxTokens;
+  /**
+   * Stream one chat completion through the quota gateway (Estimate-Admit-Reconcile)
+   * and the model circuit breaker. Resolves with the full text; rejects on quota
+   * denial, HTTP failure, or abort.
+   */
+  async streamCompletion(request: {
+    messages: ChatMessage[];
+    model?: string;
+    temperature?: number;
+    maxTokens?: number;
+    signal?: AbortSignal;
+    onDelta: (delta: string) => void;
+  }): Promise<string> {
+    const { messages, model = FREELLMAPI_CONFIG.defaultModel, temperature, maxTokens, signal, onDelta } = request;
 
-    // 2. ADMIT: Atomic check across Concurrency, RPM, TPM, and Daily Cap
+    const inputTokens = estimateTokens(JSON.stringify(messages));
+    const reservationMaxTokens = maxTokens ?? 1000;
     const admitStatus = quotaManager.admit(inputTokens, reservationMaxTokens);
     if (!admitStatus.admitted) {
       const retrySec = Math.ceil((admitStatus.retryAfterMs || 1000) / 1000);
-      const err = new Error(
-        `Rate limit reached (${admitStatus.reason}). Laava will be ready in ${retrySec}s.`
-      );
-      callbacks.onError(err);
-      return;
+      throw new Error(`Rate limit reached (${admitStatus.reason}). Laava will be ready in ${retrySec}s.`);
     }
 
-    // 3. MODEL ROUTER & CIRCUIT BREAKER CASCADE
-    const targetModel = modelRouter.resolveCandidateModel(preferredModel);
+    const targetModel = modelRouter.resolveCandidateModel(model);
     const breaker = modelRouter.getBreaker(targetModel);
-
-    let actualGeneratedTokens = 0;
     let fullText = '';
+    let generatedTokens = 0;
 
     try {
       const res = await fetch(`${this.baseUrl}/chat/completions`, {
@@ -150,72 +154,63 @@ export class FreeLLMAPIService {
           model: targetModel,
           messages,
           stream: true,
-          temperature: 0.7,
+          temperature,
+          ...(maxTokens ? { max_tokens: maxTokens } : {}),
         }),
         signal,
       });
 
-      if (!res.ok) {
+      if (!res.ok || !res.body) {
         breaker.recordFailure();
-        const errorText = await res.text().catch(() => '');
+        const errorText = res.ok ? 'Response stream unavailable' : await res.text().catch(() => '');
         throw new Error(`AI Gateway HTTP ${res.status}: ${errorText}`);
       }
-
-      if (!res.body) {
-        breaker.recordFailure();
-        throw new Error('Response stream unavailable');
-      }
-
       breaker.recordSuccess();
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      let buffer = '';
+      for await (const delta of readSseDeltas(res.body)) {
+        fullText += delta;
+        generatedTokens += estimateTokens(delta);
+        onDelta(delta);
+      }
+      return fullText;
+    } finally {
+      quotaManager.reconcile(inputTokens + reservationMaxTokens, generatedTokens, inputTokens);
+    }
+  }
+}
 
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
+/**
+ * Yields `choices[0].delta.content` from an OpenAI-compatible SSE body until
+ * `[DONE]` or end of stream. Comment and non-JSON lines are skipped.
+ */
+export async function* readSseDeltas(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
 
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = done ? '' : lines.pop() ?? '';
 
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed || trimmed.startsWith(':')) continue;
-          if (trimmed === 'data: [DONE]') {
-            callbacks.onComplete(fullText);
-            return;
-          }
-
-          if (trimmed.startsWith('data: ')) {
-            const dataStr = trimmed.slice(6);
-            try {
-              const parsed = JSON.parse(dataStr);
-              const delta = parsed.choices?.[0]?.delta?.content;
-              if (delta) {
-                fullText += delta;
-                actualGeneratedTokens += estimateTokens(delta);
-                callbacks.onToken(delta);
-              }
-            } catch {
-              // Non-JSON SSE line
-            }
-          }
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const data = trimmed.slice(5).trimStart();
+        if (data === '[DONE]') return;
+        try {
+          const delta = JSON.parse(data).choices?.[0]?.delta?.content;
+          if (delta) yield delta;
+        } catch {
+          // Non-JSON SSE payload
         }
       }
-
-      callbacks.onComplete(fullText);
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') {
-        // Client aborted / closed window: silent exit
-        return;
-      }
-      callbacks.onError(err as Error);
-    } finally {
-      // 4. RECONCILE: Calculate delta and refund unconsumed reserved tokens
-      quotaManager.reconcile(estimatedTotal, actualGeneratedTokens, inputTokens);
+      if (done) return;
     }
+  } finally {
+    reader.releaseLock();
   }
 }
 

@@ -3,7 +3,7 @@ import { Minus, X, CornerDownLeft, AlertCircle } from 'lucide-react';
 import { brainService } from '../../lib/freellmapi';
 import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings';
 import type { ConversationMode } from '../../lib/assistant-surface';
-import { LaavaComposer, type ComposerAttachment } from './LaavaComposer';
+import { LaavaComposer } from './LaavaComposer';
 import { SafeMarkdown } from './SafeMarkdown';
 
 export interface ChatMessage {
@@ -11,7 +11,6 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: number;
-  attachments?: { name: string; url: string }[];
 }
 
 interface LaavaCompanionChatProps {
@@ -85,7 +84,6 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   const [streamingDelta, setStreamingDelta] = useState('');
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [listening, setListening] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -142,8 +140,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     if (el) stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD;
   };
 
-  const sendMessage = async (text: string, files: ComposerAttachment[]) => {
-    if (!text.trim() && files.length === 0) return;
+  const sendMessage = async (text: string) => {
+    if (!text.trim()) return;
     setErrorNotice(null);
     stickToBottomRef.current = true;
 
@@ -152,7 +150,6 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       role: 'user',
       content: text,
       timestamp: Date.now(),
-      attachments: files.map((f) => ({ name: f.file.name, url: f.url })),
     };
     const newHistory = [...messages, userMsg];
     setMessages(newHistory);
@@ -162,16 +159,16 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
-    const historyPayload = newHistory.map((m) => ({ role: m.role, content: m.content, attachments: m.attachments }));
+    const historyPayload = newHistory.map((m) => ({ role: m.role, content: m.content }));
 
-    // Only send the screen when the user is asking about it or attached images.
+    // Only send the screen when the user is asking about something on it.
     const isVisualQuery = /look|screen|wallpaper|code|design|ui|error|bug|wrong|see|review|critique|check|help|inspect|diagram|fix|page/i.test(text);
 
     // The sketch request runs alongside this reply.
-    onUserMessage?.(historyPayload.map(({ role, content }) => ({ role, content })));
+    onUserMessage?.(historyPayload);
 
     let ambientScreen: string | undefined;
-    if (onCaptureScreen && (isVisualQuery || files.length > 0)) {
+    if (onCaptureScreen && isVisualQuery) {
       try {
         ambientScreen = (await onCaptureScreen()) ?? undefined;
       } catch (err) {
@@ -207,10 +204,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
   const handleSubmit = () => {
     const text = draft;
-    const files = attachments;
     setDraft('');
-    setAttachments([]);
-    void sendMessage(text, files);
+    void sendMessage(text);
   };
 
   const handleStopStream = useCallback(() => {
@@ -278,7 +273,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
                 <button
                   key={starter}
                   type="button"
-                  onClick={() => void sendMessage(starter, [])}
+                  onClick={() => void sendMessage(starter)}
                   className="group flex items-center justify-between rounded-[var(--laava-radius-card)] border border-[var(--laava-border)] bg-[var(--laava-panel-raised)] px-3 py-2.5 text-[13px] text-[var(--laava-text)] transition-colors duration-150 hover:border-[var(--laava-border-strong)]"
                 >
                   <span>{starter}</span>
@@ -293,13 +288,6 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
         {messages.map((msg) => (
           <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-            {msg.attachments && msg.attachments.length > 0 && (
-              <div className="mb-1.5 flex flex-wrap gap-1.5">
-                {msg.attachments.map((att, i) => (
-                  <img key={i} src={att.url} alt={att.name} className="size-16 rounded-xl border border-[var(--laava-border)] object-cover" />
-                ))}
-              </div>
-            )}
             <div
               className={`max-w-[88%] rounded-[var(--laava-radius-card)] px-3.5 py-2.5 text-[14px] leading-[1.5] ${
                 msg.role === 'user' ? 'whitespace-pre-wrap rounded-br-md bg-[var(--laava-bubble-user)]' : 'rounded-bl-md bg-[var(--laava-bubble-assistant)]'
@@ -339,8 +327,6 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           ref={textareaRef}
           draft={draft}
           onDraftChange={setDraft}
-          attachments={attachments}
-          onAttachmentsChange={setAttachments}
           onSubmit={handleSubmit}
           isStreaming={isStreaming}
           onStop={handleStopStream}

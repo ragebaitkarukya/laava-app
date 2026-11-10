@@ -35,6 +35,21 @@
  *   gemini-3.6-flash       first token 1.35 s and 6.65 s (two samples).
  *   gemini-3.1-flash-lite  first token 1.84-8.20 s.
  *   gemini-3.5-flash-lite, gemini-flash-lite: HTTP 429; gpt-oss-20b: no reply in 45 s.
+ *
+ * Agents (tools sent as the OpenAI `tools` parameter, not streamed; measured
+ * 2026-11-11 with tests/measure_agent_models.mjs, three runs of five requests
+ * per model: start a two-step errand, chain the second step from the first
+ * one's result, fill a three-field email, leave a plain question alone, and
+ * the same errand as a JSON-only plan without `tools`):
+ *   gpt-oss-120b            15 of 15 right, 0.32-0.75 s per request.
+ *   gemini-3-flash-preview  15 of 15 right, reasoning off, 0.81-1.37 s (one 4.77 s).
+ *   qwen3.8-27b             13 of 13 right, 0.16-1.60 s, then one 12.7 s and
+ *                           HTTP 429 on the next two: its per-minute limit, which
+ *                           chat also draws on, so agents use it last.
+ *   gemini-3.6-flash, gemini-3.5-flash: HTTP 429, daily quota used up that day.
+ *   llama-3.3-70b: 2 right (1.4 s and 13.8 s), then HTTP 429.
+ *   glm-5.3-flash, deepseek-v4-flash, mistral-small-4: HTTP 503, no provider key.
+ *   Every model that answered returned real `tool_calls` with valid JSON arguments.
  */
 
 export interface ModelRoute {
@@ -61,6 +76,16 @@ export const CHAT_ROUTES: readonly ModelRoute[] = [
   { model: 'gemini-3.1-flash-lite', maxTokens: 800 },
   { model: 'auto', maxTokens: 500 },
 ];
+
+/** Agents plan with tool calls; each step is a small request, so the budget is small. */
+export const AGENT_ROUTES: readonly ModelRoute[] = [
+  { model: 'gpt-oss-120b', maxTokens: 700 },
+  { model: 'gemini-3-flash-preview', maxTokens: 700, reasoningEffort: 'none' },
+  { model: 'qwen3.8-27b', maxTokens: 700 },
+];
+
+/** An agent model that has not answered by this point is dropped for the next one (the last one gets three times as long). */
+export const AGENT_STEP_DEADLINE_MS = 8000;
 
 /** A chat model that has sent nothing by this point is dropped for the next one. */
 export const CHAT_FIRST_TOKEN_DEADLINE_MS = 3500;

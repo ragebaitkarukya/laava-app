@@ -266,6 +266,24 @@ describe('illustration regions', () => {
     expect(new Set(['n3', 'n2', 'n1'].map(role)).size).toBe(3);
     expect(role('nuc')).toBe('error');
   });
+
+  it('draws a rings part that is one of several layers as a single outline', () => {
+    const sketch = new Sketch();
+    layoutIllustration(
+      IllustrationSchema.parse({
+        t: 'card', kind: 'illustration', body: { shape: 'none' },
+        parts: [
+          { id: 'mantle', glyph: 'rings', text: 'Mantle', at: [0.5, 0.5], size: 0.6 },
+          { id: 'core', glyph: 'rings', text: 'Core', at: [0.5, 0.5], size: 0.3 },
+        ],
+      }),
+      sketch
+    );
+    for (const id of ['mantle', 'core']) {
+      const outlines = sketch.parts.find((p) => p.id === id)!.shapes.filter((s) => s.kind === 'path' && s.fill);
+      expect(outlines, id).toHaveLength(1);
+    }
+  });
 });
 
 describe('lenient card values', () => {

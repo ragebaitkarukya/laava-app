@@ -257,17 +257,19 @@ export function layoutIllustration(card: Illustration, sketch: Sketch): void {
       }
     if (!moved) break;
   }
-  // Concentric layers the model left untoned get a tone per depth, so each layer reads apart.
-  const layerTone = (i: number): Tone | undefined => {
+  // Concentric layers: each is one outline (a "rings" part among other layers is just its own ring),
+  // and layers the model left untoned get a tone per depth, so each layer reads apart.
+  const layerDepth = (i: number): number | undefined => {
     const ring = placed.map((_, j) => (i < j ? rel[i][j] : rel[j][i]) === 'concentric');
     if (!ring.some(Boolean)) return undefined;
-    const depth = placed.filter((p, j) => ring[j] && p.rx > placed[i].rx).length;
-    return LAYER_TONES[depth % LAYER_TONES.length];
+    return placed.filter((p, j) => ring[j] && p.rx > placed[i].rx).length;
   };
   card.parts.forEach((part, i) => {
     sketch.part(part.id, [], ['body']);
-    const tone = part.tone ?? layerTone(i) ?? GLYPH[part.glyph].tone;
-    drawGlyph(sketch, part.id, part.glyph, placed[i].cx, placed[i].cy, placed[i].rx * 2, ROLE[tone]);
+    const depth = layerDepth(i);
+    const tone = part.tone ?? (depth === undefined ? undefined : LAYER_TONES[depth % LAYER_TONES.length]) ?? GLYPH[part.glyph].tone;
+    const glyph = depth !== undefined && part.glyph === 'rings' ? 'circle' : part.glyph;
+    drawGlyph(sketch, part.id, glyph, placed[i].cx, placed[i].cy, placed[i].rx * 2, ROLE[tone]);
   });
 
   // 3. Callouts: label columns left and right of the body, leaders to each part.

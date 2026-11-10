@@ -7,6 +7,7 @@
  */
 
 import { brainService } from './freellmapi';
+import { DRAWING_ROUTES } from './model-routes';
 import { SlipPadEventStream, type StreamIssue } from './drawing-engine/event-stream';
 import type { SlipPadEvent } from './drawing-engine/protocol';
 import type { SketchIntent } from './presentation-policy';
@@ -92,28 +93,16 @@ export interface LessonResult {
   timings: { firstEventMs: number | null; firstCommitMs: number | null; totalMs: number };
 }
 
-/**
- * Tried in order. Measured 2026-11-10 through the local proxy with this
- * prompt: qwen3.8-27b streamed its first token at 321 ms (but the free Groq
- * tier allows ~1,000 output tokens/min and the proxy's OVH route sometimes
- * returns empty completions); "auto" produced a good lesson in 2.8 s once,
- * and once was routed to a provider that returned nothing for 36.2 s.
- */
-export const LESSON_MODELS = ['qwen3.8-27b', 'auto'] as const;
+/** The drawing models, tried in order (measurements and reasons in model-routes.ts). */
+export const LESSON_MODELS = DRAWING_ROUTES.map((route) => route.model);
 
 /**
  * An attempt that has produced no valid event by this point is abandoned for
- * the next model. Good attempts produced their first event in 363-524 ms;
- * failing ones ran 17-37 s before ending empty.
+ * the next model. Good attempts produce their first event within about 2 s
+ * (Gemini with reasoning off: first token 1.05-2.10 s); failing ones ran
+ * 17-37 s before ending empty.
  */
 export const FIRST_EVENT_DEADLINE_MS = 6000;
-
-/**
- * Groq's free tier allows 1,000 output tokens per minute and rejects any
- * request whose max_tokens exceeds that outright (429 "Requested 3000"), which
- * pushed every lesson onto providers that returned empty completions.
- */
-export const LESSON_MAX_TOKENS = 900;
 
 /** How many prior turns give the drawer enough context for follow-ups like "draw that". */
 const CONTEXT_TURNS = 4;
@@ -146,7 +135,8 @@ export async function streamLesson(
   const mustDraw = options.intent === 'must-draw';
   const messages = lessonMessages(history, mustDraw);
 
-  for (const model of LESSON_MODELS) {
+  for (const route of DRAWING_ROUTES) {
+    const model = route.model;
     const attemptStart = performance.now();
     const controller = new AbortController();
     const abortOnOuter = () => controller.abort();
@@ -183,7 +173,8 @@ export async function streamLesson(
       await complete({
         model,
         temperature: 0.2,
-        maxTokens: LESSON_MAX_TOKENS,
+        maxTokens: route.maxTokens,
+        reasoningEffort: route.reasoningEffort,
         signal: controller.signal,
         messages,
         onDelta: (delta) => {

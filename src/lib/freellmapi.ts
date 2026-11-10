@@ -11,6 +11,7 @@
 
 import { buildLaavaMessages, type ChatMessage } from './laava-persona';
 import { quotaManager, modelRouter, estimateTokens } from './quota-gateway';
+import { CHAT_FIRST_TOKEN_DEADLINE_MS, type ModelRoute } from './model-routes';
 
 export const FREELLMAPI_CONFIG = {
   baseUrl:
@@ -89,6 +90,8 @@ export class FreeLLMAPIService {
     history: { role: 'user' | 'assistant'; content: string; attachments?: { url: string; name?: string }[] }[],
     options: {
       model?: string;
+      /** Models to try in order; a model that fails or stays silent before its first token hands over to the next. */
+      routes?: readonly ModelRoute[];
       activeWindow?: string;
       screenContext?: string;
       screenSnapshot?: string;
@@ -101,20 +104,43 @@ export class FreeLLMAPIService {
   ): Promise<void> {
     const { model, activeWindow, screenContext, screenSnapshot, userProfile, maxTokens, callbacks, signal } = options;
     const messages = buildLaavaMessages(history, { activeWindow, screenContext, screenSnapshot, userProfile });
+    const routes: readonly ModelRoute[] = options.routes?.length ? options.routes : [{ model: model ?? FREELLMAPI_CONFIG.defaultModel, maxTokens: maxTokens ?? 1000 }];
 
-    try {
-      const fullText = await this.streamCompletion({
-        model,
-        messages,
-        temperature: 0.7,
-        maxTokens,
-        signal,
-        onDelta: callbacks.onToken,
-      });
-      callbacks.onComplete(fullText);
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') return; // client closed: silent exit
-      callbacks.onError(err as Error);
+    for (const [i, route] of routes.entries()) {
+      const last = i === routes.length - 1;
+      const attempt = new AbortController();
+      const abortOnOuter = () => attempt.abort();
+      signal?.addEventListener('abort', abortOnOuter);
+      let started = false;
+      // The last model gets as long as it needs: there is nothing left to hand over to.
+      const deadline = last ? null : setTimeout(() => !started && attempt.abort(), CHAT_FIRST_TOKEN_DEADLINE_MS);
+      try {
+        const fullText = await this.streamCompletion({
+          model: route.model,
+          messages,
+          temperature: 0.7,
+          maxTokens: Math.min(route.maxTokens, maxTokens ?? Infinity),
+          reasoningEffort: route.reasoningEffort,
+          signal: attempt.signal,
+          onDelta: (delta) => {
+            started = true;
+            callbacks.onToken(delta);
+          },
+        });
+        if (!fullText.trim() && !last) continue; // an empty completion is a failure, not an answer
+        callbacks.onComplete(fullText);
+        return;
+      } catch (err) {
+        if (signal?.aborted) return; // client closed: silent exit
+        // Once text has reached the user the reply cannot be restarted on another model.
+        if (started || last) {
+          callbacks.onError(err as Error);
+          return;
+        }
+      } finally {
+        if (deadline) clearTimeout(deadline);
+        signal?.removeEventListener('abort', abortOnOuter);
+      }
     }
   }
 
@@ -128,10 +154,12 @@ export class FreeLLMAPIService {
     model?: string;
     temperature?: number;
     maxTokens?: number;
+    /** Sent as `reasoning_effort`; 'none' stops a reasoning model spending its budget on hidden thinking. */
+    reasoningEffort?: 'none' | 'low';
     signal?: AbortSignal;
     onDelta: (delta: string) => void;
   }): Promise<string> {
-    const { messages, model = FREELLMAPI_CONFIG.defaultModel, temperature, maxTokens, signal, onDelta } = request;
+    const { messages, model = FREELLMAPI_CONFIG.defaultModel, temperature, maxTokens, reasoningEffort, signal, onDelta } = request;
 
     const inputTokens = estimateTokens(JSON.stringify(messages));
     const reservationMaxTokens = maxTokens ?? 1000;
@@ -159,6 +187,7 @@ export class FreeLLMAPIService {
           stream: true,
           temperature,
           ...(maxTokens ? { max_tokens: maxTokens } : {}),
+          ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
         }),
         signal,
       });

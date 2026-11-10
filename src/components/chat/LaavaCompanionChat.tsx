@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { Minus, X, CornerDownLeft, AlertCircle } from 'lucide-react';
 import { brainService } from '../../lib/freellmapi';
+import { CHAT_ROUTES } from '../../lib/model-routes';
 import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings';
 import type { ConversationMode } from '../../lib/assistant-surface';
 import { LaavaComposer } from './LaavaComposer';
@@ -183,7 +184,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     }
 
     await brainService.streamChat(historyPayload, {
-      model: 'auto',
+      routes: CHAT_ROUTES,
       maxTokens: CHAT_MAX_TOKENS,
       userProfile,
       activeWindow: isVisualQuery ? 'Visual Studio Code / Active Workspace' : undefined,

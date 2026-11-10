@@ -267,7 +267,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         role="region"
         className={`flex flex-1 flex-col overflow-y-auto px-4 py-4 ${hasMessages ? '' : 'laava-dots'}`}
       >
-        <div ref={contentRef} className="flex min-h-full flex-col gap-3">
+        <div ref={contentRef} className="flex min-h-full shrink-0 flex-col gap-3">
         {!hasMessages && (
           <div className="my-auto flex flex-col items-center px-2 text-center">
             <h2 className="mb-1 text-[22px] font-semibold tracking-tight">{timeInfo.timeGreeting}</h2>

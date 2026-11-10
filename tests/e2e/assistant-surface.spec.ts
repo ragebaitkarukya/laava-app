@@ -49,3 +49,22 @@ test('a reply keeps streaming while the panel is collapsed, and the capsule repo
   await capsule.click();
   await expect(page.getByText('word59')).toBeVisible();
 });
+
+test('the conversation follows a long reply to the end, but not after the reader scrolls up', async ({ page }) => {
+  const longReply = Array.from({ length: 220 }, (_, i) => `token${i}`).join(' ');
+  await installModelReplay(page, { lessonLines: ['NONE'], intervalMs: 5, chatReply: longReply });
+  await page.goto('/?phase=mascot');
+  const log = page.locator('section[aria-label="AskLaava"] [aria-label="Conversation"]');
+  const gap = () => log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+
+  await askInChat(page, 'Tell me a long story');
+  await expect(page.getByText('token219')).toBeAttached({ timeout: 15_000 });
+  await expect.poll(gap).toBeLessThan(2);
+
+  // Reader scrolls up during a second long reply: it must stay where they put it.
+  await askInChat(page, 'Another long story');
+  await page.waitForTimeout(300);
+  await log.evaluate((el) => (el.scrollTop = 0));
+  await expect(page.getByText('token219').nth(1)).toBeAttached({ timeout: 15_000 });
+  expect(await log.evaluate((el) => el.scrollTop)).toBe(0);
+});

@@ -2,9 +2,9 @@
  * Laava SlipPad 2D: incremental NDJSON event stream.
  *
  * Turns arbitrarily fragmented model output into validated protocol events.
- * Every complete line runs through Stage A (schema/bounds) and Stage B
- * (sequence, ids, references, lifecycle). Rejected lines are reported and
- * dropped; the stream keeps going.
+ * The stream stamps each line's envelope (`v`, `seq`, default `scene`), then
+ * runs it through Stage A (schema/bounds) and Stage B (ids, references,
+ * lifecycle). Rejected lines are reported and dropped; the stream keeps going.
  */
 
 import type { SlipPadEvent } from './protocol.ts';
@@ -23,6 +23,7 @@ export interface EventStreamHandlers {
 
 /** Models occasionally wrap NDJSON in markdown fences; those lines carry no events. */
 const FENCE_LINE = /^```/;
+const DEFAULT_SCENE = 'lesson';
 
 export class SlipPadEventStream {
   private buffer = '';
@@ -51,11 +52,14 @@ export class SlipPadEventStream {
     const line = raw.trim();
     if (!line || FENCE_LINE.test(line)) return;
 
-    const stageA = validateStageA(line);
+    const stamped = this.stampEnvelope(line);
+    if (typeof stamped !== 'string') {
+      this.handlers.onIssue?.({ line, stage: 'A', errors: [stamped.error] });
+      return;
+    }
+
+    const stageA = validateStageA(stamped);
     if (!stageA.valid) {
-      // The line still occupied a sequence slot; consume it so one bad line
-      // does not make Stage B reject every event after it as out of order.
-      this.consumeSeqOf(line);
       this.handlers.onIssue?.({ line, stage: 'A', errors: stageA.errors });
       return;
     }
@@ -70,10 +74,28 @@ export class SlipPadEventStream {
     this.handlers.onEvent(event);
   }
 
-  private consumeSeqOf(line: string): void {
-    const match = line.match(/"seq"\s*:\s*(\d+)/);
-    if (!match) return;
-    const seq = Number(match[1]);
-    if (seq === this.ctx.lastSeq + 1) this.ctx.lastSeq = seq;
+  /**
+   * One stream cannot reorder or drop lines, so `v` and `seq` carry no
+   * information from a model, only failure modes (gaps, typos). The stream
+   * owns them: each line gets the next sequence number, and a rejected line
+   * leaves no gap behind it.
+   */
+  private stampEnvelope(line: string): string | { error: string } {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(line);
+    } catch (err) {
+      return { error: `Invalid JSON: ${(err as Error).message}` };
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return { error: 'Event line is not a JSON object' };
+    }
+    const fields = parsed as Record<string, unknown>;
+    return JSON.stringify({
+      ...fields,
+      v: 1,
+      scene: typeof fields.scene === 'string' ? fields.scene : DEFAULT_SCENE,
+      seq: this.ctx.lastSeq + 1,
+    });
   }
 }

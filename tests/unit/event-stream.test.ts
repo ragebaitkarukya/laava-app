@@ -80,7 +80,22 @@ describe('SlipPad 2D: incremental NDJSON event stream', () => {
     ]);
     expect(issues).toHaveLength(1);
     expect(issues[0].stage).toBe('A');
-    expect(events.map((e) => e.seq)).toEqual([0, 1, 3, 4]);
+    expect(events.map((e) => e.t)).toEqual(['scene.begin', 'group.begin', 'object.add', 'group.commit']);
+    expect(events.map((e) => e.seq)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('stamps v, seq and scene so model lines need only the event body', () => {
+    const { events, issues } = collect([
+      '{"t":"scene.begin","title":"T"}\n',
+      '{"t":"group.begin","group":"g1","beat":1}\n',
+      '{"v":1,"scene":"x","req":9,"t":"group.commit","group":"g1","ids":[]}\n', // mistyped seq key
+    ]);
+    expect(issues).toEqual([]);
+    expect(events.map((e) => [e.v, e.seq, e.scene])).toEqual([
+      [1, 0, 'lesson'],
+      [1, 1, 'lesson'],
+      [1, 2, 'x'],
+    ]);
   });
 
   it('drops an invalid-JSON line without breaking the sequence', () => {

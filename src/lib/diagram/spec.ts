@@ -203,6 +203,6 @@ export const LineSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('title'), text: z.string().min(1).pipe(label(80)) }),
   z.object({ t: z.literal('card') }).passthrough(),
   z.object({ t: z.literal('step'), show: z.array(z.string()).default([]), say: label(240).default('') }),
-  z.object({ t: z.literal('chips'), options: z.array(label(60)).min(1).max(3) }),
+  z.object({ t: z.literal('chips'), options: z.array(label(60)).min(1).max(8) }), // the first three are shown
 ]);
 export type Line = z.infer<typeof LineSchema>;

@@ -18,6 +18,18 @@
  *                     ray diagram it wrote its reasoning as the answer.
  *   gemini-3.7/3.8-flash: rate-limited (HTTP 429, one route) on every request.
  *
+ * Daily limits (2026-11-11): after a few dozen drawing requests in a day
+ * (not counted exactly) the one Gemini key was refused for gemini-3.6-flash and gemini-3.5-flash until
+ * the next day ("Soonest reset ~13h"), while other models on the same key kept
+ * working, so the limit is per model. Measured then, three questions (a mirror
+ * ray diagram, a carbon atom, a parallel circuit), reasoning off:
+ *   gemini-3-flash-preview        3 of 3, first token 1.36-1.79 s.
+ *   gemini-robotics-er-2-preview  3 of 3, first token 1.39-2.00 s.
+ *   gpt-oss-120b                  3 of 3, first token 1.28-4.17 s.
+ *   gemini-3.1-flash-lite         3 of 3, but first token 1.07-23.5 s.
+ *   qwen3.5-397b                  1 of 3 (two timed out at 40 s).
+ * These follow the first two, so drawing quality holds when a model's day runs out.
+ *
  * Chat (a short persona prompt, three questions):
  *   qwen3.8-27b            first token 0.15-0.17 s, whole reply 0.24-0.33 s.
  *   gemini-3.6-flash       first token 1.35 s and 6.65 s (two samples).
@@ -36,6 +48,9 @@ export interface ModelRoute {
 export const DRAWING_ROUTES: readonly ModelRoute[] = [
   { model: 'gemini-3.6-flash', maxTokens: 2500, reasoningEffort: 'none' },
   { model: 'gemini-3.5-flash', maxTokens: 2500, reasoningEffort: 'none' },
+  { model: 'gemini-3-flash-preview', maxTokens: 2500, reasoningEffort: 'none' },
+  { model: 'gemini-robotics-er-2-preview', maxTokens: 2500, reasoningEffort: 'none' },
+  { model: 'gpt-oss-120b', maxTokens: 2500 },
   { model: 'qwen3.8-27b', maxTokens: 900 },
   { model: 'auto', maxTokens: 900 },
 ];

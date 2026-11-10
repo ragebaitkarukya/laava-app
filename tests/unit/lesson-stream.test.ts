@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { streamLesson, LESSON_MODELS, FIRST_EVENT_DEADLINE_MS, RATE_LIMIT_WAIT_MAX_MS } from '../../src/lib/lesson-stream.ts';
+import { streamLesson, LESSON_MODELS, FIRST_EVENT_DEADLINE_MS, RATE_LIMIT_WAIT_MAX_MS, clearModelCooldowns } from '../../src/lib/lesson-stream.ts';
 import type { SlipPadEvent } from '../../src/lib/drawing-engine/protocol.ts';
 
 const LESSON = [
@@ -44,7 +44,10 @@ async function run(scripts: Record<string, Script>, signal?: AbortSignal, intent
 
 const [FIRST, SECOND] = LESSON_MODELS;
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  clearModelCooldowns();
+});
 
 describe('streamLesson model fallback', () => {
   it('uses the first model when it draws', async () => {
@@ -101,6 +104,12 @@ describe('streamLesson model fallback', () => {
     const first = await run({ [FIRST]: long, [SECOND]: emits(LESSON) });
     expect(first.calls).toEqual([FIRST, SECOND]);
     expect(first.result.attempts.map((a) => a.outcome)).toEqual(['failed', 'drew']);
+
+    // A model known to be out for a long time is not asked again until then.
+    const again = await run({ [FIRST]: long, [SECOND]: emits(LESSON) });
+    expect(again.calls).toEqual([SECOND]);
+    expect(again.result.attempts.map((a) => a.outcome)).toEqual(['rate-limited', 'drew']);
+    clearModelCooldowns();
 
     const alwaysShort: Script = async () => {
       throw new Error('AI Gateway HTTP 429: Soonest reset ~2s.');

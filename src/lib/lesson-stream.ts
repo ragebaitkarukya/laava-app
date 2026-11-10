@@ -117,12 +117,20 @@ export const FIRST_EVENT_DEADLINE_MS = 6000;
  */
 export const RATE_LIMIT_WAIT_MAX_MS = 8000;
 
-function rateLimitWaitMs(message: string): number | null {
-  const m = /\b429\b[\s\S]*?reset ~(\d+)\s*s/i.exec(message);
+/** How long until a rate-limited model is free again, from the proxy's "Soonest reset ~5s" / "~13h"; null if it does not say. */
+function rateLimitResetMs(message: string): number | null {
+  const m = /\b429\b[\s\S]*?reset ~(\d+(?:\.\d+)?)\s*(ms|s|m|h)\b/i.exec(message);
   if (!m) return null;
-  const ms = Number(m[1]) * 1000 + 400;
-  return ms <= RATE_LIMIT_WAIT_MAX_MS ? ms : null;
+  return Number(m[1]) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[m[2].toLowerCase() as 'ms' | 's' | 'm' | 'h'];
 }
+
+/**
+ * Models known to be rate-limited for longer than is worth waiting, and until
+ * when. They are skipped (no request made) until then, so an exhausted daily
+ * quota costs nothing on every later lesson.
+ */
+const coolingDown = new Map<string, number>();
+export const clearModelCooldowns = () => coolingDown.clear();
 
 /** Resolves after ms, or rejects as soon as the signal aborts. */
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -172,6 +180,11 @@ export async function streamLesson(
     const route = DRAWING_ROUTES[r];
     const model = route.model;
     let retryAfterMs: number | null = null;
+    // The last route is always tried: there is nothing after it.
+    if ((coolingDown.get(model) ?? 0) > Date.now() && r < DRAWING_ROUTES.length - 1) {
+      attempts.push({ model, outcome: 'rate-limited', ms: 0, error: 'cooling down (skipped)' });
+      continue;
+    }
     const attemptStart = performance.now();
     const controller = new AbortController();
     const abortOnOuter = () => controller.abort();
@@ -236,7 +249,9 @@ export async function streamLesson(
         record('no-first-event');
       } else {
         const message = (err as Error).message;
-        retryAfterMs = attemptEvents === 0 && !waited.has(model) ? rateLimitWaitMs(message) : null;
+        const resetMs = attemptEvents === 0 ? rateLimitResetMs(message) : null;
+        if (resetMs !== null && resetMs > RATE_LIMIT_WAIT_MAX_MS) coolingDown.set(model, Date.now() + resetMs);
+        retryAfterMs = resetMs !== null && resetMs <= RATE_LIMIT_WAIT_MAX_MS && !waited.has(model) ? resetMs + 400 : null;
         record(attemptEvents > 0 ? 'partial' : retryAfterMs !== null ? 'rate-limited' : 'failed', message);
         if (attemptEvents > 0) break; // never splice a second model's scene onto a partial one
       }

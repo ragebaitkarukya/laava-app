@@ -58,6 +58,8 @@ export interface SlipPadConfig {
     lineBaseMs: number;
     lineMsPerPx: number;
     curveMsPerPx: number;
+    /** Pen speed for every stroke (ms per px of path length). */
+    penMsPerPx: number;
     edgeDurationSec: number;
     edgeSpeedPxPerSec: number;
     gapBetweenOpsMs: number;
@@ -143,6 +145,7 @@ export const SLIPPAD_CONFIG: SlipPadConfig = {
     edgeSpeedPxPerSec: 596.6,  // Measured: 596.6 px/s normalized to card width
     lineMsPerPx: 0.40 / 240 * 1000,
     curveMsPerPx: 0.40 / 240 * 1000,
+    penMsPerPx: 1.4,
     gapBetweenOpsMs: 33.3,     // Measured: 1 frame gap @ 30fps
     fillFadeMs: 200,           // Measured: 200 ms fill fade-in
     emphasisPulseMs: 400,

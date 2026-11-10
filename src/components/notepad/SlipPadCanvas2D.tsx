@@ -73,11 +73,13 @@ interface PenTransform {
   f: number;
 }
 
-function strokeDurationMs(el: SVGGeometryElement, length: number): number {
-  const tag = el.tagName.toLowerCase();
-  if (tag === 'circle' || tag === 'ellipse') return SLIPPAD_CONFIG.timing.circleMs;
-  if (tag === 'line') return SLIPPAD_CONFIG.timing.lineBaseMs;
-  return Math.max(160, Math.min(800, length * SLIPPAD_CONFIG.timing.lineMsPerPx + SLIPPAD_CONFIG.timing.lineBaseMs));
+/**
+ * How long a pen takes to draw a stroke: a short pen-down plus its length at
+ * about 700 px/s, so a ribosome dot takes ~0.1 s and a cell outline under a
+ * second (it used to be a fixed 380 ms per circle and at least 400 ms per line).
+ */
+function strokeDurationMs(length: number): number {
+  return Math.max(70, Math.min(900, 60 + length * SLIPPAD_CONFIG.timing.penMsPerPx));
 }
 
 /** Measures, hides, and returns the animatable nodes of one group, in document order. */
@@ -122,7 +124,7 @@ function prepareGroup(layer: SVGGElement, group: CommittedGroup): DrawItem[] {
       length,
       dashed,
       fill: prev instanceof SVGElement && prev.classList.contains('anim-fill') ? prev : null,
-      durationMs: strokeDurationMs(el, length),
+      durationMs: strokeDurationMs(length),
     });
   });
   return items;

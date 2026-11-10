@@ -206,4 +206,26 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'step', show: ['glc'], say: 'Glucose is a six-membered ring with one oxygen in it.' },
     { t: 'step', show: ['n'], say: 'Its five hydroxyl groups make it dissolve in water.' },
   ],
+  circuit: [
+    { t: 'title', text: 'Series and parallel resistors' },
+    { t: 'card', kind: 'circuit', current: 'I = 2 A', loop: [
+      { id: 'bat', type: 'battery', text: '12 V' },
+      { id: 'sw', type: 'switch', text: 'S' },
+      { id: 'r1', type: 'resistor', text: 'R1 = 4 Ω' },
+      { id: 'par', parallel: [{ id: 'r2', type: 'resistor', text: 'R2 = 6 Ω' }, { id: 'r3', type: 'resistor', text: 'R3 = 3 Ω' }] },
+      { id: 'lamp', type: 'bulb', text: 'Lamp', tone: 'accent' },
+      { id: 'am', type: 'ammeter', text: 'reads 2 A' },
+    ] },
+    { t: 'step', show: ['bat', 'current'], say: 'The battery drives current around the loop.' },
+    { t: 'step', show: ['sw', 'r1'], say: 'With the switch closed, all the current passes through R1.' },
+    { t: 'step', show: ['par'], say: 'It then splits between R2 and R3, which together act as 2 ohms.' },
+    { t: 'step', show: ['lamp', 'am'], say: 'The lamp and ammeter carry the full current back to the battery.' },
+  ],
+  bohr: [
+    { t: 'title', text: 'Sodium atom' },
+    { t: 'card', kind: 'atom', symbol: 'Na', name: 'Sodium', protons: 11, neutrons: 12, shells: [2, 8, 1] },
+    { t: 'step', show: ['nucleus'], say: 'Eleven protons and twelve neutrons sit in the nucleus.' },
+    { t: 'step', show: ['shell1', 'shell2'], say: 'The first two shells are full with two and eight electrons.' },
+    { t: 'step', show: ['shell3'], say: 'One lone electron in the third shell makes sodium very reactive.' },
+  ],
 };

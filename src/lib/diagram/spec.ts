@@ -88,7 +88,8 @@ export const GeometrySchema = z.object({
       z.object({
         id,
         type: z.enum(['segment', 'polygon', 'circle', 'arrow', 'angle', 'right', 'box', 'curve', 'lens']),
-        pts: z.array(z.string().max(16)).min(1).max(8),
+        /** Point names; a coordinate written in place ([5, 1.8]) is accepted and becomes "5,1.8". */
+        pts: z.array(z.union([z.string().max(16), point.transform(([x, y]) => `${x},${y}`)])).min(1).max(8),
         r: z.number().positive().optional(),
         /** box: width and height in the same units as the points (centred on pts[0]); lens: h is its height. */
         w: z.number().positive().optional(),
@@ -120,6 +121,33 @@ export const MoleculeSchema = z.object({
   kind: z.literal('molecule'),
   molecules: z.array(z.object({ id, smiles: z.string().max(160).optional(), name: label(40), note: label(40).optional() })).min(1).max(3),
   notes: z.array(z.object({ id, text: label(50), tone: tone.default('main') })).max(3).default([]),
+});
+
+const component = z.object({
+  id,
+  type: z.enum(['battery', 'cell', 'resistor', 'bulb', 'switch', 'capacitor', 'ammeter', 'voltmeter', 'led', 'wire']).catch('resistor'),
+  text: label(24).optional(),
+  tone: tone.optional(),
+});
+
+/** A circuit: components in order around one loop, the source first; an entry may be parallel branches. */
+export const CircuitSchema = z.object({
+  kind: z.literal('circuit'),
+  // The parallel form is tried first: a component's type falls back to a resistor when missing, which would swallow it.
+  loop: z.array(z.union([z.object({ id, parallel: z.array(component).min(2).max(3) }), component])).min(2).max(7),
+  /** Label for the conventional-current arrow, e.g. "I = 2 A". */
+  current: label(20).optional(),
+});
+
+/** Bohr model: the engine draws the nucleus, a ring per shell and the electrons on it from these counts. */
+export const AtomSchema = z.object({
+  kind: z.literal('atom'),
+  symbol: z.string().min(1).max(3),
+  name: label(24).optional(),
+  protons: z.number().int().min(1).max(118),
+  neutrons: z.number().int().min(0).max(180).optional(),
+  /** Electrons in each shell, innermost first: carbon is [2, 4]. */
+  shells: z.array(z.number().int().min(0).max(32)).min(1).max(7),
 });
 
 export const GLYPHS = ['nucleus', 'mitochondrion', 'er', 'golgi', 'ribosomes', 'vacuole', 'chloroplast', 'vesicle', 'oval', 'circle', 'blob', 'rings', 'stack', 'wave', 'coil'] as const;
@@ -165,6 +193,8 @@ export const CardSchema = z.discriminatedUnion('kind', [
   GeometrySchema,
   ReactionSchema,
   MoleculeSchema,
+  CircuitSchema,
+  AtomSchema,
 ]);
 export type Card = z.infer<typeof CardSchema>;
 export type CardKind = Card['kind'];

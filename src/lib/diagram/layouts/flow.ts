@@ -95,7 +95,8 @@ function layoutSnake(card: Flow, order: string[], edges: Flow['edges'], sketch: 
   }
 }
 
-export function layoutFlow(card: Flow, sketch: Sketch): void {
+/** `compact` wraps node text narrower, trading height for width (the fitter tries both and keeps the larger result). */
+export function layoutFlow(card: Flow, sketch: Sketch, compact = false): void {
   const ids = new Set(card.nodes.map((n) => n.id));
   const edges = card.edges.filter((e) => ids.has(e.from) && ids.has(e.to) && e.from !== e.to);
   const chain = chainOrder(card.nodes.map((n) => n.id), edges);
@@ -118,7 +119,7 @@ export function layoutFlow(card: Flow, sketch: Sketch): void {
 
   const lines = new Map<string, string[]>();
   for (const node of card.nodes) {
-    const ls = wrap(formatScience(node.text), FONT.label, MAX_NODE_TEXT[card.dir], 3);
+    const ls = wrap(formatScience(node.text), FONT.label, MAX_NODE_TEXT[card.dir] * (compact ? 0.7 : 1), 3);
     lines.set(node.id, ls);
     const tw = Math.max(...ls.map((l) => textWidth(l, FONT.label)));
     const th = ls.length * lineHeight(FONT.label);

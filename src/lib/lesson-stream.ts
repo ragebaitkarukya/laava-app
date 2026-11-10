@@ -33,7 +33,9 @@ Pick the ONE kind that shows the idea best:
 - geometry: maths figures, vectors, forces on a body, trajectories, ray diagrams (real coordinates). Never for the structure of a thing
 - reaction: chemical reactions with real molecule structures (SMILES)
 - molecule: the structure of one to three molecules on their own (SMILES). Never draw atoms as circles
-- illustration: a labelled figure of a real thing's structure: cells, organelles, organs, atoms, the Earth's layers, devices, plants. Only for physical things with parts
+- circuit: electric circuits with standard symbols (battery, resistor, bulb, switch, capacitor, meters), series and parallel
+- atom: the Bohr model of an atom or ion (you give the counts; the app places every electron)
+- illustration: a labelled figure of a real thing's structure: cells, organelles, organs, the Earth's layers, devices, plants. Only for physical things with parts
 
 Output ONLY these JSON lines, one per line, no prose, no markdown:
 {"t":"title","text":"short title"}
@@ -59,6 +61,8 @@ illustration: {"t":"card","kind":"illustration","body":{"shape":"oval","text":"C
   projectile: {"t":"card","kind":"geometry","points":{"O":[0,0],"H":[5,2.5],"L":[10,0],"V":[2,2],"X":[2,0]},"shapes":[{"id":"path","type":"curve","pts":["O","H","L"],"dashed":true,"text":"trajectory","tone":"muted"},{"id":"v","type":"arrow","pts":["O","V"],"text":"v","tone":"output"},{"id":"vx","type":"arrow","pts":["O","X"],"text":"v_x"},{"id":"vy","type":"arrow","pts":["X","V"],"text":"v_y","tone":"alt"}]}
   ray diagram: {"t":"card","kind":"geometry","points":{"L":[0,0],"A":[-7,0],"B":[7,0],"O":[-5,0],"T":[-5,2],"M":[0,2],"I":[3.33,0],"J":[3.33,-1.33]},"shapes":[{"id":"axis","type":"segment","pts":["A","B"],"dashed":true,"tone":"muted"},{"id":"lens","type":"lens","pts":["L"],"h":5,"text":"Convex lens"},{"id":"obj","type":"arrow","pts":["O","T"],"text":"Object","tone":"output"},{"id":"r1","type":"segment","pts":["T","M"],"tone":"accent"},{"id":"r1b","type":"arrow","pts":["M","J"],"text":"through focus","tone":"accent"},{"id":"r2","type":"arrow","pts":["T","J"],"text":"through centre","tone":"alt"},{"id":"img","type":"arrow","pts":["I","J"],"text":"Image","tone":"warn"}]}   compute image positions from 1/f = 1/v - 1/u; two or three rays; label each ray once
 molecule: {"t":"card","kind":"molecule","molecules":[{"id":"glc","smiles":"OCC1OC(O)C(O)C(O)C1O","name":"Glucose","note":"ring form"}],"notes":[{"id":"n","text":"5 OH groups"}]}
+circuit: {"t":"card","kind":"circuit","current":"I = 2 A","loop":[{"id":"bat","type":"battery","text":"12 V"},{"id":"r1","type":"resistor","text":"R1 = 4 Ω"},{"id":"par","parallel":[{"id":"r2","type":"resistor","text":"R2 = 6 Ω"},{"id":"r3","type":"resistor","text":"R3 = 3 Ω"}]},{"id":"lamp","type":"bulb","text":"Lamp"}]}   loop: components in order from the source; types: battery, resistor, bulb, switch, capacitor, ammeter, voltmeter, led; step ids are the component ids (a parallel block is one id)
+atom: {"t":"card","kind":"atom","symbol":"Na","name":"Sodium","protons":11,"neutrons":12,"shells":[2,8,1]}   step ids: nucleus, shell1, shell2, ...
 reaction: {"t":"card","kind":"reaction","reactants":[{"id":"sa","smiles":"OC(=O)c1ccccc1O","name":"Salicylic acid"}],"products":[{"id":"asp","smiles":"CC(=O)Oc1ccccc1C(=O)O","name":"Aspirin"}],"above":"(CH3CO)2O","below":"H3PO4, heat","notes":[{"id":"n","text":"OH → OCOCH3"},{"id":"bp","text":"+ CH3COOH","tone":"muted"}]}   the arrow's id is "arrow"; SMILES must be valid; show complete reactions (all reactants and products)
 
 Rules:

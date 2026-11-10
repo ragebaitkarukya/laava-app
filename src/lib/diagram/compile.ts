@@ -22,6 +22,8 @@ import { layoutPlot } from './layouts/plot';
 import { layoutGeometry } from './layouts/geometry';
 import { layoutReaction, layoutMolecules } from './layouts/chem';
 import { layoutIllustration } from './layouts/illustration';
+import { layoutCircuit } from './layouts/circuit';
+import { layoutAtom } from './layouts/atom';
 import { SLIPPAD_CONFIG } from '../drawing-engine/config';
 
 export const CANVAS = { w: 640, h: 380 } as const;
@@ -44,10 +46,10 @@ export interface Laid {
   map: (p: Pt) => Pt;
 }
 
-function draw(card: Card): Sketch {
+function draw(card: Card, compact = false): Sketch {
   const sketch = new Sketch();
   switch (card.kind) {
-    case 'flow': layoutFlow(card, sketch); break;
+    case 'flow': layoutFlow(card, sketch, compact); break;
     case 'cycle': layoutCycle(card, sketch); break;
     case 'sequence': layoutSequence(card, sketch); break;
     case 'plot': layoutPlot(card, sketch); break;
@@ -58,6 +60,8 @@ function draw(card: Card): Sketch {
     case 'geometry': layoutGeometry(card, sketch); break;
     case 'reaction': layoutReaction(card, sketch); break;
     case 'molecule': layoutMolecules(card, sketch); break;
+    case 'circuit': layoutCircuit(card, sketch); break;
+    case 'atom': layoutAtom(card, sketch); break;
     case 'illustration': layoutIllustration(card, sketch); break;
   }
   return sketch;
@@ -73,13 +77,22 @@ function fit(sketch: Sketch): Laid {
   return { sketch, k, map: ([x, y]) => [ox + (x - b.minX) * k, oy + (y - b.minY) * k] };
 }
 
-/** Lays out a card and fits it to the canvas. A flowchart is tried in both directions; the larger fit wins. */
+/**
+ * Lays out a card and fits it to the canvas. A flowchart is tried in both
+ * directions, with normal and narrower boxes; the arrangement that ends up
+ * largest on the card wins (the model's own direction on a near tie), so
+ * text is shrunk as little as possible.
+ */
 export function layoutCard(card: Card): Laid {
   if (card.kind === 'flow') {
     const other = { ...card, dir: card.dir === 'LR' ? ('TB' as const) : ('LR' as const) };
-    const a = fit(draw(card));
-    const b = fit(draw(other));
-    return b.k > a.k + 0.05 ? b : a;
+    let best = fit(draw(card));
+    for (const [variant, compact] of [[card, true], [other, false], [other, true]] as const) {
+      if (best.k >= 1) break;
+      const laid = fit(draw(variant, compact));
+      if (laid.k > best.k + 0.05) best = laid;
+    }
+    return best;
   }
   return fit(draw(card));
 }
@@ -93,6 +106,8 @@ function defaultTitle(card: Card): string {
       return card.body.text ?? '';
     case 'molecule':
       return card.molecules.map((m) => m.name).join(', ');
+    case 'atom':
+      return `${card.name ?? card.symbol} atom`;
     case 'compare':
       return card.columns.map((c) => c.title).join(' vs ');
     case 'flow':

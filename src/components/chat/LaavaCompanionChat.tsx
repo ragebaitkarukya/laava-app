@@ -21,7 +21,7 @@ interface LaavaCompanionChatProps {
   onClose: () => void;
   onMinimize?: () => void;
   onCaptureScreen?: () => Promise<string | null>;
-  onOpenSlipPad?: (events?: any[]) => void;
+  onOpenSlipPad?: (promptOrEvents?: any) => void;
   domRef?: React.Ref<HTMLDivElement>;
   style?: React.CSSProperties;
   className?: string;
@@ -154,10 +154,11 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     const isVisualQuery = /look|screen|wallpaper|code|design|ui|error|bug|wrong|see|review|critique|check|help|inspect|diagram|fix|page/i.test(text);
 
     // Automatic SlipPad trigger by AI:
-    // When the user asks an educational, technical, or visual question, the AI automatically opens SlipPad to illustrate!
-    const isEducationalOrVisual = /explain|draw|how|what|show|teach|step|math|code|neuron|network|pythagor|derive|diagram|illustrate|visual|card|note/i.test(text);
+    // When the user asks an educational, technical, or visual question (e.g. "can you draw benzene"),
+    // the AI automatically opens SlipPad and passes the topic to generate live notes & sketches!
+    const isEducationalOrVisual = /draw|sketch|diagram|explain|how|what|show|teach|step|math|code|neuron|network|pythagor|derive|benzene|molecule|structure|illustrate|visual|card|note/i.test(text);
     if (onOpenSlipPad && (isEducationalOrVisual || newHistory.length <= 2)) {
-      onOpenSlipPad();
+      onOpenSlipPad(text);
     }
 
     let ambientScreen: string | undefined;
@@ -486,9 +487,9 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
               placeholder={`Ask ${companionName}... (Enter to send)`}
               className="w-full"
             />
-            {/* Disclaimer directly below the input box */}
+            {/* Disclaimer directly below the input box with clear contrast */}
             <div className="w-full text-center pt-2 pb-0.5 select-none">
-              <span className="text-[11px] sm:text-[12px] text-neutral-400 font-normal tracking-tight">
+              <span className="text-[11px] sm:text-[12px] text-neutral-600 dark:text-neutral-300 font-medium tracking-tight drop-shadow-xs">
                 AskLaava is AI and can make mistakes.
               </span>
             </div>

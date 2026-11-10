@@ -125,23 +125,40 @@ When you take over, proceed with the following sequence:
 
 ---
 
-## 6. REQUIRED TOOLING & DEPENDENCIES
+## 6. REQUIRED TOOLING & ENGINEERING SKILLS TO INSTALL
 
-Ensure the following tools are installed and operational in your environment:
-1. **Node.js & pnpm**:
-   - Node: `v24.12.0` (or >= 20.x)
-   - Package manager: `pnpm` (run `pnpm install` if dependencies change)
-2. **Playwright Chromium**:
-   - Run: `pnpm exec playwright install chromium`
-3. **Rust & Tauri Toolchain**:
-   - Rust: `1.83.0` (or stable MSVC)
-   - Check build: `cd src-tauri && cargo check`
-4. **Python 3.12+**:
-   - For offline test harnesses, PresentMon analysis, and image verification (`Pillow`).
+Ensure the following engineering skills, toolchains, and CLI utilities are installed and configured in your environment:
+
+1. **Git Stacking Skill (`gstack`)**:
+   - Install/use git stacking workflows (`git-branchless`, `spr`, or `gstack`) to maintain stacked, atomic commits per concern (e.g. protocol changes, layout solver, UI chrome) without flattening or destroying bisectability.
+   - Rule: Never lump multiple concerns into a single commit.
+2. **Process Diagnostics & Thread Profiling (`pstack` / Sysinternals)**:
+   - Use `pstack`, PowerShell `Get-Process`, or Sysinternals `ProcDump` to inspect WebView2, Tauri, and Node process trees.
+   - Crucial for diagnosing background rAF loop decoupling, GPU compositing memory leaks, and thread deadlocks in Tauri IPC.
+3. **Playwright Visual & DOM Geometry Suite**:
+   - Command: `pnpm exec playwright install chromium`
+   - Used to execute `tests/e2e/rendered-dom-proof.spec.ts` for live rendered SVG matrix transformations (`getCTM()`, `getBBox()`).
+4. **Rust & Tauri v2 Toolchain**:
+   - Rust: `1.83.0` (MSVC toolchain on Windows)
+   - Verify build: `cd src-tauri && cargo check`
+   - Required for implementing native `WH_KEYBOARD_LL` low-level keyboard hook.
+5. **Node.js, pnpm & Vitest Suite**:
+   - Node: `v24.12.0`
+   - Unit tests: `pnpm test:unit` (21 tests in `tests/unit/*.test.ts`)
+6. **Python 3.12+ (Pillow & Analysis)**:
+   - For raster pixel coordinate verification and offline test harnesses.
 
 ---
 
-## 7. NON-NEGOTIABLE EVIDENCE RULES
+## 7. DYNAMIC NOTE-TAKING & SLIPPAD ARCHITECTURE (CLARIFIED)
+- **The Design**: The card container, header chrome (macOS dots, subtle centered title), 12px border radius, static shadow, and white paper surface match the neural network card design.
+- **The Functionality**: It does **EVERYTHING** dynamically for any topic (e.g., Benzene ring with delocalized pi electrons, calculus derivations, React component lifecycles, neural nets, or system architecture).
+- **AI Persona**: AskLaava's persona (`LAAVA_SYSTEM_PROMPT` Section 17) explicitly knows it possesses the SlipPad 2D canvas and must **NEVER** claim "I cannot draw" or "I am a text-only AI".
+- **Disclaimer**: Below the chat input capsule, the disclaimer *"AskLaava is AI and can make mistakes."* is rendered with high-contrast (`text-neutral-600 dark:text-neutral-300 font-medium`) so it remains sharply legible on all translucent or bright wallpaper backgrounds.
+
+---
+
+## 8. NON-NEGOTIABLE EVIDENCE RULES
 - **No invented metrics**: Every timing must come from `performance.now()` around real events.
 - **Rendered DOM verification**: Geometry checks must read live rendered SVG DOM elements (`getBBox()`, `getCTM()`, `polygon points`, `path d`). Never test with the same function that computed the layout.
 - **Separate commits per concern**: Make atomic git commits with conventional commit prefixes (`feat:`, `fix:`, `test:`, `chore:`).

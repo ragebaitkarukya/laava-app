@@ -27,6 +27,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
   // Phase of the companion: idle (mascot visible), opening (genie expand), open (live chat), minimizing (genie suction)
   const [phase, setPhase] = useState<'idle' | 'opening' | 'open' | 'minimizing'>('idle');
   const [slipPadOpen, setSlipPadOpen] = useState(false);
+  const [slipPadPrompt, setSlipPadPrompt] = useState<string | undefined>(undefined);
   const [slipPadEvents, setSlipPadEvents] = useState<any[] | undefined>(undefined);
   const [scannedContext, setScannedContext] = useState<ScreenScanResult | null>(null);
 
@@ -241,8 +242,17 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
   }, [scannedContext]);
 
   // Automatic SlipPad Opening driven by AI
-  const handleOpenSlipPadFromAI = useCallback((events?: any[]) => {
-    setSlipPadEvents(events);
+  const handleOpenSlipPadFromAI = useCallback((promptOrEvents?: any) => {
+    if (typeof promptOrEvents === 'string') {
+      setSlipPadPrompt(promptOrEvents);
+      setSlipPadEvents(undefined);
+    } else if (Array.isArray(promptOrEvents)) {
+      setSlipPadEvents(promptOrEvents);
+      setSlipPadPrompt(undefined);
+    } else {
+      setSlipPadPrompt(undefined);
+      setSlipPadEvents(undefined);
+    }
     setSlipPadOpen(true);
   }, []);
 
@@ -307,6 +317,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
       <LaavaSlipPad
         visible={slipPadOpen}
         dockPosition={mascotCenter}
+        prompt={slipPadPrompt}
         events={slipPadEvents}
         onClose={() => setSlipPadOpen(false)}
       />

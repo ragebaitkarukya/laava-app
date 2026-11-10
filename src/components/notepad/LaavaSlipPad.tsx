@@ -1,12 +1,17 @@
-import React, { useState } from 'react';
-import { SlipPadCanvas2D, type OpTimingMeasurement } from './SlipPadCanvas2D';
-import { REFERENCE_NEURAL_NET_EVENTS } from '../../fixtures/reference_neural_net.events';
+import React, { useState, useEffect, useRef } from 'react';
+import { SlipPadContent, generateSlipPadContent } from '../../lib/slippad-service';
+import { ScreenScanResult } from '../../lib/screen-scanner';
+import { HandwritingCanvas } from './HandwritingCanvas';
+import { SlipPadCanvas2D } from './SlipPadCanvas2D';
+import { GlassRevealLaava } from '../ui/liquid-glass-logo-reveal';
 import type { SlipPadEvent } from '../../lib/drawing-engine/protocol';
-import { RotateCcw, Play, Pause, X, Pin } from 'lucide-react';
+import { RotateCcw, Copy, Check, Pin, X } from 'lucide-react';
 
 export interface LaavaSlipPadProps {
   visible: boolean;
   dockPosition?: { x: number; y: number };
+  prompt?: string;
+  screenContext?: Partial<ScreenScanResult>;
   events?: SlipPadEvent[];
   title?: string;
   onClose: () => void;
@@ -16,25 +21,80 @@ export interface LaavaSlipPadProps {
 export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
   visible,
   dockPosition = { x: 800, y: 400 },
-  events = REFERENCE_NEURAL_NET_EVENTS,
+  prompt,
+  screenContext,
+  events,
   title,
   onClose,
   onPinChange,
 }) => {
-  const [key, setKey] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const [content, setContent] = useState<SlipPadContent | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
-  const [, setTimings] = useState<OpTimingMeasurement[]>([]);
+  const [copied, setCopied] = useState(false);
+  const activeReqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const lastPromptRef = useRef<string | undefined>(undefined);
 
-  if (!visible) return null;
+  // Trigger dynamic generation when pad becomes visible or prompt changes
+  useEffect(() => {
+    if (!visible) return;
+    if (events) return; // If pre-compiled events are supplied, use them directly
 
-  const handleReplay = () => {
-    setKey((prev) => prev + 1);
-    setPlaying(true);
+    // Only regenerate if prompt changed or we have no content
+    if (content && prompt === lastPromptRef.current) return;
+    lastPromptRef.current = prompt;
+
+    if (abortRef.current) abortRef.current.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+    const reqId = ++activeReqRef.current;
+    setIsGenerating(true);
+
+    generateSlipPadContent(screenContext || {}, prompt, ac.signal)
+      .then((res) => {
+        if (reqId === activeReqRef.current) {
+          setContent(res);
+          setIsGenerating(false);
+        }
+      })
+      .catch((err) => {
+        if (err?.name === 'AbortError') return;
+        console.error('Failed to generate SlipPad note:', err);
+        setIsGenerating(false);
+      });
+
+    return () => {
+      ac.abort();
+    };
+  }, [visible, prompt, events, screenContext]);
+
+  if (!visible && !content) return null;
+
+  const handleRegenerate = async () => {
+    if (events) return;
+    setIsGenerating(true);
+    try {
+      const fresh = await generateSlipPadContent(screenContext || {}, prompt);
+      setContent(fresh);
+    } catch (err) {
+      console.error('Failed to regenerate SlipPad note:', err);
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
-  const handleTogglePlay = () => {
-    setPlaying((prev) => !prev);
+  const handleCopyMarkdown = () => {
+    if (!content) return;
+    const text = `# ${content.title}
+*${content.subtitle}*
+
+## Key Notes
+${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
+`;
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const handleTogglePin = () => {
@@ -43,16 +103,21 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
     onPinChange?.(next);
   };
 
-  // Position adjacent to the companion chat palette or docked position
+  // Card shell dimensions matching reference storyboard
   const padWidth = 680;
-  const padHeight = 440;
+  const padHeight = 520;
   const screenW = typeof window !== 'undefined' ? window.innerWidth : 1440;
   const screenH = typeof window !== 'undefined' ? window.innerHeight : 900;
 
   const targetX = Math.max(24, Math.min(screenW - padWidth - 24, dockPosition.x > screenW / 2 ? 32 : screenW - padWidth - 32));
   const targetY = Math.max(24, Math.min(screenH - padHeight - 24, (screenH - padHeight) / 2));
 
-  const sceneTitle = title || events.find((e) => e.t === 'scene.begin')?.title || 'neural network';
+  const displayTitle =
+    title ||
+    content?.title ||
+    prompt ||
+    (events ? events.find((e) => e.t === 'scene.begin')?.title : null) ||
+    'neural network';
 
   return (
     <div
@@ -69,7 +134,7 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
       }}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* ── Exact Reference Storyboard Card Shell ── */}
+      {/* ── Exact Reference Storyboard Card Shell (12px radius, clean chrome, static shadow) ── */}
       <div className="relative w-full h-full rounded-xl bg-white border border-black/10 shadow-[0_16px_48px_rgba(0,0,0,0.12),0_4px_16px_rgba(0,0,0,0.04)] flex flex-col overflow-hidden">
         {/* Top Window Bar (Chrome) */}
         <div className="h-9 px-3.5 flex items-center justify-between border-b border-black/[0.06] bg-[#FAFAFA] select-none shrink-0">
@@ -87,31 +152,33 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
           </div>
 
           {/* Center: Subtle Title */}
-          <span className="text-xs font-sans text-neutral-400 font-medium tracking-wide">
-            {sceneTitle}
+          <span className="text-xs font-sans text-neutral-400 font-medium tracking-wide capitalize truncate max-w-[360px]">
+            {displayTitle}
           </span>
 
-          {/* Right: Actions (Play/Pause, Replay, Pin) */}
-          <div className="flex items-center gap-1.5 text-neutral-500">
+          {/* Right: Actions (Redraw, Copy Markdown, Pin) */}
+          <div className="flex items-center gap-1 text-neutral-500">
             <button
-              onClick={handleTogglePlay}
-              title={playing ? 'Pause drawing' : 'Resume drawing'}
-              className="p-1 rounded hover:bg-black/5 hover:text-black transition cursor-pointer"
+              onClick={handleRegenerate}
+              disabled={isGenerating}
+              title="Redraw Notes & Diagram"
+              className="p-1 rounded hover:bg-black/5 hover:text-black transition cursor-pointer disabled:opacity-30"
             >
-              {!playing ? <Play className="w-3 h-3 text-blue-600" /> : <Pause className="w-3 h-3" />}
+              <RotateCcw className={`w-3 h-3 ${isGenerating ? 'animate-spin' : ''}`} />
             </button>
 
             <button
-              onClick={handleReplay}
-              title="Replay storyboard"
-              className="p-1 rounded hover:bg-black/5 hover:text-black transition cursor-pointer"
+              onClick={handleCopyMarkdown}
+              disabled={!content}
+              title="Copy as Markdown"
+              className="p-1 rounded hover:bg-black/5 hover:text-black transition cursor-pointer disabled:opacity-30"
             >
-              <RotateCcw className="w-3 h-3" />
+              {copied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
             </button>
 
             <button
               onClick={handleTogglePin}
-              title={isPinned ? 'Unpin' : 'Pin to screen'}
+              title={isPinned ? 'Unpin from screen' : 'Pin to screen'}
               className={`p-1 rounded transition cursor-pointer ${
                 isPinned ? 'bg-black text-white' : 'hover:bg-black/5 hover:text-black'
               }`}
@@ -121,14 +188,40 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
           </div>
         </div>
 
-        {/* Live Vector SVG SlipPad Canvas */}
-        <div className="flex-1 w-full h-full overflow-hidden relative bg-white">
-          <SlipPadCanvas2D
-            key={key}
-            events={events}
-            autoPlay={playing}
-            onOpTimings={(t) => setTimings(t)}
-          />
+        {/* ── Card Content Body: Dynamic Notes & Drawing ── */}
+        <div className="flex-1 w-full h-full overflow-hidden relative bg-white flex flex-col">
+          {isGenerating ? (
+            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center select-none bg-white">
+              <div className="w-36 h-36 flex items-center justify-center overflow-hidden relative">
+                <GlassRevealLaava
+                  className="w-full h-full"
+                  tileSize={120}
+                  background="#ffffff"
+                  logoColor="#000000"
+                  loop={true}
+                  speed={1}
+                />
+              </div>
+              <p className="text-sm font-medium text-[#1D1D1D] mt-2">
+                Sketching visual note...
+              </p>
+              <span className="text-xs text-[#9CA3AF] mt-0.5">
+                Computing coordinates, derivations & notes
+              </span>
+            </div>
+          ) : events ? (
+            /* Pure Vector Event Engine (when protocol events supplied) */
+            <SlipPadCanvas2D
+              events={events}
+              autoPlay={true}
+            />
+          ) : content ? (
+            /* Dynamic Note & Diagram Canvas (benzene, math, physics, code, etc.) */
+            <HandwritingCanvas
+              content={content}
+              autoPlay={true}
+            />
+          ) : null}
         </div>
       </div>
     </div>

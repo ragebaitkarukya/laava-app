@@ -28,7 +28,7 @@ import { agentLine, useAgentJobs } from '../agents/useAgents';
 import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surface';
 import { useDraggable } from '../ui/useDraggable';
 import { scanScreenContext, ScreenScanResult } from '../../lib/screen-scanner';
-import { isDesktopShell, captureScreen, onSummon, trackHitRegions } from '../../lib/desktop-shell';
+import { isDesktopShell, captureScreen, onSummon } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
   companionName?: string;
@@ -72,18 +72,6 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
     setEverOpened(true);
     dispatch({ type: 'open' });
     setFocusRequest((n) => n + 1);
-  }, []);
-
-  // Desktop shell: the page is a transparent overlay on the real screen. Tell the shell where
-  // our surfaces are (clicks pass through everywhere else), and open on the global shortcut.
-  useEffect(() => {
-    if (!isDesktopShell) return;
-    document.documentElement.classList.add('laava-desktop');
-    const stopTracking = trackHitRegions();
-    return () => {
-      stopTracking();
-      document.documentElement.classList.remove('laava-desktop');
-    };
   }, []);
 
   // Pre-cache the (simulated) desktop image for ambient screen context (browser preview only).

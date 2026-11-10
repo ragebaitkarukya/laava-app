@@ -99,6 +99,11 @@ export async function openInBrowser(url: string): Promise<'chrome' | 'default'> 
 /** What counts as "the UI" for mouse input: every visible element matching this. */
 const SURFACES = '[data-testid="desktop-mascot"], [data-hit-region], .laava-surface';
 const POLL_MS = 120;
+/**
+ * The shell is told at least this often, even when nothing moved: it shows the
+ * overlay window only while it keeps hearing from the page (see lib.rs).
+ */
+const HEARTBEAT_MS = 1000;
 /** Extra pixels around each surface, so the pointer is caught just before it arrives. */
 const MARGIN = 6;
 
@@ -117,19 +122,22 @@ function visibleRegions(): Region[] {
 }
 
 /**
- * Keeps the shell informed of where the UI is. While a mouse button is held
- * the whole window counts as UI, so a drag that outruns its surface is not
- * dropped half-way. Returns a function that stops tracking.
+ * Keeps the shell informed of where the UI is, and that the page is alive.
+ * While a mouse button is held the whole window counts as UI, so a drag that
+ * outruns its surface is not dropped half-way. Returns a function that stops
+ * tracking.
  */
 export function trackHitRegions(): () => void {
   if (!isDesktopShell) return () => {};
   let last = '';
+  let lastSentAt = 0;
   let pressed = false;
   const report = () => {
     const regions: Region[] = pressed ? [[0, 0, window.innerWidth, window.innerHeight]] : visibleRegions();
     const key = JSON.stringify(regions);
-    if (key === last) return;
+    if (key === last && performance.now() - lastSentAt < HEARTBEAT_MS) return;
     last = key;
+    lastSentAt = performance.now();
     void invoke('set_hit_regions', { regions }).catch(() => {});
   };
   const down = () => {

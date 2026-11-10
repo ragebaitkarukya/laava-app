@@ -6,6 +6,11 @@
 //! reports the rectangles its surfaces occupy, and a small loop here turns
 //! click-through off only while the cursor is over one of them.
 //!
+//! The window covers the whole screen and sits above everything, so it is
+//! shown only while the page keeps reporting. If the page stops (it failed to
+//! load, crashed, or shows an error page) the window is hidden: whatever is
+//! wrong with the page, it cannot cover the user's screen.
+//!
 //! Also here: the global summon shortcut (Alt+Space), a real screenshot of the
 //! primary monitor for "look at my screen" questions, and a tray icon.
 //!
@@ -15,7 +20,7 @@
 //! `capabilities/default.json`.
 
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 use tauri::menu::{Menu, MenuItem};
@@ -29,13 +34,23 @@ const SUMMON_EVENT: &str = "laava://summon";
 /// Screenshots are scaled down to this width: enough for a model to read a screen, small enough to send.
 const SCREENSHOT_MAX_WIDTH: u32 = 1600;
 
-/// Where the UI is, as `[x, y, width, height]` in CSS pixels relative to the window.
+/// The page reports at least once a second (see `trackHitRegions`); silent for this long, it is taken to be gone.
+const PAGE_SILENCE_LIMIT: Duration = Duration::from_secs(4);
+
+/// What the page last reported: where the UI is, as `[x, y, width, height]` in CSS pixels
+/// relative to the window, and when it said so (`None` until its first report).
 #[derive(Default)]
-struct HitRegions(Mutex<Vec<[f64; 4]>>);
+struct PageReport {
+  regions: Vec<[f64; 4]>,
+  at: Option<Instant>,
+}
+
+#[derive(Default)]
+struct HitRegions(Mutex<PageReport>);
 
 #[tauri::command]
 fn set_hit_regions(regions: Vec<[f64; 4]>, state: tauri::State<HitRegions>) {
-  *state.0.lock().unwrap() = regions;
+  *state.0.lock().unwrap() = PageReport { regions, at: Some(Instant::now()) };
 }
 
 /// A JPEG of the primary monitor as a data URL.
@@ -111,8 +126,8 @@ pub fn run() {
         window.set_position(PhysicalPosition::new(origin.x, origin.y))?;
         window.set_size(PhysicalSize::new(size.width, size.height.saturating_sub(1)))?;
       }
+      // Not shown yet: the loop below shows it once the page reports in.
       window.set_ignore_cursor_events(true)?;
-      window.show()?;
 
       match app.global_shortcut().register(Shortcut::new(Some(Modifiers::ALT), Code::Space)) {
         Ok(()) => log::info!("Alt+Space registered"),
@@ -133,13 +148,30 @@ pub fn run() {
       }
       tray.build(app)?;
 
-      // Click-through: accept the mouse only while it is over one of the page's surfaces.
+      // Show the window only while the page is alive, and accept the mouse only while it is
+      // over one of the page's surfaces.
       let handle = app.handle().clone();
       std::thread::spawn(move || {
+        let mut shown = false;
         let mut ignoring = true;
         loop {
           std::thread::sleep(Duration::from_millis(30));
           let Some(window) = handle.get_webview_window(WINDOW) else { break };
+
+          let alive = handle.state::<HitRegions>().0.lock().unwrap().at.is_some_and(|at| at.elapsed() < PAGE_SILENCE_LIMIT);
+          if alive != shown {
+            shown = alive;
+            if alive {
+              let _ = window.show();
+            } else {
+              log::warn!("the page stopped reporting; hiding the overlay until it is back");
+              let _ = window.hide();
+            }
+          }
+          if !shown {
+            continue;
+          }
+
           let (Ok(cursor), Ok(origin), Ok(scale)) = (window.cursor_position(), window.outer_position(), window.scale_factor()) else { continue };
           let x = (cursor.x - origin.x as f64) / scale;
           let y = (cursor.y - origin.y as f64) / scale;
@@ -148,6 +180,7 @@ pub fn run() {
             .0
             .lock()
             .unwrap()
+            .regions
             .iter()
             .any(|r| x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]);
           if over_ui == ignoring {

@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AskLaava — On-Screen Companion</title>
+    <script>
+      // On the desktop this page is a see-through overlay across the whole screen. Say so before
+      // anything else loads, and never take it back: the page must stay see-through there even if
+      // the app fails to start or stops working (its own background would otherwise cover the screen).
+      if ('__TAURI_INTERNALS__' in window) document.documentElement.classList.add('laava-desktop');
+    </script>
     <link rel="icon" type="image/svg+xml" href="/logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

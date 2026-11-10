@@ -4,6 +4,7 @@ import { LaavaAuthScreen } from './components/auth/LaavaAuthScreen';
 import { SetupLaavaScreen } from './components/setup/SetupLaavaScreen';
 import { DesktopCompanion } from './components/desktop/DesktopCompanion';
 import { isDesktopShell } from './lib/desktop-shell';
+import { CrashGuard } from './components/ui/CrashGuard';
 
 type AppPhase = 'preloader' | 'auth' | 'setup' | 'mascot';
 
@@ -77,12 +78,14 @@ export function App() {
       )}
 
       {phase === 'mascot' && (
-        <DesktopCompanion
-          companionName={companionConfig.companionName}
-          summonKey={companionConfig.keybind}
-          userName={companionConfig.userName}
-          userContext={companionConfig.userContext}
-        />
+        <CrashGuard>
+          <DesktopCompanion
+            companionName={companionConfig.companionName}
+            summonKey={companionConfig.keybind}
+            userName={companionConfig.userName}
+            userContext={companionConfig.userContext}
+          />
+        </CrashGuard>
       )}
     </div>
   );

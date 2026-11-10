@@ -33,13 +33,13 @@ describe('LessonController', () => {
     const { stream, runs } = fakeStream();
     const c = new LessonController(stream);
     const seen: string[] = [];
-    c.subscribe(() => seen.push(`${c.getSnapshot().status}:${c.getSnapshot().events?.length ?? 0}`));
+    c.subscribe(() => seen.push(`${c.getSnapshot().status}:${c.getSnapshot().cards[0]?.events.length ?? 0}`));
 
     ask(c, 'draw a box');
-    expect(c.getSnapshot()).toMatchObject({ id: 1, status: 'running', question: 'draw a box', events: null });
+    expect(c.getSnapshot()).toMatchObject({ id: 1, status: 'running', question: 'draw a box', cards: [] });
     SCENE.forEach((e) => runs[0].onEvent(e));
     expect(c.getSnapshot()).toMatchObject({ status: 'drawing', title: 'Box' });
-    expect(c.getSnapshot().events).toHaveLength(3);
+    expect(c.getSnapshot().cards[0].events).toHaveLength(3);
     runs[0].finish(result('drew'));
     await tick();
     expect(c.getSnapshot().status).toBe('done');
@@ -58,7 +58,7 @@ describe('LessonController', () => {
     runs[1].finish(result('declined'));
     await tick();
     expect(c.getSnapshot()).toMatchObject({ id: 2, status: 'declined', error: null });
-    expect(c.getSnapshot().events).toHaveLength(3);
+    expect(c.getSnapshot().cards[0].events).toHaveLength(3);
   });
 
   it('reports a safe failure message when no model produced a sketch', async () => {
@@ -86,7 +86,7 @@ describe('LessonController', () => {
     SCENE.forEach((e) => runs[0].onEvent(e));
     runs[0].finish(result('drew'));
     await tick();
-    expect(c.getSnapshot()).toMatchObject({ id: 2, status: 'running', events: null });
+    expect(c.getSnapshot()).toMatchObject({ id: 2, status: 'running', cards: [] });
   });
 
   it('cancel stops the lesson but keeps what was drawn', () => {
@@ -97,7 +97,7 @@ describe('LessonController', () => {
     c.cancel();
     expect(runs[0].signal?.aborted).toBe(true);
     expect(c.getSnapshot().status).toBe('cancelled');
-    expect(c.getSnapshot().events).toHaveLength(3);
+    expect(c.getSnapshot().cards[0].events).toHaveLength(3);
   });
 
   it('a greeting starts no request and leaves a sketch in progress alone', () => {
@@ -130,5 +130,16 @@ describe('LessonController', () => {
     c.retry();
     expect(runs).toHaveLength(2);
     expect(c.getSnapshot()).toMatchObject({ id: 2, status: 'running', question: 'draw a box', error: null });
+  });
+
+  it('groups events into cards by scene, in arrival order', () => {
+    const { stream, runs } = fakeStream();
+    const c = new LessonController(stream);
+    ask(c, 'compare two reactions');
+    const second = SCENE.map((e) => ({ ...e, scene: 'card-2', ...(e.t === 'scene.begin' ? { title: 'Two' } : {}) })) as SlipPadEvent[];
+    [...SCENE.map((e) => ({ ...e, scene: 'card-1' }) as SlipPadEvent), ...second].forEach((e) => runs[0].onEvent(e));
+    const cards = c.getSnapshot().cards;
+    expect(cards.map((k) => [k.scene, k.title, k.events.length])).toEqual([['card-1', 'Box', 3], ['card-2', 'Two', 3]]);
+    expect(c.getSnapshot().title).toBe('Box');
   });
 });

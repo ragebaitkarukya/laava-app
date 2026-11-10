@@ -21,17 +21,24 @@ export interface LessonSnapshot {
   id: number;
   status: LessonStatus;
   question: string;
-  /** The scene title once the model has sent one. */
+  /** The first card's title once the model has sent one. */
   title: string | null;
-  /** Events on the card (the latest lesson that drew anything). */
-  events: readonly SlipPadEvent[] | null;
+  /** The cards on screen (from the latest lesson that drew anything), each with its own events. */
+  cards: readonly LessonCard[];
   /** Safe, user-facing message when status is 'failed'. */
   error: string | null;
 }
 
+export interface LessonCard {
+  /** Scene id from the compiler (card-1, card-2...). */
+  scene: string;
+  title: string;
+  events: readonly SlipPadEvent[];
+}
+
 const PUBLISH_ON = new Set<SlipPadEvent['t']>(['group.commit', 'chips.add', 'scene.end']);
 
-const INITIAL: LessonSnapshot = { id: 0, status: 'idle', question: '', title: null, events: null, error: null };
+const INITIAL: LessonSnapshot = { id: 0, status: 'idle', question: '', title: null, cards: [], error: null };
 
 export class LessonController {
   private snapshot: LessonSnapshot = INITIAL;
@@ -66,7 +73,7 @@ export class LessonController {
     const id = this.snapshot.id + 1;
     this.update({ id, status: 'running', question, title: null, error: null });
 
-    const buffer: SlipPadEvent[] = [];
+    const cards: { scene: string; title: string; events: SlipPadEvent[] }[] = [];
     const current = () => this.snapshot.id === id && !controller.signal.aborted;
 
     this.stream(history, {
@@ -74,9 +81,14 @@ export class LessonController {
       intent,
       onEvent: (event) => {
         if (!current()) return;
-        buffer.push(event);
-        if (event.t === 'scene.begin') this.update({ title: event.title });
-        if (PUBLISH_ON.has(event.t)) this.update({ status: 'drawing', events: [...buffer] });
+        let card = cards.find((c) => c.scene === event.scene);
+        if (!card) {
+          card = { scene: event.scene, title: event.t === 'scene.begin' ? event.title : '', events: [] };
+          cards.push(card);
+        }
+        card.events.push(event);
+        if (event.t === 'scene.begin' && this.snapshot.title === null) this.update({ title: event.title });
+        if (PUBLISH_ON.has(event.t)) this.update({ status: 'drawing', cards: cards.map((c) => ({ ...c, events: [...c.events] })) });
       },
     })
       .then((result: LessonResult) => {

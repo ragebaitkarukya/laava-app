@@ -148,6 +148,7 @@ ${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
   return (
     <div
       ref={drag.elementRef}
+      data-hit-region
       className={`fixed z-50 select-none duration-200 ease-[var(--laava-ease-out)] ${drag.dragging ? 'transition-[opacity,transform,visibility]' : 'transition-[opacity,transform,visibility,left,top]'} ${
         visible ? 'visible translate-y-0 scale-100 opacity-100' : 'invisible translate-y-2 scale-[0.98] opacity-0'
       }`}

@@ -50,6 +50,13 @@
   --ring: 240 5% 84%;
 }
 
+/* Desktop shell: the window is a transparent overlay; the user's own screen is the background. */
+html.laava-desktop,
+html.laava-desktop body,
+html.laava-desktop #root {
+  background: transparent !important;
+}
+
 body {
   margin: 0;
   padding: 0;

@@ -21,6 +21,7 @@ import { useLesson } from '../notepad/useLesson';
 import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surface';
 import { useDraggable } from '../ui/useDraggable';
 import { scanScreenContext, ScreenScanResult } from '../../lib/screen-scanner';
+import { isDesktopShell, captureScreen, onSummon, trackHitRegions } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
   companionName?: string;
@@ -65,8 +66,21 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
     setFocusRequest((n) => n + 1);
   }, []);
 
-  // Pre-cache the (simulated) desktop image for ambient screen context.
+  // Desktop shell: the page is a transparent overlay on the real screen. Tell the shell where
+  // our surfaces are (clicks pass through everywhere else), and open on the global shortcut.
   useEffect(() => {
+    if (!isDesktopShell) return;
+    document.documentElement.classList.add('laava-desktop');
+    const stopTracking = trackHitRegions();
+    return () => {
+      stopTracking();
+      document.documentElement.classList.remove('laava-desktop');
+    };
+  }, []);
+
+  // Pre-cache the (simulated) desktop image for ambient screen context (browser preview only).
+  useEffect(() => {
+    if (isDesktopShell) return;
     let cancelled = false;
     fetch('/desktop-wallpaper.jpg')
       .then((res) => res.blob())
@@ -82,7 +96,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
       cancelled = true;
     };
   }, []);
-  const handleCaptureScreen = useCallback(async () => screenSnapshotRef.current, []);
+  // On the desktop this is a real screenshot, taken when the question is asked; in the browser preview, the stand-in image.
+  const handleCaptureScreen = useCallback(async () => (isDesktopShell ? captureScreen() : screenSnapshotRef.current), []);
 
   // Live lesson: lesson updates re-render only the card and the job status;
   // this host listens just to open the card when a new lesson starts drawing.
@@ -148,7 +163,13 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    // From outside the page (system-wide shortcut, tray): put the panel away only if the user was
+    // already in it; if they were working in another app, bring it to them (open, or just focus it).
+    const stopSummon = onSummon((hadFocus) => (surface === 'expanded' && hadFocus ? dispatch({ type: 'toggle' }) : openPanel()));
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      stopSummon();
+    };
   }, [surface, openPanel, setCardOpen]);
 
   const cardCount = Math.max(1, lessonState.cards.length);
@@ -157,11 +178,13 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
 
   return (
     <div className="relative h-screen w-screen select-none overflow-hidden bg-transparent">
-      {/* Simulated user desktop (preview) */}
-      <div
-        className="pointer-events-none absolute inset-0 select-none bg-cover bg-center brightness-95"
-        style={{ backgroundImage: `url('/desktop-wallpaper.jpg')` }}
-      />
+      {/* Simulated user desktop (browser preview only; on the desktop the real screen shows through) */}
+      {!isDesktopShell && (
+        <div
+          className="pointer-events-none absolute inset-0 select-none bg-cover bg-center brightness-95"
+          style={{ backgroundImage: `url('/desktop-wallpaper.jpg')` }}
+        />
+      )}
 
       <DesktopFloatingMascot
         companionName={companionName}
@@ -190,6 +213,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
       {everOpened && (
         <div
           ref={panel.elementRef}
+          data-hit-region
           className={`fixed z-40 transition-[opacity,transform] duration-200 ease-[var(--laava-ease-out)] ${
             panelVisible ? 'visible scale-100 opacity-100' : 'invisible scale-[0.98] opacity-0'
           }`}

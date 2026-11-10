@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "ask-laava",
+  "productName": "AskLaava",
   "version": "0.1.0",
-  "identifier": "com.tauri.dev",
+  "identifier": "com.asklaava.desktop",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -12,11 +12,17 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "AskLaava",
         "width": 800,
         "height": 600,
-        "resizable": true,
-        "fullscreen": false
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "visible": false
       }
     ],
     "security": {

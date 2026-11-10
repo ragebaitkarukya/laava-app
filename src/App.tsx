@@ -3,12 +3,15 @@ import { LaavaHeroPreloader } from './components/hero/LaavaHeroPreloader';
 import { LaavaAuthScreen } from './components/auth/LaavaAuthScreen';
 import { SetupLaavaScreen } from './components/setup/SetupLaavaScreen';
 import { DesktopCompanion } from './components/desktop/DesktopCompanion';
+import { isDesktopShell } from './lib/desktop-shell';
 
 type AppPhase = 'preloader' | 'auth' | 'setup' | 'mascot';
 
 export function App() {
   const [phase, setPhase] = useState<AppPhase>(() => {
     try {
+      // On the real desktop the app is the companion overlay: no landing page, sign-in or setup screens over the user's work.
+      if (isDesktopShell) return 'mascot';
       const urlParams = new URLSearchParams(window.location.search);
       const forced = urlParams.get('phase') as AppPhase;
       if (forced && ['preloader', 'auth', 'setup', 'mascot'].includes(forced)) {

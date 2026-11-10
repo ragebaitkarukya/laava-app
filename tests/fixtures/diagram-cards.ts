@@ -39,7 +39,7 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'title', text: 'Supply and demand' },
     { t: 'card', kind: 'plot', x: { label: 'Quantity', min: 0, max: 10 }, y: { label: 'Price', min: 0, max: 10 }, series: [
       { id: 'd', expr: '9 - 0.8x', text: 'Demand', tone: 'main' }, { id: 's', expr: '1 + 0.8x', text: 'Supply', tone: 'output' },
-    ], marks: [{ id: 'eq', x: 5, y: 5, text: 'Equilibrium' }], guides: [{ id: 'p', y: 5, text: 'P* = 5' }] },
+    ], marks: [{ id: 'eq', series: 'd', cross: 's', text: 'Equilibrium' }], guides: [{ id: 'p', y: 5, text: 'P* = 5' }] },
     { t: 'step', show: ['d'], say: 'Demand falls as price rises.' },
     { t: 'step', show: ['s'], say: 'Supply rises with price.' },
     { t: 'step', show: ['eq', 'p'], say: 'They meet at the equilibrium price.' },

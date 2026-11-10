@@ -47,7 +47,11 @@ export const PlotSchema = z.object({
     .array(z.object({ id, expr: z.string().max(120).optional(), points: z.array(point).max(60).optional(), text: z.string().max(30).optional(), tone: tone.default('main') }))
     .min(1)
     .max(4),
-  marks: z.array(z.object({ id, x: z.number().finite(), y: z.number().finite().optional(), series: id.optional(), text: z.string().max(30) })).max(6).default([]),
+  /** A mark sits at (x, y), on `series` at x, or where `series` crosses `cross` (solved by the engine). */
+  marks: z
+    .array(z.object({ id, x: z.number().finite().optional(), y: z.number().finite().optional(), series: id.optional(), cross: id.optional(), text: z.string().max(30) }))
+    .max(6)
+    .default([]),
   guides: z.array(z.object({ id, x: z.number().finite().optional(), y: z.number().finite().optional(), text: z.string().max(30).optional() })).max(4).default([]),
   area: z.object({ id: id.default('area'), series: id, from: z.number().finite(), to: z.number().finite(), text: z.string().max(30).optional() }).optional(),
 });

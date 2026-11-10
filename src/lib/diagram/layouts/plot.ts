@@ -234,17 +234,14 @@ export function layoutPlot(card: Plot, sketch: Sketch): void {
     }
   }
 
-  // Marked points; a mark on a series takes its y from the curve.
+  // Marked points: at (x, y), on a series at x, or where two series cross (solved here, not by the model).
   for (const m of card.marks) {
-    let y = m.y;
-    if (y === undefined) {
-      const pts = samples.get(m.series ?? series[0].id);
-      const nearest = pts?.reduce((best, p) => (Math.abs(p[0] - m.x) < Math.abs(best[0] - m.x) ? p : best));
-      y = nearest?.[1];
-    }
-    if (y === undefined || !Number.isFinite(y) || m.x < x0 || m.x > x1 || y < y0 || y > y1) continue;
-    const [px, py] = [X(m.x), Y(y)];
-    sketch.part(m.id, [], ['axes', ...(m.series ? [m.series] : [])]);
+    const point = resolveMark(m, samples, series[0].id);
+    if (!point) continue;
+    const [mx, my] = point;
+    if (mx < x0 || mx > x1 || my < y0 || my > y1) continue;
+    const [px, py] = [X(mx), Y(my)];
+    sketch.part(m.id, [], ['axes', ...(m.series ? [m.series] : []), ...(m.cross ? [m.cross] : [])]);
     sketch.add(m.id, { kind: 'ellipse', cx: px, cy: py, rx: 4, ry: 4, role: INK, fill: true });
     labels.place(sketch, m.id, formatScience(m.text), FONT.note, [
       { x: px + 9, y: py - 9, anchor: 'start' },
@@ -255,4 +252,51 @@ export function layoutPlot(card: Plot, sketch: Sketch): void {
       { x: px, y: py + 26, anchor: 'middle' },
     ]);
   }
+}
+
+/** y on a sampled series at x, by linear interpolation; NaN outside its range. */
+function yAt(pts: Pt[], x: number): number {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [a, b] = [pts[i], pts[i + 1]];
+    if (x >= a[0] && x <= b[0]) return a[0] === b[0] ? a[1] : a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+  }
+  return NaN;
+}
+
+/** Where a mark goes, in data units; for `cross`, the crossing nearest the given x (or the first). */
+export function resolveMark(
+  m: { x?: number; y?: number; series?: string; cross?: string },
+  samples: Map<string, Pt[]>,
+  fallbackSeries: string
+): Pt | null {
+  const a = samples.get(m.series ?? fallbackSeries);
+  if (m.cross) {
+    const b = samples.get(m.cross);
+    if (!a || !b) return null;
+    const diff = (x: number) => yAt(a, x) - yAt(b, x);
+    const xs = a.map((p) => p[0]);
+    const roots: number[] = [];
+    for (let i = 0; i < xs.length - 1; i++) {
+      let [lo, hi] = [xs[i], xs[i + 1]];
+      let [dlo, dhi] = [diff(lo), diff(hi)];
+      if (!Number.isFinite(dlo) || !Number.isFinite(dhi)) continue;
+      if (dlo === 0) roots.push(lo);
+      if (dlo * dhi >= 0) continue;
+      for (let k = 0; k < 50; k++) {
+        const mid = (lo + hi) / 2;
+        const dm = diff(mid);
+        if (dlo * dm <= 0) [hi, dhi] = [mid, dm];
+        else [lo, dlo] = [mid, dm];
+      }
+      roots.push((lo + hi) / 2);
+    }
+    if (!roots.length) return null;
+    const x = m.x === undefined ? roots[0] : roots.reduce((best, r) => (Math.abs(r - m.x!) < Math.abs(best - m.x!) ? r : best));
+    return [x, yAt(a, x)];
+  }
+  if (m.x === undefined) return null;
+  if (m.y !== undefined) return [m.x, m.y];
+  if (!a) return null;
+  const y = yAt(a, m.x);
+  return Number.isFinite(y) ? [m.x, y] : null;
 }

@@ -59,12 +59,19 @@ export class DiagramStream {
   }
 }
 
-/** JSON.parse, retried once after fixing slips models make: curly quotes and trailing commas. */
+/**
+ * JSON.parse, then (only if that fails) retried after fixing slips models
+ * make: curly quotes, trailing commas, and a stray quote after an array
+ * (`"D":[0,-2]"}` was emitted the same way by two different models).
+ */
 export function parseLenient(line: string): unknown {
   try {
     return JSON.parse(line);
   } catch (err) {
-    const repaired = line.replace(/[“”]/g, '"').replace(/,\s*([}\]])/g, '$1');
+    const repaired = line
+      .replace(/[“”]/g, '"')
+      .replace(/,\s*([}\]])/g, '$1')
+      .replace(/\]"(?=\s*[,}\]])/g, ']');
     if (repaired === line) throw err;
     return JSON.parse(repaired);
   }

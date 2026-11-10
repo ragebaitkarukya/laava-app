@@ -196,6 +196,7 @@ describe('lenient JSON', () => {
   it('repairs trailing commas and curly quotes, and still rejects real garbage', () => {
     expect(parseLenient('{"a":[1,2,],}')).toEqual({ a: [1, 2] });
     expect(parseLenient('{“a”:1}')).toEqual({ a: 1 });
+    expect(parseLenient('{"p":{"D":[0,-2]"},"s":[1]}')).toEqual({ p: { D: [0, -2] }, s: [1] });
     expect(() => parseLenient('{"a":')).toThrow();
   });
 });

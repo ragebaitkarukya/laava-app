@@ -269,7 +269,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         onScroll={handleScroll}
         aria-label="Conversation"
         role="region"
-        className={`flex flex-1 flex-col overflow-y-auto px-4 py-4 ${hasMessages ? '' : 'laava-dots'}`}
+        className="laava-dots flex flex-1 flex-col overflow-y-auto px-4 py-4"
       >
         <div ref={contentRef} className="flex min-h-full shrink-0 flex-col gap-3">
         {!hasMessages && (

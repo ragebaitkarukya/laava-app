@@ -7,9 +7,11 @@
   --laava-panel: #17181b;
   --laava-panel-raised: #202126;
   --laava-bubble-assistant: #292b30;
-  --laava-bubble-user: #a9bdff;
-  --laava-bubble-user-top: #d3ddff;
+  --laava-bubble-user: #e6e8ee;
+  --laava-bubble-user-top: #ffffff;
   --laava-bubble-user-ink: #12141a;
+  --laava-orb: #a9bdff;
+  --laava-orb-top: #d3ddff;
   --laava-text: #f3f4f6;
   --laava-muted: #a6a9b1;
   --laava-border: rgb(255 255 255 / 9%);
@@ -42,9 +44,11 @@
   --laava-panel: #ffffff;
   --laava-panel-raised: #f4f4f6;
   --laava-bubble-assistant: #f1f1f4;
-  --laava-bubble-user: #a9bdff;
-  --laava-bubble-user-top: #d3ddff;
-  --laava-bubble-user-ink: #12141a;
+  --laava-bubble-user: #4f5bd5;
+  --laava-bubble-user-top: #6a75e6;
+  --laava-bubble-user-ink: #ffffff;
+  --laava-orb: #a9bdff;
+  --laava-orb-top: #d3ddff;
   --laava-text: #1b1c20;
   --laava-muted: #62656e;
   --laava-border: rgb(0 0 0 / 9%);
@@ -69,10 +73,11 @@
   outline-offset: 2px;
 }
 
-/* Low-contrast dot texture for empty space only (never behind dense text). */
+/* Low-contrast dot texture behind the whole conversation; it scrolls with the messages, whose bubbles are opaque. */
 .laava-dots {
   background-image: radial-gradient(var(--laava-dots) 1px, transparent 1px);
   background-size: 14px 14px;
+  background-attachment: local;
 }
 
 .laava-visually-hidden {

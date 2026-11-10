@@ -10,11 +10,9 @@ import React, { useState } from 'react';
 import { Check, AlertCircle, PenLine, Square, X, RotateCcw, PanelTopOpen } from 'lucide-react';
 import type { LessonController } from '../../lib/lesson-controller';
 import { useLesson } from '../notepad/useLesson';
+import { actionButton } from './jobCardStyles';
 
 const VISIBLE = new Set(['running', 'drawing', 'done', 'failed', 'cancelled']);
-
-const actionButton =
-  'inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--laava-border-strong)] px-3 text-[12px] font-medium text-[var(--laava-text)] transition-colors duration-150 hover:bg-[var(--laava-panel)]';
 
 export const LessonJobCard: React.FC<{ lesson: LessonController; onShowCard: () => void }> = ({ lesson, onShowCard }) => {
   const { id, status, title, question, error } = useLesson(lesson);

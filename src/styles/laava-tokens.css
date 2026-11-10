@@ -145,6 +145,47 @@
   animation: laava-indeterminate 1.4s var(--laava-ease-out) infinite;
 }
 
+/*
+ * Something arriving (a job card, a new status line, a log row, a notification)
+ * fades up a few pixels. A transition rather than a keyframe animation, so one
+ * that is interrupted retargets instead of restarting.
+ */
+.laava-enter {
+  transition:
+    opacity 180ms var(--laava-ease-out),
+    transform 180ms var(--laava-ease-out);
+}
+@starting-style {
+  .laava-enter {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+/* Leaving is quicker than arriving. */
+.laava-enter[data-leaving='true'] {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition-duration: 140ms;
+}
+
+/* A fast spinner reads as fast work. */
+@keyframes laava-spin {
+  to { transform: rotate(360deg); }
+}
+.laava-spin {
+  animation: laava-spin 0.6s linear infinite;
+}
+
+/* A section that opens in place (an agent's log): the row grows from nothing to its content's height. */
+.laava-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms var(--laava-ease-out);
+}
+.laava-collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .laava-surface *,
   .laava-surface *::before,

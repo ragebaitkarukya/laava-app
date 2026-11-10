@@ -5,6 +5,10 @@ import { CHAT_ROUTES } from '../../lib/model-routes';
 import { isDesktopShell } from '../../lib/desktop-shell';
 import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings';
 import type { ConversationMode } from '../../lib/assistant-surface';
+import type { AgentHub } from '../../lib/agents/agent-hub';
+import { mayBeTask } from '../../lib/agents/integrations';
+import { AgentJobCard } from '../agents/AgentJobCard';
+import { useAgentJobs } from '../agents/useAgents';
 import { LaavaComposer } from './LaavaComposer';
 import { SafeMarkdown } from './SafeMarkdown';
 
@@ -14,6 +18,9 @@ export interface ChatMessage {
   content: string;
   timestamp: number;
 }
+
+/** What the conversation holds: messages, and the places where a background agent was started (shown as its card). */
+type ConversationEntry = ChatMessage | { id: string; agentJobId: number };
 
 interface LaavaCompanionChatProps {
   companionName?: string;
@@ -29,6 +36,8 @@ interface LaavaCompanionChatProps {
   headerHandleProps?: React.HTMLAttributes<HTMLDivElement>;
   /** Rendered after the conversation: status of a background job (the sketch). */
   jobCard?: React.ReactNode;
+  /** Runs background agents. A message that is a task for one gets an agent (and its card) instead of a chat reply. */
+  agents: AgentHub;
   /** Changes when the user explicitly opens the panel; the composer takes focus then (and only then). */
   focusRequest?: number;
   /** A message to send on the user's behalf (a follow-up chip on a card); a new id sends it once. */
@@ -61,6 +70,13 @@ function Mark() {
   );
 }
 
+/** "2 agents working" beside the panel title; subscribes on its own so agent progress does not re-render the conversation. */
+function AgentCount({ hub }: { hub: AgentHub }) {
+  const working = useAgentJobs(hub).filter((job) => job.status === 'running').length;
+  if (working === 0) return null;
+  return <span className="truncate text-[12px] text-[var(--laava-status-working)]">· {working === 1 ? '1 agent working' : `${working} agents working`}</span>;
+}
+
 function TypingDots() {
   return (
     <span className="inline-flex items-center gap-1" aria-hidden>
@@ -86,11 +102,12 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   onConversationModeChange,
   headerHandleProps,
   jobCard,
+  agents,
   focusRequest,
   askRequest,
   dockedTop = false,
 }) => {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ConversationEntry[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingDelta, setStreamingDelta] = useState('');
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
@@ -151,7 +168,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     if (el) stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD;
   };
 
-  const sendMessage = async (text: string, base: ChatMessage[] = messages) => {
+  const sendMessage = async (text: string, base: ConversationEntry[] = messages) => {
     if (!text.trim()) return;
     setErrorNotice(null);
     stickToBottomRef.current = true;
@@ -170,7 +187,20 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
-    const historyPayload = newHistory.map((m) => ({ role: m.role, content: m.content }));
+    // An agent's entry reaches the models as a note of what it was asked and what came of it.
+    const historyPayload = newHistory.map((m) => ('agentJobId' in m ? { role: 'assistant' as const, content: agents.describe(m.agentJobId) } : { role: m.role, content: m.content }));
+
+    // A task goes to a background agent, which answers with its card; the chat is free again at once.
+    if (mayBeTask(text)) {
+      const jobId = await agents.tryStart(text, { history: historyPayload.slice(0, -1), signal: abortController.signal });
+      if (abortController.signal.aborted) return;
+      if (jobId !== null) {
+        abortControllerRef.current = null;
+        setIsStreaming(false);
+        setMessages((prev) => [...prev, { id: `agent-${jobId}`, agentJobId: jobId }]);
+        return;
+      }
+    }
 
     // Only send the screen when the user is asking about something on it.
     const isVisualQuery = /look|screen|wallpaper|code|design|ui|error|bug|wrong|see|review|critique|check|help|inspect|diagram|fix|page/i.test(text);
@@ -274,6 +304,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         <Mark />
         <span className="text-[13px] font-semibold tracking-tight">{companionName}</span>
         {statusText && <span className="truncate text-[12px] text-[var(--laava-muted)]">· {statusText}</span>}
+        {!statusText && <AgentCount hub={agents} />}
         <span className="ml-auto hidden rounded-md border border-[var(--laava-border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--laava-muted)] sm:inline">
           {summonKey}
         </span>
@@ -316,17 +347,21 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
         {hasMessages && <div className="mt-auto" />}
 
-        {messages.map((msg) => (
-          <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-            <div
-              className={`max-w-[88%] rounded-[var(--laava-radius-card)] px-3.5 py-2.5 text-[14px] leading-[1.5] ${
-                msg.role === 'user' ? 'laava-bubble laava-bubble-out whitespace-pre-wrap' : 'laava-bubble laava-bubble-in'
-              }`}
-            >
-              {msg.role === 'assistant' ? <SafeMarkdown text={msg.content} /> : msg.content}
+        {messages.map((msg) =>
+          'agentJobId' in msg ? (
+            <AgentJobCard key={msg.id} hub={agents} jobId={msg.agentJobId} />
+          ) : (
+            <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+              <div
+                className={`max-w-[88%] rounded-[var(--laava-radius-card)] px-3.5 py-2.5 text-[14px] leading-[1.5] ${
+                  msg.role === 'user' ? 'laava-bubble laava-bubble-out whitespace-pre-wrap' : 'laava-bubble laava-bubble-in'
+                }`}
+              >
+                {msg.role === 'assistant' ? <SafeMarkdown text={msg.content} /> : msg.content}
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        )}
 
         {isStreaming && (
           <div className="flex flex-col items-start">

@@ -8,6 +8,10 @@
  * - Only a user action (mascot click, shortcut, capsule click) opens the
  *   panel and focuses the composer. Background progress shows in the capsule.
  * - The panel and the card are each dragged by their own title bar.
+ * - Background agents report in three places: their card in the conversation,
+ *   the capsule, and a notification when one finishes with the panel closed.
+ *   When an agent puts its result on screen in another app, the panel steps
+ *   down to the capsule so it is not in the way of what the user asked to see.
  */
 
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
@@ -18,6 +22,9 @@ import { AssistantCapsule, type CapsuleTone } from './AssistantCapsule';
 import { LessonJobCard } from '../chat/LessonJobCard';
 import { LessonController } from '../../lib/lesson-controller';
 import { useLesson } from '../notepad/useLesson';
+import { AgentHub, type AgentJob } from '../../lib/agents/agent-hub';
+import { AgentToasts, TOAST_WIDTH } from '../agents/AgentToasts';
+import { agentLine, useAgentJobs } from '../agents/useAgents';
 import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surface';
 import { useDraggable } from '../ui/useDraggable';
 import { scanScreenContext, ScreenScanResult } from '../../lib/screen-scanner';
@@ -32,6 +39,7 @@ interface DesktopCompanionProps {
 
 const PANEL_SIZE = { w: 400, h: 540 };
 const CAPSULE_WIDTH = 300;
+const CAPSULE_HEIGHT = 44;
 
 export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   companionName = 'AskLaava',
@@ -126,6 +134,11 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
       }
     });
   }, [lesson]);
+  // Background agents. When one shows its result in another app, the panel steps down to the capsule.
+  const [agents] = useState(() => new AgentHub());
+  const agentJobs = useAgentJobs(agents);
+  useEffect(() => agents.on('shownElsewhere', () => dispatch({ type: 'collapse' })), [agents]);
+
   // A follow-up chip on a card: bring the chat forward and ask about that topic there.
   const [askRequest, setAskRequest] = useState<{ id: number; text: string } | undefined>();
   const askInChat = useCallback(
@@ -173,7 +186,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   }, [surface, openPanel, setCardOpen]);
 
   const cardCount = Math.max(1, lessonState.cards.length);
-  const capsule = capsuleStatus(conversation, lessonState.status, lessonState.title, companionName);
+  const capsule = capsuleStatus(conversation, agentJobs, lessonState.status, lessonState.title, companionName);
   const panelVisible = surface === 'expanded';
 
   return (
@@ -231,6 +244,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
             onConversationModeChange={setConversation}
             focusRequest={focusRequest}
             askRequest={askRequest}
+            agents={agents}
             dockedTop={panel.position.y <= 0.5}
             jobCard={<LessonJobCard lesson={lesson} onShowCard={() => setOpenCards(Array.from({ length: cardCount }, () => true))} />}
             headerHandleProps={{
@@ -252,13 +266,25 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
           style={{ left: panel.position.x + (PANEL_SIZE.w - CAPSULE_WIDTH) / 2, top: panel.position.y, width: CAPSULE_WIDTH }}
         />
       )}
+
+      {/* Where the panel would be, just under the capsule when that is showing; kept on screen if the panel sits low. */}
+      <AgentToasts
+        hub={agents}
+        quiet={panelVisible}
+        onOpen={openPanel}
+        style={{
+          left: panel.position.x + (PANEL_SIZE.w - TOAST_WIDTH) / 2,
+          top: Math.min(panel.position.y + (surface === 'capsule' ? CAPSULE_HEIGHT + 8 : 12), window.innerHeight - 260),
+        }}
+      />
     </div>
   );
 };
 
-/** What the capsule says: the conversation first, then the sketch job, then an invitation. */
+/** What the capsule says: the conversation first, then agents at work, then the sketch job, then an invitation. */
 function capsuleStatus(
   conversation: ConversationMode,
+  agentJobs: readonly AgentJob[],
   lessonStatus: ReturnType<LessonController['getSnapshot']>['status'],
   lessonTitle: string | null,
   name: string
@@ -266,10 +292,17 @@ function capsuleStatus(
   if (conversation === 'listening') return { label: 'Listening…', tone: 'working' };
   if (conversation === 'thinking') return { label: 'Thinking…', tone: 'working' };
   if (conversation === 'streaming') return { label: 'Replying…', tone: 'working' };
+  const working = agentJobs.filter((job) => job.status === 'running');
+  if (working.length > 1) return { label: `${working.length} agents working…`, tone: 'working' };
+  if (working.length === 1) return { label: agentLine(working[0]).text, tone: 'working' };
   if (lessonStatus === 'running') return { label: 'Starting a sketch…', tone: 'working' };
   if (lessonStatus === 'drawing') return { label: `Sketching${lessonTitle ? `: ${lessonTitle}` : '…'}`, tone: 'working' };
   if (conversation === 'error') return { label: 'Reply failed. Open to see why.', tone: 'error' };
   if (lessonStatus === 'failed') return { label: "Couldn't sketch that", tone: 'error' };
+  // The newest agent's outcome stays on the capsule until something newer replaces it.
+  const lastAgent = agentJobs[agentJobs.length - 1];
+  if (lastAgent?.status === 'failed') return { label: "An agent couldn't finish", tone: 'error' };
+  if (lastAgent?.status === 'done') return { label: lastAgent.result ?? 'Agent finished', tone: 'done' };
   if (lessonStatus === 'done') return { label: `Sketch ready${lessonTitle ? `: ${lessonTitle}` : ''}`, tone: 'done' };
   return { label: `Ask ${name}`, tone: 'idle' };
 }

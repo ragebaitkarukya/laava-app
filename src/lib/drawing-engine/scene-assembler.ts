@@ -281,6 +281,63 @@ function anchorsOf(obj: SceneObject | RenderObject): [string, Omit<SceneAnchor, 
       add(`${obj.id}.c`, (x1 + x2) / 2, (y1 + y2) / 2, normal);
       break;
     }
+
+    case 'path': {
+      // Straight-segment paths (connectors) get vertices plus a midpoint measured
+      // along the path, so a label lands on the path rather than off its bend.
+      const pts = straightPathPoints(obj.d);
+      if (!pts) break;
+      pts.forEach(([x, y], i) => add(`${obj.id}.v${i}`, x, y));
+      const mid = pointAtHalfLength(pts);
+      add(obj.id, mid.x, mid.y, mid.normal);
+      add(`${obj.id}.mid`, mid.x, mid.y, mid.normal);
+      add(`${obj.id}.c`, mid.x, mid.y, mid.normal);
+      break;
+    }
   }
   return out;
+}
+
+/** Absolute points of a path made only of M/L/H/V/Z commands; null if it has curves or arcs. */
+export function straightPathPoints(d: string): Point[] | null {
+  const tokens = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g) ?? [];
+  const pts: Point[] = [];
+  let x = 0;
+  let y = 0;
+  let cmd = '';
+  for (let i = 0; i < tokens.length; ) {
+    if (/[a-zA-Z]/.test(tokens[i])) cmd = tokens[i++];
+    const num = () => Number(tokens[i++]);
+    switch (cmd) {
+      case 'M': case 'L': x = num(); y = num(); break;
+      case 'm': case 'l': x += num(); y += num(); break;
+      case 'H': x = num(); break;
+      case 'h': x += num(); break;
+      case 'V': y = num(); break;
+      case 'v': y += num(); break;
+      case 'Z': case 'z': if (pts.length) [x, y] = pts[0]; break;
+      default: return null;
+    }
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    pts.push([x, y]);
+  }
+  return pts.length >= 2 ? pts : null;
+}
+
+function pointAtHalfLength(pts: Point[]): { x: number; y: number; normal: { dx: number; dy: number } } {
+  const lengths = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+  let remaining = lengths.reduce((a, b) => a + b, 0) / 2;
+  for (let i = 0; i < lengths.length; i++) {
+    if (remaining <= lengths[i] && lengths[i] > 0) {
+      const [x1, y1] = pts[i];
+      const [x2, y2] = pts[i + 1];
+      const t = remaining / lengths[i];
+      const dx = (x2 - x1) / lengths[i];
+      const dy = (y2 - y1) / lengths[i];
+      return { x: x1 + (x2 - x1) * t, y: y1 + (y2 - y1) * t, normal: { dx: -dy, dy: dx } };
+    }
+    remaining -= lengths[i];
+  }
+  const [x, y] = pts[pts.length - 1];
+  return { x, y, normal: { dx: 0, dy: -1 } };
 }

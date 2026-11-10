@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { PlaybackScheduler, EASINGS } from '../../src/lib/drawing-engine/playback-scheduler.ts';
-import { SceneAssembler, type AssembledScene, type CommittedGroup } from '../../src/lib/drawing-engine/scene-assembler.ts';
+import { SceneAssembler, straightPathPoints, type AssembledScene, type CommittedGroup } from '../../src/lib/drawing-engine/scene-assembler.ts';
 import type { SlipPadEvent } from '../../src/lib/drawing-engine/protocol.ts';
 
 type Item = { id: string; durationMs: number };
@@ -151,5 +151,22 @@ describe('SceneAssembler', () => {
     for (const e of fixtureEvents('pythagorean_proof.ndjson')) a.ingest(e);
     const narrated = a.snapshot.groups.filter((g) => g.narration);
     expect(narrated.length).toBeGreaterThan(0);
+  });
+});
+
+describe('path anchors', () => {
+  it('parses straight-segment paths and rejects curves', () => {
+    expect(straightPathPoints('M 580 368 L 180 368 L 180 256')).toEqual([[580, 368], [180, 368], [180, 256]]);
+    expect(straightPathPoints('M10 10 h 20 v 30 Z')).toEqual([[10, 10], [30, 10], [30, 40], [10, 10]]);
+    expect(straightPathPoints('M 0 0 Q 10 10 20 0')).toBeNull();
+  });
+
+  it('places a label targeting a connector path on the path (flowchart fixture)', () => {
+    const a = new SceneAssembler();
+    for (const e of fixtureEvents('flowchart_loop.ndjson')) a.ingest(e);
+    expect(a.snapshot.notes.filter((n) => n.includes('conn-loop-back'))).toEqual([]);
+    const label = a.snapshot.groups.flatMap((g) => g.labels).find((l) => l.text === 'Write Back & Return');
+    // Midpoint along M 580 368 L 180 368 L 180 256 (total 512): 256 from the start, on the bottom edge.
+    expect(label?.anchorPoint ?? label?.anchorDot).toMatchObject({ x: 324, y: 368 });
   });
 });

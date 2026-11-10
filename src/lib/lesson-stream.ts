@@ -88,6 +88,13 @@ export const LESSON_MODELS = ['qwen3.8-27b', 'auto'] as const;
  */
 export const FIRST_EVENT_DEADLINE_MS = 6000;
 
+/**
+ * Groq's free tier allows 1,000 output tokens per minute and rejects any
+ * request whose max_tokens exceeds that outright (429 "Requested 3000"), which
+ * pushed every lesson onto providers that returned empty completions.
+ */
+export const LESSON_MAX_TOKENS = 900;
+
 /** How many prior turns give the drawer enough context for follow-ups like "draw that". */
 const CONTEXT_TURNS = 4;
 
@@ -151,7 +158,7 @@ export async function streamLesson(
       await complete({
         model,
         temperature: 0.2,
-        maxTokens: 3000,
+        maxTokens: LESSON_MAX_TOKENS,
         signal: controller.signal,
         messages,
         onDelta: (delta) => {

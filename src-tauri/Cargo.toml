@@ -31,3 +31,5 @@ base64 = "0.22"
 # (2.9.0 here with 2.8.3 there fails every request with "missing client-config header").
 tauri-plugin-http = "=2.8.3"
 tauri-plugin-opener = "2"
+dirs = "7"
+trash = "5"

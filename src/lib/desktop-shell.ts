@@ -61,6 +61,23 @@ export async function fetchText(url: string, signal?: AbortSignal): Promise<stri
   return res.text();
 }
 
+/**
+ * Runs one of the shell's own commands (src-tauri) and gives back its result.
+ * Rejects with an Error carrying the shell's reason, in words meant for the
+ * user. Not available in a browser.
+ */
+export async function callShell<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  if (!isDesktopShell) throw new Error('This needs the AskLaava desktop app.');
+  try {
+    return await invoke<T>(command, args);
+  } catch (err) {
+    throw new Error(shellErrorText(err));
+  }
+}
+
+/** The shape of `callShell`, for code that takes the shell as a parameter (so tests can hand it a pretend one). */
+export type CallShell = typeof callShell;
+
 /** The shell rejects with a plain string, not an Error; this reads either. */
 function shellErrorText(err: unknown): string {
   if (typeof err === 'string') return err;

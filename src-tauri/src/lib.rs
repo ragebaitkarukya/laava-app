@@ -14,10 +14,12 @@
 //! Also here: the global summon shortcut (Alt+Space), a real screenshot of the
 //! primary monitor for "look at my screen" questions, and a tray icon.
 //!
-//! Agents reach the outside world through two plugins rather than commands of
-//! their own: `http` (requests the page cannot make itself because of CORS) and
-//! `opener` (a URL in the user's browser). What each may touch is listed in
-//! `capabilities/default.json`.
+//! Agents reach the web through two plugins: `http` (requests the page cannot
+//! make itself because of CORS) and `opener` (a URL in the user's browser);
+//! what each may touch is listed in `capabilities/default.json`. What agents
+//! may do on the computer itself (apps, files, folders) is in `computer.rs`.
+
+mod computer;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -100,6 +102,7 @@ fn summon(app: &AppHandle) {
 pub fn run() {
   tauri::Builder::default()
     .manage(HitRegions::default())
+    .manage(computer::InstalledApps::default())
     .plugin(tauri_plugin_http::init())
     .plugin(tauri_plugin_opener::init())
     .plugin(
@@ -111,7 +114,21 @@ pub fn run() {
         })
         .build(),
     )
-    .invoke_handler(tauri::generate_handler![set_hit_regions, capture_screen])
+    .invoke_handler(tauri::generate_handler![
+      set_hit_regions,
+      capture_screen,
+      computer::apps_list,
+      computer::app_launch,
+      computer::fs_list,
+      computer::fs_find,
+      computer::fs_read_text,
+      computer::fs_write_text,
+      computer::fs_make_dir,
+      computer::fs_move,
+      computer::fs_copy,
+      computer::fs_trash,
+      computer::path_open,
+    ])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())?;

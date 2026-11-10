@@ -14,7 +14,9 @@
 import { z } from 'zod';
 
 const id = z.string().min(1).max(40);
-const text = z.string().min(1).max(120);
+/** Display text: an over-long label is shortened rather than rejected (one long label must not cost the card). */
+const label = (max: number) => z.string().transform((v) => (v.length > max ? `${v.slice(0, max - 1).trimEnd()}…` : v));
+const text = z.string().min(1).pipe(label(120));
 const tone = z.enum(['main', 'input', 'output', 'warn', 'muted', 'accent', 'alt']);
 export type Tone = z.infer<typeof tone>;
 
@@ -26,56 +28,56 @@ export const FlowSchema = z.object({
   kind: z.literal('flow'),
   dir: z.enum(['LR', 'TB']).default('LR'),
   nodes: z.array(z.object({ id, text, shape: z.enum(['box', 'round', 'diamond', 'circle']).default('box'), tone: tone.default('main') })).min(1).max(14),
-  edges: z.array(z.object({ from: id, to: id, text: z.string().max(40).optional(), dashed: z.boolean().optional() })).max(24).default([]),
+  edges: z.array(z.object({ from: id, to: id, text: label(40).optional(), dashed: z.boolean().optional() })).max(24).default([]),
 });
 
 export const CycleSchema = z.object({
   kind: z.literal('cycle'),
   nodes: z.array(z.object({ id, text, tone: tone.default('main') })).min(2).max(8),
-  center: z.string().max(40).optional(),
+  center: label(40).optional(),
 });
 
 export const SequenceSchema = z.object({
   kind: z.literal('sequence'),
   actors: z.array(z.object({ id, text })).min(2).max(5),
-  messages: z.array(z.object({ id: id.optional(), from: id, to: id, text: z.string().max(48), dashed: z.boolean().optional() })).min(1).max(10),
+  messages: z.array(z.object({ id: id.optional(), from: id, to: id, text: label(48), dashed: z.boolean().optional() })).min(1).max(10),
 });
 
 export const PlotSchema = z.object({
   kind: z.literal('plot'),
-  x: z.object({ label: z.string().max(30).default('x'), min: z.number().finite(), max: z.number().finite() }),
-  y: z.object({ label: z.string().max(30).default('y'), min: z.number().finite().optional(), max: z.number().finite().optional() }).default({ label: 'y' }),
+  x: z.object({ label: label(30).default('x'), min: z.number().finite(), max: z.number().finite() }),
+  y: z.object({ label: label(30).default('y'), min: z.number().finite().optional(), max: z.number().finite().optional() }).default({ label: 'y' }),
   series: z
-    .array(z.object({ id, expr: z.string().max(120).optional(), points: z.array(point).max(60).optional(), text: z.string().max(30).optional(), tone: tone.default('main') }))
+    .array(z.object({ id, expr: z.string().max(120).optional(), points: z.array(point).max(60).optional(), text: label(30).optional(), tone: tone.default('main') }))
     .min(1)
     .max(4),
   /** A mark sits at (x, y), on `series` at x, or where `series` crosses `cross` (solved by the engine). */
   marks: z
-    .array(z.object({ id, x: z.number().finite().optional(), y: z.number().finite().optional(), series: id.optional(), cross: id.optional(), text: z.string().max(30) }))
+    .array(z.object({ id, x: z.number().finite().optional(), y: z.number().finite().optional(), series: id.optional(), cross: id.optional(), text: label(30) }))
     .max(6)
     .default([]),
-  guides: z.array(z.object({ id, x: z.number().finite().optional(), y: z.number().finite().optional(), text: z.string().max(30).optional() })).max(4).default([]),
-  area: z.object({ id: id.default('area'), series: id, from: z.number().finite(), to: z.number().finite(), text: z.string().max(30).optional() }).optional(),
+  guides: z.array(z.object({ id, x: z.number().finite().optional(), y: z.number().finite().optional(), text: label(30).optional() })).max(4).default([]),
+  area: z.object({ id: id.default('area'), series: id, from: z.number().finite(), to: z.number().finite(), text: label(30).optional() }).optional(),
 });
 
 export const NetworkSchema = z.object({
   kind: z.literal('network'),
-  layers: z.array(z.object({ id, text: z.string().max(24), size: z.number().int().min(1).max(1_000_000), tone: tone.default('main') })).min(2).max(6),
+  layers: z.array(z.object({ id, text: label(24), size: z.number().int().min(1).max(1_000_000), tone: tone.default('main') })).min(2).max(6),
 });
 
 export const CompareSchema = z.object({
   kind: z.literal('compare'),
-  columns: z.array(z.object({ id, title: z.string().max(30), items: z.array(z.string().max(60)).min(1).max(5), tone: tone.default('main') })).min(2).max(4),
+  columns: z.array(z.object({ id, title: label(30), items: z.array(label(60)).min(1).max(5), tone: tone.default('main') })).min(2).max(4),
 });
 
 export const StepsSchema = z.object({
   kind: z.literal('steps'),
-  items: z.array(z.object({ id, text: z.string().max(90), note: z.string().max(70).optional() })).min(1).max(7),
+  items: z.array(z.object({ id, text: label(90), note: label(70).optional() })).min(1).max(7),
 });
 
 export const TimelineSchema = z.object({
   kind: z.literal('timeline'),
-  events: z.array(z.object({ id, when: z.string().max(16), text: z.string().max(40) })).min(2).max(7),
+  events: z.array(z.object({ id, when: label(16), text: label(40) })).min(2).max(7),
 });
 
 export const GeometrySchema = z.object({
@@ -91,7 +93,7 @@ export const GeometrySchema = z.object({
         /** box: width and height in the same units as the points (centred on pts[0]); lens: h is its height. */
         w: z.number().positive().optional(),
         h: z.number().positive().optional(),
-        text: z.string().max(30).optional(),
+        text: label(30).optional(),
         tone: tone.default('main'),
         fill: z.boolean().optional(),
         /** segment, arrow, curve: a dashed stroke (a principal axis, a path not yet taken, a construction line). */
@@ -106,18 +108,18 @@ export const GeometrySchema = z.object({
 
 export const ReactionSchema = z.object({
   kind: z.literal('reaction'),
-  reactants: z.array(z.object({ id, smiles: z.string().max(120).optional(), name: z.string().max(30) })).min(1).max(3),
-  products: z.array(z.object({ id, smiles: z.string().max(120).optional(), name: z.string().max(30) })).min(1).max(3),
-  above: z.string().max(40).optional(),
-  below: z.string().max(40).optional(),
-  notes: z.array(z.object({ id, text: z.string().max(50), tone: tone.default('main') })).max(3).default([]),
+  reactants: z.array(z.object({ id, smiles: z.string().max(120).optional(), name: label(30) })).min(1).max(3),
+  products: z.array(z.object({ id, smiles: z.string().max(120).optional(), name: label(30) })).min(1).max(3),
+  above: label(40).optional(),
+  below: label(40).optional(),
+  notes: z.array(z.object({ id, text: label(50), tone: tone.default('main') })).max(3).default([]),
 });
 
 /** One to three molecular structures on their own (no reaction). */
 export const MoleculeSchema = z.object({
   kind: z.literal('molecule'),
-  molecules: z.array(z.object({ id, smiles: z.string().max(160).optional(), name: z.string().max(40), note: z.string().max(40).optional() })).min(1).max(3),
-  notes: z.array(z.object({ id, text: z.string().max(50), tone: tone.default('main') })).max(3).default([]),
+  molecules: z.array(z.object({ id, smiles: z.string().max(160).optional(), name: label(40), note: label(40).optional() })).min(1).max(3),
+  notes: z.array(z.object({ id, text: label(50), tone: tone.default('main') })).max(3).default([]),
 });
 
 export const GLYPHS = ['nucleus', 'mitochondrion', 'er', 'golgi', 'ribosomes', 'vacuole', 'chloroplast', 'vesicle', 'oval', 'circle', 'blob', 'rings', 'stack', 'wave', 'coil'] as const;
@@ -128,7 +130,7 @@ export const IllustrationSchema = z.object({
   body: z
     .object({
       shape: z.enum(['oval', 'circle', 'rect', 'blob', 'none']).default('oval'),
-      text: z.string().max(40).optional(),
+      text: label(40).optional(),
       tone: tone.default('accent'),
       double: z.boolean().default(false),
     })
@@ -138,7 +140,7 @@ export const IllustrationSchema = z.object({
       z.object({
         id,
         glyph: z.enum(GLYPHS).catch('blob'),
-        text: z.string().max(40).optional(),
+        text: label(40).optional(),
         /** Position inside the body, as fractions of its width and height (0..1). */
         at: z.tuple([clamped(0, 1), clamped(0, 1)]),
         /** Width as a fraction of the body's width. */
@@ -168,9 +170,9 @@ export type Card = z.infer<typeof CardSchema>;
 export type CardKind = Card['kind'];
 
 export const LineSchema = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('title'), text: z.string().min(1).max(80) }),
+  z.object({ t: z.literal('title'), text: z.string().min(1).pipe(label(80)) }),
   z.object({ t: z.literal('card') }).passthrough(),
-  z.object({ t: z.literal('step'), show: z.array(z.string()).default([]), say: z.string().max(240).default('') }),
-  z.object({ t: z.literal('chips'), options: z.array(z.string().max(60)).min(1).max(3) }),
+  z.object({ t: z.literal('step'), show: z.array(z.string()).default([]), say: label(240).default('') }),
+  z.object({ t: z.literal('chips'), options: z.array(label(60)).min(1).max(3) }),
 ]);
 export type Line = z.infer<typeof LineSchema>;

@@ -360,6 +360,17 @@ describe('lenient card values', () => {
     expect(events.some((e) => e.t === 'object.add')).toBe(true);
   });
 
+  it('shortens an over-long label instead of rejecting the card', () => {
+    const long = 'Ray refracted through the principal focus F on the far side';
+    const { compileIssues, objects } = run([
+      { t: 'card', kind: 'geometry', points: { A: [0, 0], B: [4, 2] }, shapes: [{ id: 'r', type: 'arrow', pts: ['A', 'B'], text: long }] },
+    ]);
+    expect(compileIssues).toEqual([]);
+    const label = objects.find((o) => o.type === 'text') as { text: string };
+    expect(label.text.length).toBeLessThanOrEqual(30);
+    expect(label.text.endsWith('…')).toBe(true);
+  });
+
   it('gives an untitled reaction card a title from its content', () => {
     const { events } = run([
       { t: 'card', kind: 'reaction', reactants: [{ id: 'p', name: 'Phenol' }], products: [{ id: 's', name: 'Salicylaldehyde' }] },

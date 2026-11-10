@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/patrick-hand':
+        specifier: 5.2.5
+        version: 5.2.5
       '@gsap/react':
         specifier: ^2.1.2
         version: 2.1.2(gsap@3.15.1)(react@19.3.1)
@@ -354,6 +357,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/patrick-hand@5.2.5':
+    resolution: {integrity: sha512-uHpC+NmcmzXq+DgcEw7eiiDWaS5EFs7bepsZScxHNI9oP4TgJZidydKULNtuBiwQnFMTVFDZkemL8rohK//67w==}
 
   '@gsap/react@2.1.2':
     resolution: {integrity: sha512-JqliybO1837UcgH2hVOM4VO+38APk3ECNrsuSM4MuXp+rbf+/2IG2K1YJiqfTcXQHH7XlA0m3ykniFYstfq0Iw==}
@@ -1569,6 +1575,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.25.12':
     optional: true
+
+  '@fontsource/patrick-hand@5.2.5': {}
 
   '@gsap/react@2.1.2(gsap@3.15.1)(react@19.3.1)':
     dependencies:

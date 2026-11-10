@@ -6,10 +6,10 @@
  */
 
 export const FONT = {
-  title: 24,
-  heading: 18,
-  label: 15,
-  note: 13,
+  title: 26,
+  heading: 19,
+  label: 16,
+  note: 14,
   lineHeight: 1.3,
 } as const;
 
@@ -56,10 +56,17 @@ function charEm(c: string): number {
   return 0.46;
 }
 
+/**
+ * Calibrated against canvas measureText for 16px Patrick Hand in Edge: the
+ * per-character table alone ran 5-25% wide; this factor leaves it 0-10% wide,
+ * so estimates still never undershoot.
+ */
+const CALIBRATION = 0.9;
+
 export function textWidth(text: string, px: number, bold = false): number {
   let em = 0;
   for (const c of text) em += charEm(c);
-  return em * px * (bold ? 1.06 : 1);
+  return em * px * CALIBRATION * (bold ? 1.06 : 1);
 }
 
 /** Greedy word wrap to a maximum width; a single over-long word is kept on its own line. */

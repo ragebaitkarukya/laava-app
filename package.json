@@ -13,6 +13,7 @@
     "test": "vitest run && playwright test"
   },
   "dependencies": {
+    "@fontsource/patrick-hand": "5.2.5",
     "@gsap/react": "^2.1.2",
     "@supabase/supabase-js": "^2.49.1",
     "@tauri-apps/api": "^2.2.0",

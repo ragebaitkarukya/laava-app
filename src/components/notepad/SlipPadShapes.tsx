@@ -13,7 +13,7 @@ import { SLIPPAD_CONFIG } from '../../lib/drawing-engine/config.ts';
 import type { CommittedGroup, RenderObject } from '../../lib/drawing-engine/scene-assembler.ts';
 import type { SolvedLabelPlacement } from '../../lib/drawing-engine/layout-solver.ts';
 
-const HANDWRITING = { fontFamily: "'Caveat', cursive, sans-serif" };
+const HANDWRITING = { fontFamily: "'Patrick Hand', 'Caveat', cursive, sans-serif" };
 const HIDDEN = { opacity: 0 };
 
 export const SceneGroupLayer = memo(function SceneGroupLayer({ group }: { group: CommittedGroup }) {

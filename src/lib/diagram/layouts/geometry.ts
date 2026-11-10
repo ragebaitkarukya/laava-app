@@ -44,13 +44,20 @@ interface LabelRequest {
 }
 
 export function layoutGeometry(card: Geometry, sketch: Sketch): void {
-  const names = Object.keys(card.points);
+  // A shape may give a coordinate inline ("5,1.8") where a point name belongs; treat it as an unnamed point.
+  const points: Record<string, Pt> = { ...card.points };
+  for (const s of card.shapes)
+    for (const ref of s.pts) {
+      const m = points[ref] ? null : /^\s*\(?\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)?\s*$/.exec(ref);
+      if (m) points[ref] = [Number(m[1]), Number(m[2])];
+    }
+  const names = Object.keys(points);
   if (!names.length) return;
-  const raw = names.map((n) => card.points[n]);
+  const raw = names.map((n) => points[n]);
   // Circles, bodies and lenses extend beyond their centre; include them in the frame.
   const extents: Pt[] = [...raw];
   for (const s of card.shapes) {
-    const c = card.points[s.pts[0]];
+    const c = points[s.pts[0]];
     if (!c) continue;
     if (s.type === 'circle' && s.r) extents.push([c[0] - s.r, c[1] - s.r], [c[0] + s.r, c[1] + s.r]);
     if (s.type === 'box') {
@@ -64,13 +71,13 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const k = Math.min(MAX_W / (maxX - minX || 1), MAX_H / (maxY - minY || 1));
   const P = (p: Pt): Pt => [(p[0] - minX) * k, (maxY - p[1]) * k];
-  const at = (name: string): Pt | undefined => (card.points[name] ? P(card.points[name]) : undefined);
+  const at = (name: string): Pt | undefined => (points[name] ? P(points[name]) : undefined);
   const centroid: Pt = [raw.reduce((s, p) => s + P(p)[0], 0) / raw.length, raw.reduce((s, p) => s + P(p)[1], 0) / raw.length];
 
   // Bodies, by their centre point: arrows leaving a centre start at the body's edge.
   const bodies = new Map<string, { hw: number; hh: number }>();
   for (const s of card.shapes) {
-    if (s.type === 'box' && card.points[s.pts[0]]) bodies.set(s.pts[0], { hw: ((s.w ?? s.r ?? 1) / 2) * k, hh: ((s.h ?? s.r ?? 0.7) / 2) * k });
+    if (s.type === 'box' && points[s.pts[0]]) bodies.set(s.pts[0], { hw: ((s.w ?? s.r ?? 1) / 2) * k, hh: ((s.h ?? s.r ?? 0.7) / 2) * k });
   }
   const leaveBody = (name: string, from: Pt, to: Pt): Pt => {
     const body = bodies.get(name);

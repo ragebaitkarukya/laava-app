@@ -80,13 +80,13 @@ export const TimelineSchema = z.object({
 
 export const GeometrySchema = z.object({
   kind: z.literal('geometry'),
-  points: z.record(z.string().max(4), point),
+  points: z.record(z.string().max(16), point),
   shapes: z
     .array(
       z.object({
         id,
         type: z.enum(['segment', 'polygon', 'circle', 'arrow', 'angle', 'right', 'box', 'curve', 'lens']),
-        pts: z.array(z.string().max(4)).min(1).max(8),
+        pts: z.array(z.string().max(16)).min(1).max(8),
         r: z.number().positive().optional(),
         /** box: width and height in the same units as the points (centred on pts[0]); lens: h is its height. */
         w: z.number().positive().optional(),

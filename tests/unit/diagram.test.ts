@@ -273,6 +273,19 @@ describe('geometry labels', () => {
     expect(texts).toContain('vy (vertical)');
   });
 
+  it('accepts descriptive point names and a coordinate written where a point name belongs', () => {
+    const { compileIssues, objects } = run([
+      { t: 'card', kind: 'geometry', points: { launch: [0, 0], apex: [5, 3] }, shapes: [
+        { id: 'v', type: 'arrow', pts: ['launch', 'apex'], text: 'v0' },
+        { id: 'g', type: 'arrow', pts: ['apex', '5,1.8'], text: 'g' },
+      ] },
+    ]);
+    expect(compileIssues).toEqual([]);
+    expect(objects.filter((o) => o.type === 'path')).toHaveLength(2);
+    // Working names are not written on the figure.
+    expect(objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text).sort()).toEqual(['g', 'v0']);
+  });
+
   it('draws a curve through three points as the parabola through them', () => {
     const { objects } = run([
       { t: 'card', kind: 'geometry', points: { O: [0, 0], H: [5, 2.5], L: [10, 0] }, shapes: [{ id: 'path', type: 'curve', pts: ['O', 'H', 'L'], dashed: true }] },

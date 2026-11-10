@@ -1,0 +1,107 @@
+/*
+ * AskLaava surface tokens (Laava defaults, tuned for this app; not measured from any other product).
+ * Dark is the default for the floating assistant; [data-laava-theme="light"] gives a light variant.
+ */
+:root {
+  /* Assistant panel */
+  --laava-panel: #17181b;
+  --laava-panel-raised: #202126;
+  --laava-bubble-assistant: #292b30;
+  --laava-bubble-user: #34364a;
+  --laava-text: #f3f4f6;
+  --laava-muted: #a6a9b1;
+  --laava-border: rgb(255 255 255 / 9%);
+  --laava-border-strong: rgb(255 255 255 / 16%);
+  --laava-accent: #a9b8ff;
+  --laava-accent-ink: #17181b;
+  --laava-status-working: #91d9c4;
+  --laava-status-warning: #f3c56b;
+  --laava-status-error: #ff8f91;
+  --laava-dots: rgb(255 255 255 / 4.5%);
+  --laava-focus: #a9b8ff;
+  --laava-radius-panel: 20px;
+  --laava-radius-card: 14px;
+  --laava-shadow-panel: 0 18px 52px rgb(0 0 0 / 30%);
+
+  /* Paper (SlipPad card) */
+  --laava-paper: #fcfbf8;
+  --laava-ink: #22252d;
+  --laava-ink-muted: #727783;
+  --laava-paper-accent: #6957d9;
+  --laava-paper-border: #e8e5df;
+  --laava-radius-paper: 14px;
+  --laava-shadow-paper: 0 12px 36px rgb(25 25 35 / 14%);
+
+  --laava-font: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --laava-ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-laava-theme='light'] {
+  --laava-panel: #ffffff;
+  --laava-panel-raised: #f4f4f6;
+  --laava-bubble-assistant: #f1f1f4;
+  --laava-bubble-user: #e7e8fb;
+  --laava-text: #1b1c20;
+  --laava-muted: #62656e;
+  --laava-border: rgb(0 0 0 / 9%);
+  --laava-border-strong: rgb(0 0 0 / 16%);
+  --laava-accent: #4f5bd5;
+  --laava-accent-ink: #ffffff;
+  --laava-status-working: #1f8a6d;
+  --laava-status-warning: #9a6a00;
+  --laava-status-error: #c2393c;
+  --laava-dots: rgb(0 0 0 / 5%);
+  --laava-focus: #4f5bd5;
+  --laava-shadow-panel: 0 18px 52px rgb(0 0 0 / 14%);
+}
+
+.laava-surface {
+  font-family: var(--laava-font);
+  color: var(--laava-text);
+}
+
+.laava-surface :focus-visible {
+  outline: 2px solid var(--laava-focus);
+  outline-offset: 2px;
+}
+
+/* Low-contrast dot texture for empty space only (never behind dense text). */
+.laava-dots {
+  background-image: radial-gradient(var(--laava-dots) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+.laava-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes laava-indeterminate {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+.laava-indeterminate {
+  animation: laava-indeterminate 1.4s var(--laava-ease-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .laava-surface *,
+  .laava-surface *::before,
+  .laava-surface *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .laava-surface,
+  .laava-surface [class*='rounded'] {
+    border: 1px solid CanvasText;
+  }
+}

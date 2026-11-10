@@ -3,10 +3,12 @@
  * directly: model text is never turned into HTML, so it cannot inject markup
  * or scripts. Supports what chat replies actually use: paragraphs, #-headings,
  * bulleted and numbered lists, fenced code blocks, `code`, **bold**, *italic*.
- * Anything else is shown as plain text.
+ * Anything else is shown as plain text. LaTeX in prose (which chat models
+ * emit anyway) is converted to Unicode; code is left exactly as written.
  */
 
 import React from 'react';
+import { plainMath } from './plainMath';
 
 type Block =
   | { kind: 'p'; text: string }
@@ -67,18 +69,18 @@ export function renderInline(text: string): React.ReactNode[] {
   let last = 0;
   let key = 0;
   for (const m of text.matchAll(pattern)) {
-    if (m.index! > last) out.push(text.slice(last, m.index));
+    if (m.index! > last) out.push(plainMath(text.slice(last, m.index)));
     if (m[1] !== undefined)
       out.push(
         <code key={key++} className="rounded bg-black/25 px-1 py-0.5 font-mono text-[12.5px]">
           {m[1]}
         </code>
       );
-    else if (m[2] !== undefined) out.push(<strong key={key++}>{m[2]}</strong>);
-    else out.push(<em key={key++}>{m[3]}</em>);
+    else if (m[2] !== undefined) out.push(<strong key={key++}>{plainMath(m[2])}</strong>);
+    else out.push(<em key={key++}>{plainMath(m[3])}</em>);
     last = m.index! + m[0].length;
   }
-  if (last < text.length) out.push(text.slice(last));
+  if (last < text.length) out.push(plainMath(text.slice(last)));
   return out;
 }
 

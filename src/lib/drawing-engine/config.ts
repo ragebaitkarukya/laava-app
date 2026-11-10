@@ -50,16 +50,19 @@ export interface SlipPadConfig {
     haloBg: string;
   };
 
-  // Tunable Animation Constants (Section 5)
+  // Tunable Animation Constants (Section 5 & Measured Reference Defaults)
   timing: {
     textMsPerChar: number;
     circleMs: number;
     lineBaseMs: number;
     lineMsPerPx: number;
     curveMsPerPx: number;
+    edgeDurationSec: number;
+    edgeSpeedPxPerSec: number;
     gapBetweenOpsMs: number;
     fillFadeMs: number;
     emphasisPulseMs: number;
+    easing: 'easeOutQuad' | 'linear' | 'easeOutCubic' | 'easeInOutQuad';
   };
 
   // Pen Configuration
@@ -130,14 +133,18 @@ export const SLIPPAD_CONFIG: SlipPadConfig = {
     haloBg: '#FDFBF7',
   },
   timing: {
-    textMsPerChar: 28,
-    circleMs: 350,
-    lineBaseMs: 120,
-    lineMsPerPx: 0.4,
-    curveMsPerPx: 0.6,
-    gapBetweenOpsMs: 60,
-    fillFadeMs: 220,
+    // Measured Reference Defaults from Desktop 2026.11.07 - 17.28.55.01.mp4
+    textMsPerChar: 14.6,       // Measured: 0.467s / 32 chars = 14.58 ms/char
+    circleMs: 380,             // Measured: 380 ms single node trace
+    lineBaseMs: 400,           // Measured: 0.40s edge growth
+    edgeDurationSec: 0.40,     // Measured: 0.40s
+    edgeSpeedPxPerSec: 596.6,  // Measured: 596.6 px/s normalized to card width
+    lineMsPerPx: 0.40 / 240 * 1000,
+    curveMsPerPx: 0.40 / 240 * 1000,
+    gapBetweenOpsMs: 33.3,     // Measured: 1 frame gap @ 30fps
+    fillFadeMs: 200,           // Measured: 200 ms fill fade-in
     emphasisPulseMs: 400,
+    easing: 'easeOutQuad',     // Measured best fit: RMSE 0.0417 (3.4x lower than linear)
   },
   pen: {
     style: 'dot',

@@ -118,4 +118,25 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'step', show: ['decode', 'exec'], say: 'It is decoded and executed.' },
     { t: 'step', show: ['mem', 'wb', 'next'], say: 'Results are written back and the counter moves on.' },
   ],
+  forces: [
+    { t: 'title', text: "Newton's second law" },
+    { t: 'card', kind: 'geometry', points: { C: [0, 0], R: [3, 0], L: [-2, 0], D: [0, -2], U: [0, 2] }, shapes: [
+      { id: 'cart', type: 'box', pts: ['C'], w: 2, h: 1.2, text: 'm = 2 kg' },
+      { id: 'f', type: 'arrow', pts: ['C', 'R'], text: 'F = 10 N' },
+      { id: 'fr', type: 'arrow', pts: ['C', 'L'], text: 'friction 4 N', tone: 'warn' },
+      { id: 'w', type: 'arrow', pts: ['C', 'D'], text: 'mg', tone: 'muted' },
+      { id: 'n', type: 'arrow', pts: ['C', 'U'], text: 'N', tone: 'muted' },
+    ] },
+    { t: 'step', show: ['cart'], say: 'A 2 kilogram cart.' },
+    { t: 'step', show: ['f', 'fr'], say: 'Net force is 10 minus 4, so 6 newtons.' },
+    { t: 'step', show: ['w', 'n'], say: 'Vertical forces cancel, so a is 6 over 2: 3 metres per second squared.' },
+  ],
+  tangent: [
+    { t: 'title', text: 'Derivative of x^2' },
+    { t: 'card', kind: 'plot', x: { label: 'x', min: -2, max: 3 }, y: { label: 'y', min: -2, max: 6 }, series: [
+      { id: 'f', expr: 'x^2', text: 'f(x) = x^2' }, { id: 't', expr: '2*x - 1', text: 'tangent, slope 2' },
+    ], marks: [{ id: 'p', x: 1, series: 'f', text: '(1, 1)' }] },
+    { t: 'step', show: ['f'], say: 'The parabola f of x equals x squared.' },
+    { t: 'step', show: ['p', 't'], say: 'At x equals 1 the tangent has slope 2, which is 2x.' },
+  ],
 };

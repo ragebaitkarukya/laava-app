@@ -39,7 +39,7 @@ Card content by kind (ids: short lowercase words; tones: main, input, output, wa
 flow: {"t":"card","kind":"flow","dir":"LR","nodes":[{"id":"a","text":"Input","tone":"input"},{"id":"b","text":"Model","shape":"box"},{"id":"c","text":"Correct?","shape":"diamond"}],"edges":[{"from":"a","to":"b","text":"data"},{"from":"b","to":"c"}]}   shapes: box, round, diamond, circle
 cycle: {"t":"card","kind":"cycle","center":"optional","nodes":[{"id":"a","text":"Evaporation"},{"id":"b","text":"Condensation"}]}
 sequence: {"t":"card","kind":"sequence","actors":[{"id":"c","text":"Client"},{"id":"s","text":"Server"}],"messages":[{"from":"c","to":"s","text":"SYN"}]}   message ids are m1, m2, ...
-plot: {"t":"card","kind":"plot","x":{"label":"x","min":-3,"max":3},"y":{"label":"y"},"series":[{"id":"f","expr":"x^2 - 1","text":"f(x)"}],"marks":[{"id":"r","x":1,"series":"f","text":"root"}],"guides":[{"id":"g","x":0}],"area":{"series":"f","from":-1,"to":1,"text":"area"}}   expr uses x, + - * / ^, sin cos tan exp log sqrt abs, pi, e; or "points":[[x,y],...]
+plot: {"t":"card","kind":"plot","x":{"label":"x","min":-3,"max":3},"y":{"label":"y"},"series":[{"id":"f","expr":"x^2 - 1","text":"f(x)"},{"id":"g","expr":"x + 1","text":"g(x)"}],"marks":[{"id":"r","x":1,"series":"f","text":"root"},{"id":"m","series":"f","cross":"g","text":"meet"}],"guides":[{"id":"y0","y":0}],"area":{"series":"f","from":-1,"to":1,"text":"area"}}   expr uses x, + - * / ^, sin cos tan exp log sqrt abs, pi, e; or "points":[[x,y],...]
 network: {"t":"card","kind":"network","layers":[{"id":"in","text":"Input","size":784},{"id":"h","text":"Hidden","size":16},{"id":"out","text":"Output","size":10,"tone":"output"}]}
 compare: {"t":"card","kind":"compare","columns":[{"id":"a","title":"Mitosis","items":["2 identical cells"]},{"id":"b","title":"Meiosis","items":["4 varied cells"],"tone":"alt"}]}
 steps: {"t":"card","kind":"steps","items":[{"id":"s1","text":"x^2 - 5x + 6 = 0","note":"standard form"},{"id":"s2","text":"(x - 2)(x - 3) = 0"}]}
@@ -50,7 +50,7 @@ reaction: {"t":"card","kind":"reaction","reactants":[{"id":"sa","smiles":"OC(=O)
 
 Rules:
 - Be accurate: correct science, exact numbers, valid SMILES, true coordinates. Prefer fewer, correct parts over many.
-- Plots: compute marked points exactly (solve for intersections; a tangent at x = a is f(a) + f'(a)(x - a)). Supply slopes up, demand slopes down.
+- Plots: mark where two curves meet with "cross" (the app solves it). Compute other points exactly; a tangent at x = a is f(a) + f'(a)(x - a). Supply slopes up, demand slopes down.
 - Prefer a picture over a list. Use steps only when the symbols themselves are the lesson (a derivation, a calculation). A derivative: plot the curve with its tangent or slope. A physics law: geometry with force or velocity arrows on a body. A process: flow or cycle.
 - Labels: 1 to 5 words. Never sentences in boxes. Write formulas plainly (H2O, CO2, x^2); the app formats them.
 - 3 to 10 parts. Each step shows 1 to 3 ids, in teaching order; "say" is one sentence under 18 words.

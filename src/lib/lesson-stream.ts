@@ -49,6 +49,7 @@ reaction: {"t":"card","kind":"reaction","reactants":[{"id":"sa","smiles":"OC(=O)
 
 Rules:
 - Be accurate: correct science, exact numbers, valid SMILES, true coordinates. Prefer fewer, correct parts over many.
+- Prefer a picture over a list. Use steps only when the symbols themselves are the lesson (a derivation, a calculation). A derivative: plot the curve with its tangent or slope. A physics law: geometry with force or velocity arrows on a body. A process: flow or cycle.
 - Labels: 1 to 5 words. Never sentences in boxes. Write formulas plainly (H2O, CO2, x^2); the app formats them.
 - 3 to 10 parts. Each step shows 1 to 3 ids, in teaching order; "say" is one sentence under 18 words.
 - Edges and arrows appear on their own once both ends are shown; axes appear with the first curve.`;

@@ -42,7 +42,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   const [everOpened, setEverOpened] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
   const [conversation, setConversation] = useState<ConversationMode>('idle');
-  const [slipPadOpen, setSlipPadOpen] = useState(false);
+  /** Which cards are open, by index (the lesson's cards, or the notes card at index 0). */
+  const [openCards, setOpenCards] = useState<boolean[]>([]);
+  const setCardOpen = useCallback((index: number, open: boolean) => setOpenCards((prev) => { const next = [...prev]; next[index] = open; return next; }), []);
   const [scannedContext, setScannedContext] = useState<ScreenScanResult | null>(null);
   const [mascotCenter, setMascotCenter] = useState({ x: window.innerWidth - 88, y: window.innerHeight - 128 });
   const screenSnapshotRef = useRef<string | null>(null);
@@ -85,23 +87,38 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   const [lesson] = useState(() => new LessonController());
   const lessonState = useLesson(lesson);
   useEffect(() => {
-    let openedFor = 0;
+    // Open each card of the current lesson once, as it arrives; a card the user closed stays closed.
+    let lessonId = 0;
+    let opened = 0;
     return lesson.subscribe(() => {
-      const { id, status } = lesson.getSnapshot();
-      if (status === 'drawing' && id !== openedFor) {
-        openedFor = id;
-        setSlipPadOpen(true);
+      const { id, status, cards } = lesson.getSnapshot();
+      if (status !== 'drawing') return;
+      if (id !== lessonId) {
+        lessonId = id;
+        opened = 0;
+        setOpenCards([]);
+      }
+      if (cards.length > opened) {
+        const from = opened;
+        opened = cards.length;
+        setOpenCards((prev) => {
+          const next = [...prev];
+          for (let i = from; i < cards.length; i++) next[i] = true;
+          return next;
+        });
       }
     });
   }, [lesson]);
   const startLesson = useCallback((history: Parameters<LessonController['start']>[0]) => lesson.start(history), [lesson]);
 
   const handleToggleSlipPad = useCallback(() => {
-    setSlipPadOpen((prev) => {
-      if (!prev && screenSnapshotRef.current && !scannedContext) {
+    setOpenCards((prev) => {
+      if (!prev[0] && screenSnapshotRef.current && !scannedContext) {
         scanScreenContext(screenSnapshotRef.current).then(setScannedContext);
       }
-      return !prev;
+      const next = [...prev];
+      next[0] = !prev[0];
+      return next;
     });
   }, [scannedContext]);
 
@@ -114,14 +131,16 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
         if (surface === 'expanded') dispatch({ type: 'toggle' });
         else openPanel();
       } else if (e.key === 'Escape') {
-        if (slipPadRef.current?.contains(document.activeElement)) setSlipPadOpen(false);
+        const card = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-card-index]');
+        if (card && slipPadRef.current?.contains(card)) setCardOpen(Number(card.dataset.cardIndex), false);
         else if (surface !== 'hidden') dispatch({ type: 'escape' });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [surface, openPanel]);
+  }, [surface, openPanel, setCardOpen]);
 
+  const cardCount = Math.max(1, lessonState.cards.length);
   const capsule = capsuleStatus(conversation, lessonState.status, lessonState.title, companionName);
   const panelVisible = surface === 'expanded';
 
@@ -142,7 +161,18 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
       />
 
       <div ref={slipPadRef}>
-        <LaavaSlipPad visible={slipPadOpen} dockPosition={mascotCenter} lesson={lesson} onClose={() => setSlipPadOpen(false)} />
+        {Array.from({ length: cardCount }, (_, i) => (
+          <div key={i} data-card-index={i}>
+            <LaavaSlipPad
+              visible={!!openCards[i]}
+              dockPosition={mascotCenter}
+              lesson={lesson}
+              cardIndex={i}
+              cardCount={cardCount}
+              onClose={() => setCardOpen(i, false)}
+            />
+          </div>
+        ))}
       </div>
 
       {everOpened && (
@@ -164,7 +194,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
             onClose={() => dispatch({ type: 'close' })}
             onConversationModeChange={setConversation}
             focusRequest={focusRequest}
-            jobCard={<LessonJobCard lesson={lesson} onShowCard={() => setSlipPadOpen(true)} />}
+            jobCard={<LessonJobCard lesson={lesson} onShowCard={() => setOpenCards(Array.from({ length: cardCount }, () => true))} />}
             headerHandleProps={{
               ...panel.handleProps,
               tabIndex: 0,

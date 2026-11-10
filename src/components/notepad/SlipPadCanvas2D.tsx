@@ -247,6 +247,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
   const reportCompletion = () => {
     if (completedRef.current) return;
     completedRef.current = true;
+    svgRef.current?.setAttribute('data-complete', 'true');
     const { onAnimationComplete, onFrameStats, onOpTimings } = callbacksRef.current;
     const timings = timingsRef.current;
     const w = window as unknown as Record<string, unknown>;
@@ -323,6 +324,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
       queuedGroupsRef.current = new Set();
       activeGroupRef.current = null;
       completedRef.current = false;
+      svgRef.current?.removeAttribute('data-complete');
       frameDeltasRef.current = [];
       timingsRef.current = [];
       producer = producerRef.current = newProducer(events[0]);

@@ -42,3 +42,21 @@ for (const [kind, lines] of Object.entries(DIAGRAM_CARDS)) {
     expect(report.overlaps).toEqual([]);
   });
 }
+
+test('a lesson with two cards opens two cards side by side and draws both', async ({ page }) => {
+  const lines = [...DIAGRAM_CARDS.reaction, ...DIAGRAM_CARDS.cell.filter((l: any) => l.t !== 'chips')];
+  await installModelReplay(page, { lessonLines: lines.map((l) => JSON.stringify(l)), intervalMs: 20 });
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await page.goto('/?phase=mascot');
+  await askInChat(page, 'How is aspirin made, and what is inside a cell?');
+  await expect(page.locator('svg[role="img"][data-complete="true"]')).toHaveCount(2, { timeout: 40_000 });
+
+  const bars = page.getByRole('group', { name: /SlipPad title bar/ });
+  await expect(bars).toHaveCount(2);
+  const [a, b] = [(await bars.nth(0).boundingBox())!, (await bars.nth(1).boundingBox())!];
+  expect(Math.abs(a.y - b.y)).toBeLessThan(2); // same row
+  expect(b.x).toBeGreaterThanOrEqual(a.x + a.width); // not overlapping
+  await expect(bars.nth(0)).toContainText('Salicylic acid');
+  await expect(bars.nth(1)).toContainText('Inside a human cell');
+  await page.screenshot({ path: 'test-results/gallery/two-cards.png' });
+});

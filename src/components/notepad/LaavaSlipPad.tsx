@@ -9,7 +9,9 @@ import { useLesson } from './useLesson';
 import { RotateCcw, Copy, Check, X, GripVertical } from 'lucide-react';
 import { useDraggable } from '../ui/useDraggable';
 
-const PAD_SIZE = { w: 680, h: 520 };
+/** Every card is the same size so two sit side by side on a 1366-px-wide screen. */
+const PAD_SIZE = { w: 640, h: 480 };
+const CARD_GAP = 20;
 
 const paperButton =
   'flex size-8 items-center justify-center rounded-full transition-colors duration-150 hover:bg-black/5 hover:text-[var(--laava-ink)] disabled:opacity-40';
@@ -21,8 +23,26 @@ export interface LaavaSlipPadProps {
   screenContext?: Partial<ScreenScanResult>;
   /** The live lesson; when it has drawn something, the card shows it. */
   lesson: LessonController;
+  /** Which of the lesson's cards this is (0 = first). */
+  cardIndex?: number;
+  /** How many cards the lesson has, for default placement side by side. */
+  cardCount?: number;
   title?: string;
   onClose: () => void;
+}
+
+/**
+ * Where a card opens until the user moves it. One card: the side away from the
+ * mascot. Several: side by side along the lower part of the screen when they
+ * fit, otherwise cascaded.
+ */
+export function defaultCardPosition(index: number, count: number, dock: { x: number; y: number }, vw = window.innerWidth, vh = window.innerHeight) {
+  const { w, h } = PAD_SIZE;
+  if (count <= 1) return { x: dock.x > vw / 2 ? 32 : vw - w - 32, y: (vh - h) / 2 };
+  const total = count * w + (count - 1) * CARD_GAP;
+  const y = Math.max(16, vh - h - 72);
+  if (total <= vw - 32) return { x: (vw - total) / 2 + index * (w + CARD_GAP), y };
+  return { x: 24 + index * 40, y: Math.max(16, y - index * 32) };
 }
 
 export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
@@ -31,10 +51,13 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
   prompt,
   screenContext,
   lesson,
+  cardIndex = 0,
+  cardCount = 1,
   title,
   onClose,
 }) => {
-  const events = useLesson(lesson).events ?? undefined;
+  const lessonCard = useLesson(lesson).cards[cardIndex];
+  const events = lessonCard?.events;
   const [content, setContent] = useState<SlipPadContent | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -76,12 +99,12 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
   }, [visible, prompt, events, screenContext]);
 
   const { w: padWidth, h: padHeight } = PAD_SIZE;
-  // Default: the side of the screen away from the mascot, vertically centred.
-  const defaultPosition = {
-    x: dockPosition.x > window.innerWidth / 2 ? 32 : window.innerWidth - padWidth - 32,
-    y: (window.innerHeight - padHeight) / 2,
-  };
-  const drag = useDraggable({ storageKey: 'laava.slippad.position', size: PAD_SIZE, defaultPosition });
+  const defaultPosition = defaultCardPosition(cardIndex, cardCount, dockPosition);
+  const drag = useDraggable({
+    storageKey: cardIndex === 0 ? 'laava.slippad.position' : `laava.slippad.position.${cardIndex}`,
+    size: PAD_SIZE,
+    defaultPosition,
+  });
 
   if (!visible && !content) return null;
 
@@ -116,13 +139,13 @@ ${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
     title ||
     content?.title ||
     prompt ||
-    (events ? events.find((e) => e.t === 'scene.begin')?.title : null) ||
+    lessonCard?.title ||
     'SlipPad';
 
   return (
     <div
       ref={drag.elementRef}
-      className={`fixed z-50 select-none transition-[opacity,transform,visibility] duration-200 ease-[var(--laava-ease-out)] ${
+      className={`fixed z-50 select-none duration-200 ease-[var(--laava-ease-out)] ${drag.dragging ? 'transition-[opacity,transform,visibility]' : 'transition-[opacity,transform,visibility,left,top]'} ${
         visible ? 'visible translate-y-0 scale-100 opacity-100' : 'invisible translate-y-2 scale-[0.98] opacity-0'
       }`}
       aria-hidden={!visible}

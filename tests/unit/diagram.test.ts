@@ -127,6 +127,24 @@ describe('diagram engine: reveal order', () => {
     expect(new Set(rects.map((r) => Math.round(r.y / 10))).size).toBeGreaterThanOrEqual(2); // more than one row
   });
 
+  it('compiles several cards, each its own scene with its own title, and ends them all', () => {
+    const { events } = run([
+      { t: 'title', text: 'First' },
+      { t: 'card', kind: 'steps', items: [{ id: 'a', text: 'One' }] },
+      { t: 'step', show: ['a'], say: 'one' },
+      { t: 'title', text: 'Second' },
+      { t: 'card', kind: 'steps', items: [{ id: 'a', text: 'Two' }] },
+      { t: 'step', show: ['a'], say: 'two' },
+      { t: 'chips', options: ['x', 'y'] },
+    ]);
+    const begins = events.filter((e) => e.t === 'scene.begin') as any[];
+    expect(begins.map((e) => [e.scene, e.title])).toEqual([['card-1', 'First'], ['card-2', 'Second']]);
+    expect(events.filter((e) => e.t === 'scene.end').map((e) => e.scene)).toEqual(['card-1', 'card-2']);
+    expect(events.find((e) => e.t === 'chips.add')?.scene).toBe('card-2');
+    const narration = events.filter((e) => e.t === 'narration.add') as any[];
+    expect(narration.map((e) => [e.scene, e.text])).toEqual([['card-1', 'one'], ['card-2', 'two']]);
+  });
+
   it('reports an invalid card instead of drawing garbage', () => {
     const { compileIssues } = run([{ t: 'title', text: 'T' }, { t: 'card', kind: 'flow', nodes: [] }]);
     expect(compileIssues[0]).toMatch(/card: nodes/);

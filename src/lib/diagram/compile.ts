@@ -2,7 +2,8 @@
  * Compiles the model's drawing language (see spec.ts) into SlipPad protocol
  * events, which the existing validator, assembler and pen animation consume.
  *
- * - The title is drawn as soon as a valid card arrives (not before: a lesson
+ * - A lesson may hold up to three cards; each is its own scene.
+ * - A card's title is drawn as soon as the card arrives (not before: a lesson
  *   whose card is broken must emit nothing, so the next model is tried).
  * - A card is laid out by deterministic code and fitted into a fixed canvas
  *   (scaled down only when it cannot fit), so text never overlaps and sizes
@@ -95,20 +96,40 @@ export interface CompilerIssue {
   error: string;
 }
 
+/** At most this many cards per lesson. */
+export const MAX_CARDS = 3;
+
+interface CardState {
+  scene: string;
+  laid: Laid;
+  shown: Set<string>;
+  byKey: Map<string, Part>;
+  beat: number;
+}
+
+/**
+ * Compiles a lesson that may hold several cards. Each card line starts a new
+ * card (its own scene, `card-1`, `card-2`...); the title line before it names
+ * it; step lines apply to the latest card; chips go to the last card.
+ */
 export class DiagramCompiler {
-  private started = false;
   private pendingTitle = '';
-  private beat = 0;
   private objects = 0;
   private groups = 0;
-  private laid: Laid | null = null;
-  private readonly shown = new Set<string>();
-  private readonly byKey = new Map<string, Part>();
+  private readonly cards: CardState[] = [];
 
   constructor(
-    private readonly emit: (event: EventBody) => void,
+    private readonly emitEvent: (event: EventBody) => void,
     private readonly onIssue: (issue: CompilerIssue) => void = () => {}
   ) {}
+
+  private get current(): CardState | undefined {
+    return this.cards[this.cards.length - 1];
+  }
+
+  private emit(card: CardState, event: EventBody): void {
+    this.emitEvent({ ...event, scene: card.scene });
+  }
 
   /** Handles one parsed JSON line from the model. Unknown or invalid lines are reported and skipped. */
   line(raw: unknown, source = ''): void {
@@ -120,7 +141,7 @@ export class DiagramCompiler {
     const line = parsed.data;
     switch (line.t) {
       case 'title':
-        this.pendingTitle ||= line.text;
+        this.pendingTitle = line.text;
         break;
       case 'card':
         this.card(raw, source);
@@ -129,70 +150,77 @@ export class DiagramCompiler {
         this.step(line.show, line.say);
         break;
       case 'chips':
-        if (line.options.length >= 2 && this.started) {
-          this.emit({ t: 'chips.add', options: line.options.slice(0, 3).map((o) => clip(o, 40)) });
+        if (line.options.length >= 2 && this.current) {
+          this.emit(this.current, { t: 'chips.add', options: line.options.slice(0, 3).map((o) => clip(o, 40)) });
         }
         break;
     }
   }
 
-  /** Draws whatever no step showed, then ends the scene. */
+  /** Finishes every card: draws what no step showed, then ends its scene. */
   end(): void {
-    if (!this.started) return;
-    if (this.laid) {
-      const rest = this.laid.sketch.parts.filter((p) => !this.shown.has(p.id)).map((p) => p.id);
-      this.reveal(rest, '');
-    }
-    this.emit({ t: 'scene.end' });
+    for (const card of this.cards) this.finish(card);
+    this.cards.length = 0;
   }
 
-  private begin(title: string): void {
-    if (this.started) return;
-    this.started = true;
-    const text = clip(formatScience(title || 'Sketch'), SLIPPAD_CONFIG.limits.maxTitleLength);
-    this.emit({ t: 'scene.begin', title: text, canvas: { ...CANVAS }, mode: 'card' });
-    if (title) {
-      const group = this.openGroup();
-      const id = this.nextId();
-      this.emit({
-        t: 'object.add',
-        group,
-        obj: { type: 'text', id, role: 'primary', at: [MARGIN, TITLE_BASELINE], text: clip(text, SLIPPAD_CONFIG.limits.maxTextChars), size: 'h1', anchor: 'start', px: FONT.title, bold: true },
-      });
-      this.emit({ t: 'group.commit', group, ids: [id] });
-    }
+  private finish(card: CardState): void {
+    const rest = card.laid.sketch.parts.filter((p) => !card.shown.has(p.id)).map((p) => p.id);
+    this.reveal(card, rest, '');
+    this.emit(card, { t: 'scene.end' });
   }
 
   private card(raw: unknown, source: string): void {
-    if (this.laid) return; // one picture per lesson
+    if (this.cards.length >= MAX_CARDS) return;
     const parsed = CardSchema.safeParse(raw);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       this.onIssue({ line: source, error: `card: ${issue?.path.join('.')} ${issue?.message}` });
       return;
     }
-    this.laid = layoutCard(parsed.data);
-    this.begin(this.pendingTitle);
-    for (const part of this.laid.sketch.parts) this.byKey.set(normalise(part.id), part);
+    const inlineTitle = typeof (raw as { title?: unknown }).title === 'string' ? (raw as { title: string }).title : '';
+    const title = inlineTitle || this.pendingTitle;
+    this.pendingTitle = '';
+
+    const laid = layoutCard(parsed.data);
+    const card: CardState = { scene: `card-${this.cards.length + 1}`, laid, shown: new Set(), byKey: new Map(), beat: 0 };
+    for (const part of laid.sketch.parts) card.byKey.set(normalise(part.id), part);
+    this.cards.push(card);
+    this.begin(card, title);
+  }
+
+  private begin(card: CardState, title: string): void {
+    const text = clip(formatScience(title || 'Sketch'), SLIPPAD_CONFIG.limits.maxTitleLength);
+    this.emit(card, { t: 'scene.begin', title: text, canvas: { ...CANVAS }, mode: 'card' });
+    if (title) {
+      const group = this.openGroup(card);
+      const id = this.nextId();
+      this.emit(card, {
+        t: 'object.add',
+        group,
+        obj: { type: 'text', id, role: 'primary', at: [MARGIN, TITLE_BASELINE], text: clip(text, SLIPPAD_CONFIG.limits.maxTextChars), size: 'h1', anchor: 'start', px: FONT.title, bold: true },
+      });
+      this.emit(card, { t: 'group.commit', group, ids: [id] });
+    }
   }
 
   private step(show: string[], say: string): void {
-    if (!this.laid) return;
-    const wanted = show.map((s) => this.byKey.get(normalise(s))?.id).filter((id): id is string => !!id);
-    this.reveal(wanted, say);
+    const card = this.current;
+    if (!card) return;
+    const wanted = show.map((s) => card.byKey.get(normalise(s))?.id).filter((id): id is string => !!id);
+    this.reveal(card, wanted, say);
   }
 
   /** Emits the parts (with what they need and what they complete) as one beat. */
-  private reveal(ids: string[], say: string): void {
-    const laid = this.laid!;
+  private reveal(card: CardState, ids: string[], say: string): void {
+    const { laid, shown } = card;
     const parts = new Map(laid.sketch.parts.map((p) => [p.id, p]));
     const order: Part[] = [];
     const take = (id: string) => {
       const part = parts.get(id);
-      if (!part || this.shown.has(id)) return;
+      if (!part || shown.has(id)) return;
       for (const need of part.needs) take(need);
-      if (this.shown.has(id)) return;
-      this.shown.add(id);
+      if (shown.has(id)) return;
+      shown.add(id);
       order.push(part);
     };
     ids.forEach(take);
@@ -201,7 +229,7 @@ export class DiagramCompiler {
     while (added) {
       added = false;
       for (const part of laid.sketch.parts) {
-        if (!this.shown.has(part.id) && part.after.length && part.after.every((a) => this.shown.has(a))) {
+        if (!shown.has(part.id) && part.after.length && part.after.every((a) => shown.has(a))) {
           take(part.id);
           added = true;
         }
@@ -210,19 +238,19 @@ export class DiagramCompiler {
     const objects = order.flatMap((p) => p.shapes.map((s) => toSceneObject(s, this.nextId(), laid.map, laid.k)));
     if (!objects.length) return;
 
-    this.beat++;
+    card.beat++;
     for (let i = 0; i < objects.length; i += MAX_GROUP) {
       const chunk = objects.slice(i, i + MAX_GROUP);
-      const group = this.openGroup();
-      for (const obj of chunk) this.emit({ t: 'object.add', group, obj: obj as unknown as Record<string, unknown> });
-      if (i === 0 && say.trim()) this.emit({ t: 'narration.add', beat: this.beat, text: clip(say.trim(), MAX_NARRATION) });
-      this.emit({ t: 'group.commit', group, ids: chunk.map((o) => o.id) });
+      const group = this.openGroup(card);
+      for (const obj of chunk) this.emit(card, { t: 'object.add', group, obj: obj as unknown as Record<string, unknown> });
+      if (i === 0 && say.trim()) this.emit(card, { t: 'narration.add', beat: card.beat, text: clip(say.trim(), MAX_NARRATION) });
+      this.emit(card, { t: 'group.commit', group, ids: chunk.map((o) => o.id) });
     }
   }
 
-  private openGroup(): string {
+  private openGroup(card: CardState): string {
     const group = `g${++this.groups}`;
-    this.emit({ t: 'group.begin', group, beat: Math.max(1, this.beat) });
+    this.emit(card, { t: 'group.begin', group, beat: Math.max(1, card.beat) });
     return group;
   }
 

@@ -31,10 +31,32 @@ describe('decideSketch', () => {
   );
 
   it.each([
+    'who are you',
+    'Who are you?',
+    'how are you',
+    'hey, how are you doing today?',
+    "what's up",
+    'what can you do?',
+    'who made you',
+    'what is AskLaava?',
+    'are you an AI?',
+    "what's your name",
+    "I'm fine",
+    'tell me a joke',
+    'lol',
+  ])('small talk and questions about the assistant never sketch: %s', (msg) => {
+    expect(decideSketch(msg)).toEqual({ intent: 'no-draw', reason: 'short-answer' });
+  });
+
+  it.each([
     'How does a neural network classify an input?',
     'What is the capital of France?',
     'thanks, now how do transformers work?',
     'Explain the Pythagorean theorem',
+    'how are neurons connected?',
+    'who are you named after in physics, Newton or Einstein?',
+    'what are you made of if you are a star?',
+    'how is it going from DNA to protein?',
   ])('everything else is left to the lesson model: %s', (msg) => {
     expect(decideSketch(msg)).toEqual({ intent: 'model-decides', reason: 'model-decides' });
   });

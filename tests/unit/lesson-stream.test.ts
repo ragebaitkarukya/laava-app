@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { streamLesson, LESSON_MODELS, FIRST_EVENT_DEADLINE_MS } from '../../src/lib/lesson-stream.ts';
+import { streamLesson, LESSON_MODELS, FIRST_EVENT_DEADLINE_MS, RATE_LIMIT_WAIT_MAX_MS } from '../../src/lib/lesson-stream.ts';
 import type { SlipPadEvent } from '../../src/lib/drawing-engine/protocol.ts';
 
 const LESSON = [
@@ -77,6 +77,39 @@ describe('streamLesson model fallback', () => {
     const { result } = await pending;
     expect(result.attempts.map((a) => a.outcome)).toEqual(['no-first-event', 'drew']);
     expect(result.drew).toBe(true);
+  });
+
+  it('waits out a short rate limit and asks the same model again, rather than a weaker one', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let tries = 0;
+    const limitedOnce: Script = async (req) => {
+      if (tries++ === 0) throw new Error('AI Gateway HTTP 429: {"error":{"message":"All models exhausted: 1 route checked. Soonest reset ~5s."}}');
+      return emits(LESSON)(req);
+    };
+    const pending = run({ [FIRST]: limitedOnce, [SECOND]: emits(LESSON) });
+    await vi.advanceTimersByTimeAsync(5400);
+    const { result, calls } = await pending;
+    expect(calls).toEqual([FIRST, FIRST]);
+    expect(result.attempts.map((a) => a.outcome)).toEqual(['rate-limited', 'drew']);
+  });
+
+  it('moves on at once when the rate limit is long, and waits for a model only once', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const long: Script = async () => {
+      throw new Error(`AI Gateway HTTP 429: Soonest reset ~${RATE_LIMIT_WAIT_MAX_MS / 1000 + 20}s.`);
+    };
+    const first = await run({ [FIRST]: long, [SECOND]: emits(LESSON) });
+    expect(first.calls).toEqual([FIRST, SECOND]);
+    expect(first.result.attempts.map((a) => a.outcome)).toEqual(['failed', 'drew']);
+
+    const alwaysShort: Script = async () => {
+      throw new Error('AI Gateway HTTP 429: Soonest reset ~2s.');
+    };
+    const pending = run({ [FIRST]: alwaysShort, [SECOND]: emits(LESSON) });
+    await vi.advanceTimersByTimeAsync(2400);
+    const second = await pending;
+    expect(second.calls).toEqual([FIRST, FIRST, SECOND]);
+    expect(second.result.attempts.map((a) => a.outcome)).toEqual(['rate-limited', 'failed', 'drew']);
   });
 
   it('treats NONE as a decision and does not ask another model', async () => {

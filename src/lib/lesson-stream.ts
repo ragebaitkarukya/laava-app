@@ -75,7 +75,7 @@ export interface LessonTurn {
   content: string;
 }
 
-export type AttemptOutcome = 'drew' | 'declined' | 'empty' | 'no-first-event' | 'failed' | 'partial';
+export type AttemptOutcome = 'drew' | 'declined' | 'empty' | 'no-first-event' | 'failed' | 'partial' | 'rate-limited';
 
 export interface LessonAttempt {
   model: string;
@@ -105,6 +105,32 @@ export const LESSON_MODELS = DRAWING_ROUTES.map((route) => route.model);
  * 17-37 s before ending empty.
  */
 export const FIRST_EVENT_DEADLINE_MS = 6000;
+
+/**
+ * A model that is rate-limited but free again within this long is waited for (once) rather than
+ * replaced by the next, weaker one: the reply is already streaming in chat, and a few seconds buys a
+ * much better drawing. The proxy says how long: "Soonest reset ~5s".
+ */
+export const RATE_LIMIT_WAIT_MAX_MS = 8000;
+
+function rateLimitWaitMs(message: string): number | null {
+  const m = /\b429\b[\s\S]*?reset ~(\d+)\s*s/i.exec(message);
+  if (!m) return null;
+  const ms = Number(m[1]) * 1000 + 400;
+  return ms <= RATE_LIMIT_WAIT_MAX_MS ? ms : null;
+}
+
+/** Resolves after ms, or rejects as soon as the signal aborts. */
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason ?? new Error('aborted'));
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(signal.reason ?? new Error('aborted'));
+    }, { once: true });
+  });
+}
 
 /** How many prior turns give the drawer enough context for follow-ups like "draw that". */
 const CONTEXT_TURNS = 4;
@@ -137,8 +163,11 @@ export async function streamLesson(
   const mustDraw = options.intent === 'must-draw';
   const messages = lessonMessages(history, mustDraw);
 
-  for (const route of DRAWING_ROUTES) {
+  const waited = new Set<string>();
+  for (let r = 0; r < DRAWING_ROUTES.length; r++) {
+    const route = DRAWING_ROUTES[r];
     const model = route.model;
+    let retryAfterMs: number | null = null;
     const attemptStart = performance.now();
     const controller = new AbortController();
     const abortOnOuter = () => controller.abort();
@@ -202,12 +231,19 @@ export async function streamLesson(
       if (controller.signal.reason instanceof DeadlineExceeded) {
         record('no-first-event');
       } else {
-        record(attemptEvents > 0 ? 'partial' : 'failed', (err as Error).message);
+        const message = (err as Error).message;
+        retryAfterMs = attemptEvents === 0 && !waited.has(model) ? rateLimitWaitMs(message) : null;
+        record(attemptEvents > 0 ? 'partial' : retryAfterMs !== null ? 'rate-limited' : 'failed', message);
         if (attemptEvents > 0) break; // never splice a second model's scene onto a partial one
       }
     } finally {
       clearTimeout(deadline);
       options.signal?.removeEventListener('abort', abortOnOuter);
+    }
+    if (retryAfterMs !== null) {
+      waited.add(model);
+      await sleep(retryAfterMs, options.signal);
+      r--; // the same model again, once
     }
   }
 

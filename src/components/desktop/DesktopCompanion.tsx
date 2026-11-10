@@ -15,6 +15,7 @@ import { DesktopFloatingMascot } from '../mascot/DesktopFloatingMascot';
 import { LaavaCompanionChat } from '../chat/LaavaCompanionChat';
 import { LaavaSlipPad } from '../notepad/LaavaSlipPad';
 import { AssistantCapsule, type CapsuleTone } from './AssistantCapsule';
+import { LessonJobCard } from '../chat/LessonJobCard';
 import { LessonController } from '../../lib/lesson-controller';
 import { useLesson } from '../notepad/useLesson';
 import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surface';
@@ -163,6 +164,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
             onClose={() => dispatch({ type: 'close' })}
             onConversationModeChange={setConversation}
             focusRequest={focusRequest}
+            jobCard={<LessonJobCard lesson={lesson} onShowCard={() => setSlipPadOpen(true)} />}
             headerHandleProps={{
               ...panel.handleProps,
               tabIndex: 0,

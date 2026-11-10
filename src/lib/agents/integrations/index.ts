@@ -4,9 +4,11 @@
  */
 
 import type { AgentTool, Integration } from '../tools';
+import { apps } from './apps';
 import { chrome } from './chrome';
+import { files } from './files';
 
-export const INTEGRATIONS: readonly Integration[] = [chrome];
+export const INTEGRATIONS: readonly Integration[] = [apps, files, chrome];
 
 export const ALL_TOOLS: readonly AgentTool[] = INTEGRATIONS.flatMap((integration) => integration.tools);
 

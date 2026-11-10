@@ -50,6 +50,18 @@
  *   llama-3.3-70b: 2 right (1.4 s and 13.8 s), then HTTP 429.
  *   glm-5.3-flash, deepseek-v4-flash, mistral-small-4: HTTP 503, no provider key.
  *   Every model that answered returned real `tool_calls` with valid JSON arguments.
+ *
+ * Agents on the computer (12 tools: apps, files and folders, Chrome; the real agent
+ * loop against a pretend computer, tests/live/agent-computer.live.ts, 2026-11-11):
+ * 14 tasks (open apps, create, find, rename, move, delete, write a web page and open
+ * it), 2 requests the shell must refuse, 7 chat messages that must start no agent.
+ *   Run 1: 23 of 23 right.
+ *   Run 2: the first 12 tasks right, 0.90-4.50 s each for the whole job (one to four
+ *          steps); then every route failed for about a minute. The run had sent about
+ *          40 requests in 25 s: the free tiers limit tokens per minute, and each agent
+ *          request carries the tool list. Agents now wait and retry when all are busy.
+ *   Run 3: the other 11 right. Jobs 0.66-1.85 s; deciding that a message is chat, not
+ *          a task, took 0.24-1.86 s (that is how long such a chat reply is held back).
  */
 
 export interface ModelRoute {
@@ -77,11 +89,14 @@ export const CHAT_ROUTES: readonly ModelRoute[] = [
   { model: 'auto', maxTokens: 500 },
 ];
 
-/** Agents plan with tool calls; each step is a small request, so the budget is small. */
+/**
+ * Agents plan with tool calls. Most steps are a few dozen tokens; the budget is for the step
+ * that writes a whole file (a note, a web page) as a tool argument.
+ */
 export const AGENT_ROUTES: readonly ModelRoute[] = [
-  { model: 'gpt-oss-120b', maxTokens: 700 },
-  { model: 'gemini-3-flash-preview', maxTokens: 700, reasoningEffort: 'none' },
-  { model: 'qwen3.8-27b', maxTokens: 700 },
+  { model: 'gpt-oss-120b', maxTokens: 4000 },
+  { model: 'gemini-3-flash-preview', maxTokens: 4000, reasoningEffort: 'none' },
+  { model: 'qwen3.8-27b', maxTokens: 900 },
 ];
 
 /** An agent model that has not answered by this point is dropped for the next one (the last one gets three times as long). */

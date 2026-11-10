@@ -37,6 +37,8 @@ export interface Integration {
   id: string;
   /** Shown to the user ("Chrome", "Gmail"). */
   name: string;
+  /** For the user, in Settings: what agents can do with it, in a sentence. */
+  summary: string;
   /**
    * Words that suggest a message may be a job for this integration. Only a
    * message matching some integration's cues is put to the agent model (which

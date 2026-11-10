@@ -186,6 +186,68 @@
   grid-template-rows: 1fr;
 }
 
+/*
+ * The island (components/island). One dark shape hanging from the top edge of
+ * the screen. The surface is always the size of the largest view and is cut
+ * to the current shape with clip-path, which a spring moves every frame; the
+ * views inside never change size, so nothing is laid out again while it moves.
+ */
+.laava-island-surface {
+  position: absolute;
+  top: 0;
+  background: var(--laava-panel);
+  clip-path: inset(0 342px 571px 342px round 0 0 5px 5px);
+  will-change: clip-path;
+  contain: layout style;
+}
+
+/* Where the island meets the screen edge it curves outwards, like something poured from the edge. */
+.laava-island-shoulder {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  will-change: transform;
+}
+.laava-island-shoulder-left {
+  transform-origin: 100% 0;
+  background: radial-gradient(circle at 0 100%, transparent 13.4px, var(--laava-panel) 14px);
+}
+.laava-island-shoulder-right {
+  transform-origin: 0 0;
+  background: radial-gradient(circle at 100% 100%, transparent 13.4px, var(--laava-panel) 14px);
+}
+
+/*
+ * A view of the island. The one that shows fades in a moment after the shape
+ * has started to grow and settles from slightly above; the one that leaves is
+ * gone quickly, before the shape has shrunk past it.
+ */
+.laava-island-layer {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.985);
+  transform-origin: 50% 0;
+  transition:
+    opacity 110ms var(--laava-ease-out),
+    transform 180ms var(--laava-ease-out),
+    visibility 0s linear 110ms;
+}
+.laava-island-layer[data-active='true'] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 200ms var(--laava-ease-out) 60ms,
+    transform 280ms var(--laava-ease-out) 30ms,
+    visibility 0s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .laava-surface *,
   .laava-surface *::before,

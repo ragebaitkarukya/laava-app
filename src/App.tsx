@@ -79,12 +79,7 @@ export function App() {
 
       {phase === 'mascot' && (
         <CrashGuard>
-          <DesktopCompanion
-            companionName={companionConfig.companionName}
-            summonKey={companionConfig.keybind}
-            userName={companionConfig.userName}
-            userContext={companionConfig.userContext}
-          />
+          <DesktopCompanion companionName={companionConfig.companionName} />
         </CrashGuard>
       )}
     </div>

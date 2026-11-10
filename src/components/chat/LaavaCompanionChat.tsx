@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { Minus, X, CornerDownLeft, AlertCircle } from 'lucide-react';
+import { CornerDownLeft, AlertCircle } from 'lucide-react';
 import { brainService } from '../../lib/freellmapi';
 import { CHAT_ROUTES } from '../../lib/model-routes';
 import { isDesktopShell } from '../../lib/desktop-shell';
@@ -7,8 +7,8 @@ import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings'
 import type { ConversationMode } from '../../lib/assistant-surface';
 import type { AgentHub } from '../../lib/agents/agent-hub';
 import { mayBeTask } from '../../lib/agents/integrations';
+import { settingsStore } from '../../lib/settings';
 import { AgentJobCard } from '../agents/AgentJobCard';
-import { useAgentJobs } from '../agents/useAgents';
 import { LaavaComposer } from './LaavaComposer';
 import { SafeMarkdown } from './SafeMarkdown';
 
@@ -24,16 +24,11 @@ type ConversationEntry = ChatMessage | { id: string; agentJobId: number };
 
 interface LaavaCompanionChatProps {
   companionName?: string;
-  summonKey?: string;
   userProfile?: { name?: string; context?: string };
   onCaptureScreen?: () => Promise<string | null>;
   /** Called with the conversation (ending in the new user message) each time the user sends. */
   onUserMessage?: (history: { role: 'user' | 'assistant'; content: string }[]) => void;
-  onCollapse: () => void;
-  onClose: () => void;
   onConversationModeChange?: (mode: ConversationMode) => void;
-  /** Spread onto the header so the host can make it a drag handle. */
-  headerHandleProps?: React.HTMLAttributes<HTMLDivElement>;
   /** Rendered after the conversation: status of a background job (the sketch). */
   jobCard?: React.ReactNode;
   /** Runs background agents. A message that is a task for one gets an agent (and its card) instead of a chat reply. */
@@ -42,40 +37,16 @@ interface LaavaCompanionChatProps {
   focusRequest?: number;
   /** A message to send on the user's behalf (a follow-up chip on a card); a new id sends it once. */
   askRequest?: { id: number; text: string };
-  /** The panel sits against the top edge of the screen (drops down from it): square top corners, no top border. */
-  dockedTop?: boolean;
 }
 
-const STARTERS = [
-  'Critique this visual craft & spacing',
-  'Scaffold a state machine for this flow',
-  'Audit rate limits and denial-of-wallet risk',
-  "Simplify this logic: teach, don't do",
-];
+/** One of each kind of thing AskLaava does: act on the PC, work with files, explain with a drawing, look at the screen. */
+const STARTERS = ['Open Calculator', 'Make a folder called Ideas on my Desktop', 'Explain how a neuron fires', 'What do you see on my screen?'];
 
 /** Replies are meant to be short (see the persona); this caps a runaway answer and stays inside free-tier output limits. */
 const CHAT_MAX_TOKENS = 500;
 
 /** Within this many px of the bottom counts as "following the conversation". */
 const STICK_THRESHOLD = 48;
-
-const headerButton =
-  'flex size-8 items-center justify-center rounded-full text-[var(--laava-muted)] transition-colors duration-150 hover:bg-[var(--laava-panel-raised)] hover:text-[var(--laava-text)]';
-
-function Mark() {
-  return (
-    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white p-0.5">
-      <img src="/logo.png" alt="" className="size-full object-contain" />
-    </span>
-  );
-}
-
-/** "2 agents working" beside the panel title; subscribes on its own so agent progress does not re-render the conversation. */
-function AgentCount({ hub }: { hub: AgentHub }) {
-  const working = useAgentJobs(hub).filter((job) => job.status === 'running').length;
-  if (working === 0) return null;
-  return <span className="truncate text-[12px] text-[var(--laava-status-working)]">· {working === 1 ? '1 agent working' : `${working} agents working`}</span>;
-}
 
 function TypingDots() {
   return (
@@ -93,19 +64,14 @@ function TypingDots() {
 
 export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   companionName = 'AskLaava',
-  summonKey = 'Alt + Space',
   userProfile,
   onCaptureScreen,
   onUserMessage,
-  onCollapse,
-  onClose,
   onConversationModeChange,
-  headerHandleProps,
   jobCard,
   agents,
   focusRequest,
   askRequest,
-  dockedTop = false,
 }) => {
   const [messages, setMessages] = useState<ConversationEntry[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -194,7 +160,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     const historyPayload = newHistory.map((m) => ('agentJobId' in m ? { role: 'assistant' as const, content: agents.describe(m.agentJobId) } : { role: m.role, content: m.content }));
 
     // A task goes to a background agent, which answers with its card; the chat is free again at once.
-    if (mayBeTask(text)) {
+    if (settingsStore.get().agentsEnabled && mayBeTask(text)) {
       const check = await agents.tryStart(text, { history: historyPayload.slice(0, -1), signal: abortController.signal });
       if (abortController.signal.aborted) return;
       if (check.job !== null) {
@@ -288,39 +254,12 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   }, [askRequest]);
 
   const hasMessages = messages.length > 0 || isStreaming;
-  const statusText = {
-    idle: null,
-    thinking: 'Thinking…',
-    streaming: 'Replying…',
-    listening: 'Listening…',
-    error: 'Something went wrong',
-  }[mode];
 
   return (
     <section
       aria-label={companionName}
-      className={`laava-surface flex h-full w-full flex-col overflow-hidden rounded-[var(--laava-radius-panel)] border border-[var(--laava-border)] bg-[var(--laava-panel)] shadow-[var(--laava-shadow-panel)] ${dockedTop ? 'rounded-t-none border-t-0' : ''}`}
+      className="flex h-full w-full flex-col overflow-hidden"
     >
-      {/* Header: drag handle + status + collapse / close */}
-      <div
-        {...headerHandleProps}
-        className={`flex h-12 shrink-0 items-center gap-2 border-b border-[var(--laava-border)] pl-4 pr-2 ${headerHandleProps?.className ?? ''}`}
-      >
-        <Mark />
-        <span className="text-[13px] font-semibold tracking-tight">{companionName}</span>
-        {statusText && <span className="truncate text-[12px] text-[var(--laava-muted)]">· {statusText}</span>}
-        {!statusText && <AgentCount hub={agents} />}
-        <span className="ml-auto hidden rounded-md border border-[var(--laava-border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--laava-muted)] sm:inline">
-          {summonKey}
-        </span>
-        <button type="button" onClick={onCollapse} className={headerButton} aria-label="Collapse to capsule (Esc)" title="Collapse (Esc)">
-          <Minus className="size-4" />
-        </button>
-        <button type="button" onClick={onClose} className={headerButton} aria-label={`Hide ${companionName}`} title="Hide">
-          <X className="size-4" />
-        </button>
-      </div>
-
       {/* Conversation */}
       <div
         ref={scrollRef}

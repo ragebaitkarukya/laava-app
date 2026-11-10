@@ -36,11 +36,13 @@ test('the desktop page stays see-through when the whole interface dies', async (
 
 test('a crash inside the companion leaves a pill with a way back, not an empty screen', async ({ page }) => {
   await pretendDesktopShell(page);
-  // A name that is not text breaks the chat panel the moment it opens.
-  await page.addInitScript(() => localStorage.setItem('laava_config', JSON.stringify({ companionName: 'AskLaava', keybind: 'Alt + Space', userName: { not: 'text' }, userContext: '' })));
+  // Something the island calls when it mounts fails: the companion's interface cannot come up.
+  await page.addInitScript(() => {
+    window.matchMedia = () => {
+      throw new Error('made to fail for this test');
+    };
+  });
   await page.goto('/');
-  await expect(page.getByTestId('desktop-mascot')).toBeVisible();
-  await page.keyboard.press('Alt+Space');
 
   const pill = page.getByRole('alert').filter({ hasText: 'AskLaava hit a problem' });
   await expect(pill).toBeVisible();

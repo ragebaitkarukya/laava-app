@@ -95,6 +95,7 @@ export function appTools(shell: CallShell = callShell): AgentTool[] {
 export const apps: Integration = {
   id: 'apps',
   name: APP,
+  summary: 'Start any app installed on this PC by the name you call it.',
   cues: /\b(?:open|launch|start|run|fire up|bring up|pull up|switch to)\b/i,
   tools: appTools(),
 };

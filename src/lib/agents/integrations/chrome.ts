@@ -57,6 +57,7 @@ const youtubeLatestVideoTool: AgentTool<{ channel?: unknown }> = {
 export const chrome: Integration = {
   id: 'chrome',
   name: APP,
+  summary: "Open any website at its exact address, and find and play a YouTube channel's newest video.",
   cues: /\b(?:open|launch|play|put on|watch|pull up|bring up|go to|visit|browse to|chrome|youtube|browser)\b/i,
   tools: [youtubeLatestVideoTool, openInBrowserTool],
 };

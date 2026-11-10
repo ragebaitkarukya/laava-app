@@ -1,55 +1,45 @@
 /**
- * The desktop companion: mascot, assistant surface (capsule / panel) and the
- * SlipPad card, all inside the one app window.
+ * The desktop companion: the mascot, the island (AskLaava's one surface, at
+ * the top edge of the screen) and the SlipPad cards, all inside the one app
+ * window.
  *
- * - Surface visibility is a reducer (hidden / capsule / expanded). The panel
- *   stays mounted once opened, so the conversation, draft and scroll position
- *   survive collapsing and hiding; nothing here cancels a reply or a sketch.
- * - Only a user action (mascot click, shortcut, capsule click) opens the
- *   panel and focuses the composer. Background progress shows in the capsule.
- * - The panel and the card are each dragged by their own title bar.
- * - Background agents report in three places: their card in the conversation,
- *   the capsule, and a notification when one finishes with the panel closed.
- *   When an agent puts its result on screen in another app, the panel steps
- *   down to the capsule so it is not in the way of what the user asked to see.
+ * - How much of the island shows is a reducer (hidden: the bead; capsule: one
+ *   line of status; expanded: the open island). Everything in it stays
+ *   mounted, so the conversation, draft and scroll position survive closing;
+ *   nothing here cancels a reply, a sketch or an agent.
+ * - Only a user action (a click, the shortcut, sending from the peek) opens
+ *   the island and focuses the composer. Background work shows as the status
+ *   line, and a finished agent as a notice, without opening anything.
+ * - When an agent puts its result on screen in another app, the island steps
+ *   down to its status line so it is not in front of what the user asked for.
  */
 
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { DesktopFloatingMascot } from '../mascot/DesktopFloatingMascot';
 import { LaavaCompanionChat } from '../chat/LaavaCompanionChat';
 import { LaavaSlipPad } from '../notepad/LaavaSlipPad';
-import { AssistantCapsule, type CapsuleTone } from './AssistantCapsule';
 import { LessonJobCard } from '../chat/LessonJobCard';
 import { LessonController } from '../../lib/lesson-controller';
 import { useLesson } from '../notepad/useLesson';
 import { AgentHub, type AgentJob } from '../../lib/agents/agent-hub';
-import { AgentToasts, TOAST_WIDTH } from '../agents/AgentToasts';
 import { agentLine, useAgentJobs } from '../agents/useAgents';
+import { Island, type IslandProps, type IslandTab } from '../island/Island';
+import { IslandAgents, IslandNotice, IslandPeek } from '../island/IslandViews';
+import { IslandSettings } from '../island/IslandSettings';
+import { settingsStore, useSettings } from '../../lib/settings';
 import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surface';
-import { useDraggable } from '../ui/useDraggable';
 import { scanScreenContext, ScreenScanResult } from '../../lib/screen-scanner';
 import { isDesktopShell, captureScreen, onSummon } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
   companionName?: string;
-  summonKey?: string;
-  userName?: string;
-  userContext?: string;
 }
 
-const PANEL_SIZE = { w: 400, h: 540 };
-const CAPSULE_WIDTH = 300;
-const CAPSULE_HEIGHT = 44;
-
-export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
-  companionName = 'AskLaava',
-  summonKey = 'Alt + Space',
-  userName = '',
-  userContext = '',
-}) => {
+export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionName = 'AskLaava' }) => {
   const [surface, dispatch] = useReducer(surfaceReducer, 'hidden');
-  const [everOpened, setEverOpened] = useState(false);
+  const [tab, setTab] = useState<IslandTab>('chat');
   const [focusRequest, setFocusRequest] = useState(0);
+  const settings = useSettings();
   const [conversation, setConversation] = useState<ConversationMode>('idle');
   /** Which cards are open, by index (the lesson's cards, or the notes card at index 0). */
   const [openCards, setOpenCards] = useState<boolean[]>([]);
@@ -59,17 +49,10 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   const screenSnapshotRef = useRef<string | null>(null);
   const slipPadRef = useRef<HTMLDivElement | null>(null);
 
-  const panel = useDraggable({
-    storageKey: 'laava.panel.position',
-    size: PANEL_SIZE,
-    // Drops down from the top edge of the screen, centred.
-    defaultPosition: { x: (window.innerWidth - PANEL_SIZE.w) / 2, y: 0 },
-    margin: 0,
-  });
-
-  /** A user asked for the panel: open it and put the cursor in the composer. */
+  /** A user asked for AskLaava: open the island on the chat and put the cursor in the composer. */
   const openPanel = useCallback(() => {
-    setEverOpened(true);
+    setTab('chat');
+    setNoticeJob(null);
     dispatch({ type: 'open' });
     setFocusRequest((n) => n + 1);
   }, []);
@@ -122,10 +105,22 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
       }
     });
   }, [lesson]);
-  // Background agents. When one shows its result in another app, the panel steps down to the capsule.
+  // Background agents. When one shows its result in another app, the island steps down to its status line;
+  // when one finishes while the island is not open, the island shows what it did for a few seconds.
   const [agents] = useState(() => new AgentHub());
   const agentJobs = useAgentJobs(agents);
-  useEffect(() => agents.on('shownElsewhere', () => dispatch({ type: 'collapse' })), [agents]);
+  const [noticeJob, setNoticeJob] = useState<number | null>(null);
+  const surfaceNow = useRef(surface);
+  surfaceNow.current = surface;
+  useEffect(() => agents.on('shownElsewhere', () => settingsStore.get().stepAside && dispatch({ type: 'collapse' })), [agents]);
+  useEffect(
+    () =>
+      agents.on('finished', (job) => {
+        // A job the user stopped needs no notice (they were there), nor does one whose card is in front of them.
+        if (job.status !== 'stopped' && surfaceNow.current !== 'expanded' && settingsStore.get().notifyWhenDone) setNoticeJob(job.id);
+      }),
+    [agents]
+  );
 
   // A follow-up chip on a card: bring the chat forward and ask about that topic there.
   const [askRequest, setAskRequest] = useState<{ id: number; text: string } | undefined>();
@@ -174,8 +169,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   }, [surface, openPanel, setCardOpen]);
 
   const cardCount = Math.max(1, lessonState.cards.length);
-  const capsule = capsuleStatus(conversation, agentJobs, lessonState.status, lessonState.title, companionName);
-  const panelVisible = surface === 'expanded';
+  const status = islandStatus(conversation, agentJobs, lessonState.status, lessonState.title, companionName);
+  const working = agentJobs.filter((job) => job.status === 'running').length;
 
   return (
     <div className="relative h-screen w-screen select-none overflow-hidden bg-transparent">
@@ -211,72 +206,45 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
         ))}
       </div>
 
-      {everOpened && (
-        <div
-          ref={panel.elementRef}
-          data-hit-region
-          className={`fixed z-40 transition-[opacity,transform] duration-200 ease-[var(--laava-ease-out)] ${
-            panelVisible ? 'visible scale-100 opacity-100' : 'invisible scale-[0.98] opacity-0'
-          }`}
-          style={{ left: panel.position.x, top: panel.position.y, width: PANEL_SIZE.w, height: PANEL_SIZE.h }}
-          aria-hidden={!panelVisible}
-        >
+      <Island
+        surface={surface}
+        tab={tab}
+        onTab={setTab}
+        onOpen={openPanel}
+        onClose={() => dispatch({ type: 'close' })}
+        status={status}
+        busy={status.tone === 'working'}
+        working={working}
+        notice={noticeJob === null ? null : <IslandNotice hub={agents} jobId={noticeJob} onOpen={openPanel} onGone={() => setNoticeJob(null)} />}
+        peek={<IslandPeek hub={agents} userName={settings.userName} onAsk={askInChat} onOpen={openPanel} />}
+        agents={<IslandAgents hub={agents} />}
+        settings={<IslandSettings />}
+        chat={
           <LaavaCompanionChat
             companionName={companionName}
-            summonKey={summonKey}
-            userProfile={{ name: userName || 'GC', context: userContext }}
+            userProfile={{ name: settings.userName || 'GC', context: settings.userContext }}
             onCaptureScreen={handleCaptureScreen}
             onUserMessage={startLesson}
-            onCollapse={() => dispatch({ type: 'collapse' })}
-            onClose={() => dispatch({ type: 'close' })}
             onConversationModeChange={setConversation}
             focusRequest={focusRequest}
             askRequest={askRequest}
             agents={agents}
-            dockedTop={panel.position.y <= 0.5}
             jobCard={<LessonJobCard lesson={lesson} onShowCard={() => setOpenCards(Array.from({ length: cardCount }, () => true))} />}
-            headerHandleProps={{
-              ...panel.handleProps,
-              tabIndex: 0,
-              'aria-label': `${companionName} title bar. Drag, or use arrow keys, to move the panel.`,
-              className: `touch-none ${panel.dragging ? 'cursor-grabbing' : 'cursor-grab'}`,
-            }}
           />
-        </div>
-      )}
-
-      {surface === 'capsule' && (
-        <AssistantCapsule
-          label={capsule.label}
-          tone={capsule.tone}
-          onExpand={openPanel}
-          onHide={() => dispatch({ type: 'close' })}
-          style={{ left: panel.position.x + (PANEL_SIZE.w - CAPSULE_WIDTH) / 2, top: panel.position.y, width: CAPSULE_WIDTH }}
-        />
-      )}
-
-      {/* Where the panel would be, just under the capsule when that is showing; kept on screen if the panel sits low. */}
-      <AgentToasts
-        hub={agents}
-        quiet={panelVisible}
-        onOpen={openPanel}
-        style={{
-          left: panel.position.x + (PANEL_SIZE.w - TOAST_WIDTH) / 2,
-          top: Math.min(panel.position.y + (surface === 'capsule' ? CAPSULE_HEIGHT + 8 : 12), window.innerHeight - 260),
-        }}
+        }
       />
     </div>
   );
 };
 
-/** What the capsule says: the conversation first, then agents at work, then the sketch job, then an invitation. */
-function capsuleStatus(
+/** The island's one line of status: the conversation first, then agents at work, then the sketch job, then an invitation. */
+function islandStatus(
   conversation: ConversationMode,
   agentJobs: readonly AgentJob[],
   lessonStatus: ReturnType<LessonController['getSnapshot']>['status'],
   lessonTitle: string | null,
   name: string
-): { label: string; tone: CapsuleTone } {
+): IslandProps['status'] {
   if (conversation === 'listening') return { label: 'Listening…', tone: 'working' };
   if (conversation === 'thinking') return { label: 'Thinking…', tone: 'working' };
   if (conversation === 'streaming') return { label: 'Replying…', tone: 'working' };

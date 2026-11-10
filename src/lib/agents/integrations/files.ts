@@ -166,6 +166,7 @@ export function fileTools(shell: CallShell = callShell): AgentTool[] {
 export const files: Integration = {
   id: 'files',
   name: APP,
+  summary: 'Look through, find, read, write, create, move, copy, delete (to the Recycle Bin) and open files and folders in your own folders.',
   cues: /\b(?:folders?|files?|desktop|downloads?|documents?|pictures?|photos?|recycle bin|create|make|build|write|save|put|move|copy|rename|delete|remove|trash|organi[sz]e|tidy|clean up|find|look for|search for|show me|website|web ?page|notes?)\b/i,
   tools: fileTools(),
 };

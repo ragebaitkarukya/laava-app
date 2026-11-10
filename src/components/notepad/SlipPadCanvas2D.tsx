@@ -60,7 +60,8 @@ interface TextItem extends DrawItemBase {
   kind: 'text';
   el: SVGTextElement;
   fullText: string;
-  box: { x: number; y: number; width: number; height: number };
+  /** Measured when the item starts drawing, so the webfont has had time to load. */
+  box?: { x: number; y: number; width: number; height: number };
 }
 
 type DrawItem = StrokeItem | TextItem;
@@ -87,7 +88,6 @@ function prepareGroup(layer: SVGGElement, group: CommittedGroup): DrawItem[] {
     const id = el.id || `${group.id}#${i}`;
     if (el instanceof SVGTextElement) {
       const fullText = el.textContent ?? '';
-      const b = el.getBBox();
       el.style.opacity = '0';
       items.push({
         kind: 'text',
@@ -96,7 +96,6 @@ function prepareGroup(layer: SVGGElement, group: CommittedGroup): DrawItem[] {
         group,
         el,
         fullText,
-        box: { x: b.x, y: b.y, width: b.width, height: b.height },
         durationMs: Math.max(1, fullText.length) * SLIPPAD_CONFIG.timing.textMsPerChar,
       });
       return;
@@ -134,6 +133,10 @@ function prepareGroup(layer: SVGGElement, group: CommittedGroup): DrawItem[] {
 function drawAt(item: DrawItem, progress: number): { x: number; y: number } | null {
   item.el.style.opacity = '1';
   if (item.kind === 'text') {
+    if (!item.box) {
+      const b = item.el.getBBox(); // full text is still in place on the first frame
+      item.box = { x: b.x, y: b.y, width: b.width, height: b.height };
+    }
     const chars = Math.floor(progress * item.fullText.length);
     item.el.textContent = progress >= 1 ? item.fullText : item.fullText.slice(0, Math.max(1, chars));
     if (item.box.width <= 0) return null;

@@ -93,6 +93,31 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
   // Placed labels metadata
   const placedLabelsRef = useRef<SolvedLabelPlacement[]>([]);
 
+  // LoAF (Long Animation Frame) Performance Observer (C3)
+  const longAnimationFramesRef = useRef<any[]>([]);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'PerformanceObserver' in window) {
+      try {
+        const supported = (PerformanceObserver as any).supportedEntryTypes || [];
+        if (supported.includes('long-animation-frame')) {
+          const obs = new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              longAnimationFramesRef.current.push({
+                duration: entry.duration,
+                startTime: entry.startTime,
+                blockingDuration: (entry as any).blockingDuration,
+              });
+            }
+          });
+          obs.observe({ type: 'long-animation-frame', buffered: true });
+          return () => obs.disconnect();
+        }
+      } catch (e) {
+        console.warn('[LoAF] PerformanceObserver not supported:', e);
+      }
+    }
+  }, []);
+
   // ----------------------------------------------------
   // Process Stream & Mount Pre-Validated SVG Nodes
   // ----------------------------------------------------
@@ -349,6 +374,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
           deltaMs: Math.round(((q.measuredMs || q.durationMs) - q.durationMs) * 10) / 10,
         }));
         (window as any).__lastSlipPadOpTimings = opTimings;
+        (window as any).__lastSlipPadLoafEntries = longAnimationFramesRef.current;
         if (onOpTimings) {
           onOpTimings(opTimings);
         }

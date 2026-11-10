@@ -101,6 +101,45 @@ export async function runLabelPlacerStressTests() {
             },
             stroke: { p1, p2, width: obj.width || 2 },
           });
+          const mx = (p1.x + p2.x) / 2;
+          const my = (p1.y + p2.y) / 2;
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const len = Math.hypot(dx, dy) || 1;
+          anchors.set(`${obj.id}.from`, { x: p1.x, y: p1.y, normal: { dx: -dx / len, dy: -dy / len } });
+          anchors.set(`${obj.id}.to`, { x: p2.x, y: p2.y, normal: { dx: dx / len, dy: dy / len } });
+          anchors.set(`${obj.id}.mid`, { x: mx, y: my, normal: { dx: -dy / len, dy: dx / len } });
+          anchors.set(`${obj.id}.c`, { x: mx, y: my, normal: { dx: -dy / len, dy: dx / len } });
+        } else if (obj.type === 'path' && obj.d) {
+          // Parse SVG path coordinates to extract anchor points and obstacles
+          const numMatches = obj.d.match(/[-+]?[0-9]*\.?[0-9]+/g);
+          if (numMatches && numMatches.length >= 4) {
+            const pts: { x: number; y: number }[] = [];
+            for (let i = 0; i < numMatches.length; i += 2) {
+              pts.push({ x: parseFloat(numMatches[i]), y: parseFloat(numMatches[i + 1]) });
+            }
+            for (let i = 0; i < pts.length - 1; i++) {
+              obstacles.push({
+                id: `stroke-${obj.id}-seg${i}`,
+                type: 'stroke',
+                bbox: {
+                  minX: Math.min(pts[i].x, pts[i + 1].x) - 2,
+                  minY: Math.min(pts[i].y, pts[i + 1].y) - 2,
+                  maxX: Math.max(pts[i].x, pts[i + 1].x) + 2,
+                  maxY: Math.max(pts[i].y, pts[i + 1].y) + 2,
+                  w: Math.abs(pts[i + 1].x - pts[i].x),
+                  h: Math.abs(pts[i + 1].y - pts[i].y),
+                },
+                stroke: { p1: pts[i], p2: pts[i + 1], width: obj.width || 2 },
+              });
+            }
+            // Major midpoint (on first major segment)
+            const midPt = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+            anchors.set(`${obj.id}.start`, { x: pts[0].x, y: pts[0].y });
+            anchors.set(`${obj.id}.end`, { x: pts[pts.length - 1].x, y: pts[pts.length - 1].y });
+            anchors.set(`${obj.id}.mid`, { x: midPt.x, y: midPt.y, normal: { dx: 0, dy: 1 } });
+            anchors.set(`${obj.id}.c`, { x: midPt.x, y: midPt.y, normal: { dx: 0, dy: 1 } });
+          }
         } else if (obj.type === 'polygon' && obj.points) {
           const pts = obj.points;
           let cx = 0, cy = 0;

@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { HandwritingCanvas } from './HandwritingCanvas';
 import { SlipPadContent, generateSlipPadContent } from '../../lib/slippad-service';
 import { ScreenScanResult } from '../../lib/screen-scanner';
-import { Pin, Copy, Minus, Check, RefreshCw, Send, PenTool } from 'lucide-react';
+import { Pin, Copy, Minus, Check, RefreshCw, Send, PenTool, Undo2, Redo2 } from 'lucide-react';
 import { GlassRevealLaava } from '../ui/liquid-glass-logo-reveal';
+import { DrawingCommandStack } from '../../lib/drawing-engine/command-stack';
+import { compileSceneGraph } from '../../lib/drawing-engine/compiler';
 
 interface LaavaSlipPadProps {
   visible: boolean;
@@ -29,6 +31,64 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
   const [customPrompt, setCustomPrompt] = useState('');
   const activeReqRef = React.useRef(0);
   const abortRef = React.useRef<AbortController | null>(null);
+
+  // Invertible Drawing Command Stack (Item 7)
+  const commandStackRef = React.useRef(new DrawingCommandStack());
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+
+  const updateUndoState = () => {
+    setCanUndo(commandStackRef.current.canUndo());
+    setCanRedo(commandStackRef.current.canRedo());
+  };
+
+  const handleUndo = () => {
+    if (!content?.sceneGraph) return;
+    const previous = commandStackRef.current.undo(content.sceneGraph);
+    if (previous) {
+      const { svgMarkup } = compileSceneGraph(previous);
+      setContent({
+        ...content,
+        sceneGraph: previous,
+        sketchSvg: svgMarkup,
+      });
+      updateUndoState();
+    }
+  };
+
+  const handleRedo = () => {
+    if (!content?.sceneGraph) return;
+    const next = commandStackRef.current.redo(content.sceneGraph);
+    if (next) {
+      const { svgMarkup } = compileSceneGraph(next);
+      setContent({
+        ...content,
+        sceneGraph: next,
+        sketchSvg: svgMarkup,
+      });
+      updateUndoState();
+    }
+  };
+
+  // Bind keyboard shortcuts: Ctrl+Z (Undo) and Ctrl+Y / Ctrl+Shift+Z (Redo)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        if (e.shiftKey) {
+          e.preventDefault();
+          handleRedo();
+        } else {
+          e.preventDefault();
+          handleUndo();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [content]);
 
   // When pad becomes visible and has no content, trigger generation from screen context
   useEffect(() => {
@@ -207,6 +267,26 @@ ${content.handwrittenNotes.map((note) => `- ${note}`).join('\n')}
 
           {/* Minimal Pad Controls */}
           <div className="flex items-center gap-0.5 shrink-0 text-[#6B7280]">
+            {/* Undo */}
+            <button
+              onClick={handleUndo}
+              disabled={!canUndo || isGenerating}
+              title="Undo drawing action (Ctrl+Z)"
+              className="p-1 rounded-md hover:bg-black/5 transition-colors cursor-pointer disabled:opacity-30"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Redo */}
+            <button
+              onClick={handleRedo}
+              disabled={!canRedo || isGenerating}
+              title="Redo drawing action (Ctrl+Y)"
+              className="p-1 rounded-md hover:bg-black/5 transition-colors cursor-pointer disabled:opacity-30"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+            </button>
+
             {/* Regenerate */}
             <button
               onClick={handleRegenerate}

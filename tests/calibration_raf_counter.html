@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Blank rAF Counter Calibration</title>
+  <style>
+    body {
+      background: #0F172A;
+      color: #F8FAFC;
+      font-family: monospace;
+      padding: 40px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Blank rAF Calibration Page</h1>
+  <div id="counter">Frame: 0</div>
+  <pre id="output">Running 1000 frames...</pre>
+  <script>
+    const deltas = [];
+    let frameCount = 0;
+    let lastTime = performance.now();
+    
+    function tick(now) {
+      const delta = now - lastTime;
+      lastTime = now;
+      if (frameCount > 5) { // Skip first 5 warmup frames
+        deltas.push(delta);
+      }
+      frameCount++;
+      document.getElementById('counter').textContent = 'Frame: ' + frameCount;
+      if (frameCount < 1005) {
+        requestAnimationFrame(tick);
+      } else {
+        deltas.sort((a, b) => a - b);
+        const p50 = deltas[Math.floor(deltas.length * 0.50)];
+        const p95 = deltas[Math.floor(deltas.length * 0.95)];
+        const p99 = deltas[Math.floor(deltas.length * 0.99)];
+        const mean = deltas.reduce((a, b) => a + b, 0) / deltas.length;
+        window.__rafStats = { p50, p95, p99, mean, totalFrames: deltas.length, deltas };
+        document.getElementById('output').textContent = JSON.stringify({ p50, p95, p99, mean, totalFrames: deltas.length }, null, 2);
+      }
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

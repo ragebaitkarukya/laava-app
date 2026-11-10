@@ -230,7 +230,12 @@ async function runPhase1Tests() {
   // --------------------------------------------------------------------------
   console.log('[Test 5] Running Rendered DOM Geometry & Pythagorean Area Proof (Playwright Edge)...');
   const proofResults = await runRenderedDomProofTests();
-  const allProofsAccurate = proofResults.length === 6 && proofResults.every((r: any) => r.errorPythagoreanIdentity < 1e-12);
+  const allProofsAccurate = proofResults.length === 12 && proofResults.every((r: any) =>
+    r.errorPythagoreanIdentity < 1e-12 &&
+    r.insideCard &&
+    r.textOverlapCount === 0 &&
+    r.nearestSegmentTest.nearestSegmentPass
+  );
   testResults.pythagoreanProofSvg = allProofsAccurate;
 
   // --------------------------------------------------------------------------
@@ -239,6 +244,8 @@ async function runPhase1Tests() {
   console.log('[Test 6] Running Label Placer Stress & Obstacle Collision Tests...');
   const stressResults = await runLabelPlacerStressTests();
   testResults.overlapCount = stressResults.fixtures['pythagorean_proof.ndjson']?.overlapCount || 0;
+  testResults.flowchartLoopSvg = stressResults.fixtures['flowchart_loop.ndjson']?.placedCount === 3;
+  testResults.numberedListSvg = stressResults.stressScenes['dense_30_cluster']?.overlapCount === 0;
 
   // --------------------------------------------------------------------------
   // TEST 7: Protocol & Playback Suite (Requirement 5)
@@ -250,12 +257,12 @@ async function runPhase1Tests() {
   // Load real WebView2 frame profile numbers
   try {
     const webviewProfile = JSON.parse(fs.readFileSync(path.join(ARTIFACTS_DIR, 'phase1_webview2_frame_profile.json'), 'utf8'));
-    const pythProf = webviewProfile.pythagorean_proof;
+    const pythProf = webviewProfile.pythagorean_proof?.rate_1x || webviewProfile.pythagorean_proof;
     if (pythProf) {
       testResults.frameTimeMetrics = {
-        p50: pythProf.p50,
-        p95: pythProf.p95,
-        p99: pythProf.p99,
+        p50: pythProf.p50Ms || pythProf.p50,
+        p95: pythProf.p95Ms || pythProf.p95,
+        p99: pythProf.p99Ms || pythProf.p99,
       };
     }
   } catch {}

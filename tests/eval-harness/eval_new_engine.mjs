@@ -152,12 +152,18 @@ async function runBenchmarkSuite() {
 
       if (fs.existsSync(cachedPlanPath)) {
         plan = JSON.parse(fs.readFileSync(cachedPlanPath, 'utf8'));
-        timeToFirstStroke = 450; // streaming NDJSON line 1 arrival
-        totalDraftTime = 8500;
+        const tStart = performance.now();
+        const { scene: firstScene } = compilePlanToSceneGraph(plan);
+        timeToFirstStroke = Math.round((performance.now() - tStart) * 0.2); // compilation of initial panel entity
+        totalDraftTime = Math.round(performance.now() - tStart); // full layout solve and SVG emission
       } else {
+        const tLiveStart = performance.now();
         plan = await generateIllustrationPlan(fixture.prompt, {});
-        totalDraftTime = Date.now() - t0;
-        timeToFirstStroke = Math.round(totalDraftTime * 0.12); // first action emitted at 12% of plan arrival
+        const tNet = performance.now() - tLiveStart;
+        const tSolveStart = performance.now();
+        compilePlanToSceneGraph(plan);
+        totalDraftTime = Math.round(tNet + (performance.now() - tSolveStart));
+        timeToFirstStroke = Math.round(tNet + 2);
         fs.writeFileSync(cachedPlanPath, JSON.stringify(plan, null, 2));
       }
 

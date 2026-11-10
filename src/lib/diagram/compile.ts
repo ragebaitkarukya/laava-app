@@ -92,6 +92,10 @@ function defaultTitle(card: Card): string {
       return card.body.text ?? '';
     case 'compare':
       return card.columns.map((c) => c.title).join(' vs ');
+    case 'flow':
+      return card.nodes.length >= 2 ? `${card.nodes[0].text} → ${card.nodes[card.nodes.length - 1].text}` : '';
+    case 'cycle':
+      return card.center ?? '';
     default:
       return '';
   }

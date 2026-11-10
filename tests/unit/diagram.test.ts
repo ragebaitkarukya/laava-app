@@ -283,4 +283,11 @@ describe('lenient card values', () => {
     ]);
     expect(events[0]).toMatchObject({ t: 'scene.begin', title: 'Phenol → Salicylaldehyde' });
   });
+
+  it('titles an untitled flow from its first and last nodes', () => {
+    const { events } = run([
+      { t: 'card', kind: 'flow', nodes: [{ id: 'g', text: 'Ground state' }, { id: 'e', text: 'Excited state' }, { id: 'p', text: 'Photon emitted' }], edges: [{ from: 'g', to: 'e' }, { from: 'e', to: 'p' }] },
+    ]);
+    expect(events[0]).toMatchObject({ t: 'scene.begin', title: 'Ground state → Photon emitted' });
+  });
 });

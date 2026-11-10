@@ -164,10 +164,11 @@ ${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
           tabIndex={0}
           role="group"
           aria-label="SlipPad title bar. Drag, or use arrow keys, to move the card."
-          className={`flex h-11 shrink-0 select-none items-center gap-2 border-b border-[var(--laava-paper-border)] pl-3 pr-1.5 touch-none ${drag.dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+          className={`relative flex h-9 shrink-0 select-none items-center gap-2 border-b border-[var(--laava-paper-border)] bg-[rgb(34_37_45/3%)] pl-2.5 pr-1 touch-none ${drag.dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         >
           <GripVertical className="size-4 shrink-0 text-[var(--laava-ink-muted)]" aria-hidden />
-          <span className="truncate text-[13px] font-medium">{displayTitle}</span>
+          {/* Small centred title; the drawing writes the big one. */}
+          <span className="pointer-events-none absolute inset-x-24 truncate text-center text-[12px] text-[var(--laava-ink-muted)]">{displayTitle}</span>
 
           <div className="ml-auto flex items-center gap-0.5 text-[var(--laava-ink-muted)]">
             {(events || content) && (

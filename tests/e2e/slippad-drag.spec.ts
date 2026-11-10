@@ -36,7 +36,8 @@ test('the SlipPad card moves with its title bar, by keyboard, and remembers wher
   // Arrow keys move it 16 px when the title bar has focus.
   await handle.focus();
   await page.keyboard.press('ArrowRight');
-  expect((await handle.boundingBox())!.x).toBeCloseTo(after.x + 16, 0);
+  // The card glides to its new spot; wait for it to settle.
+  await expect.poll(async () => Math.round((await handle.boundingBox())!.x)).toBe(Math.round(after.x + 16));
 
   // Dragging far off-screen keeps the card fully inside the window.
   const box = (await handle.boundingBox())!;

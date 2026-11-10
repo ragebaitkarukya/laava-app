@@ -389,12 +389,13 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
     >
       {/* 2. Main SVG Canvas Area */}
       <div className="relative flex-1 overflow-hidden p-4">
-        {/* Subtle Notebook Grid Background */}
+        {/* Faint square grid, like graph paper */}
         <div
-          className="absolute inset-0 pointer-events-none opacity-30"
+          className="absolute inset-0 pointer-events-none"
           style={{
-            backgroundImage: `radial-gradient(${SLIPPAD_CONFIG.palette.gridColor} 1px, transparent 1px)`,
-            backgroundSize: '16px 16px',
+            backgroundImage:
+              'linear-gradient(to right, rgb(34 37 45 / 7%) 1px, transparent 1px), linear-gradient(to bottom, rgb(34 37 45 / 7%) 1px, transparent 1px)',
+            backgroundSize: '18px 18px',
           }}
         />
 

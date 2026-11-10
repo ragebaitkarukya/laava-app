@@ -1,12 +1,43 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { SlipPadCanvas2D, type OpTimingMeasurement } from './SlipPadCanvas2D';
 import { REFERENCE_NEURAL_NET_EVENTS } from '../../fixtures/reference_neural_net.events';
+import type { SlipPadEvent } from '../../lib/drawing-engine/protocol';
+
+/**
+ * `?phase=slippad&stream=<ms>` feeds the reference lesson one event every <ms>,
+ * like a model producer would; `&stallAfter=<n>&stallMs=<ms>` pauses the feed
+ * after event n. Without `stream`, the whole lesson is passed at once.
+ */
+function useReferenceFeed(replayKey: number): readonly SlipPadEvent[] {
+  const params = new URLSearchParams(window.location.search);
+  const intervalMs = Number(params.get('stream'));
+  const stallAfter = Number(params.get('stallAfter') ?? -1);
+  const stallMs = Number(params.get('stallMs') ?? 0);
+  const [count, setCount] = useState(intervalMs > 0 ? 0 : REFERENCE_NEURAL_NET_EVENTS.length);
+
+  useEffect(() => {
+    if (!(intervalMs > 0)) return;
+    setCount(0);
+    let n = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const next = () => {
+      n++;
+      setCount(n);
+      if (n < REFERENCE_NEURAL_NET_EVENTS.length) timer = setTimeout(next, n === stallAfter ? stallMs : intervalMs);
+    };
+    timer = setTimeout(next, intervalMs);
+    return () => clearTimeout(timer);
+  }, [intervalMs, stallAfter, stallMs, replayKey]);
+
+  return REFERENCE_NEURAL_NET_EVENTS.slice(0, count);
+}
 import { RotateCcw, Play, Pause, CheckCircle } from 'lucide-react';
 
 export const SlipPadStandalonePreview: React.FC = () => {
   const [key, setKey] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [timings, setTimings] = useState<OpTimingMeasurement[]>([]);
+  const events = useReferenceFeed(key);
 
   const handleReplay = () => {
     setKey((prev) => prev + 1);
@@ -55,7 +86,7 @@ export const SlipPadStandalonePreview: React.FC = () => {
       <div className="relative shadow-2xl rounded-xl overflow-hidden border border-black/10 bg-white" style={{ width: 680, height: 440 }}>
         <SlipPadCanvas2D
           key={key}
-          events={REFERENCE_NEURAL_NET_EVENTS}
+          events={events}
           autoPlay={playing}
           onOpTimings={(t) => setTimings(t)}
         />

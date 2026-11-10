@@ -6,5 +6,11 @@ export default defineConfig({
   use: {
     channel: 'msedge',
     headless: true,
+    baseURL: 'http://localhost:1420',
+  },
+  webServer: {
+    command: 'pnpm dev',
+    url: 'http://localhost:1420',
+    reuseExistingServer: true,
   },
 });

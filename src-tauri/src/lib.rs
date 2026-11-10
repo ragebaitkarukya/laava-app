@@ -86,6 +86,12 @@ fn capture_primary_monitor() -> Result<String, String> {
   Ok(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(jpeg)))
 }
 
+/// Quits AskLaava (the Quit button in Settings; the tray menu has the same).
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+  app.exit(0);
+}
+
 /// Brings AskLaava forward and tells the page it was summoned. The payload says whether
 /// AskLaava already had the keyboard: then the shortcut means "put it away", otherwise "come here".
 fn summon(app: &AppHandle) {
@@ -117,6 +123,7 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
       set_hit_regions,
       capture_screen,
+      quit_app,
       computer::apps_list,
       computer::app_launch,
       computer::fs_list,

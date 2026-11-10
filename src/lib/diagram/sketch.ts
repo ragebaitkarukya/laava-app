@@ -37,7 +37,7 @@ export type Shape =
   | { kind: 'rect'; x: number; y: number; w: number; h: number; radius: number; role: Role; fill: boolean }
   | { kind: 'ellipse'; cx: number; cy: number; rx: number; ry: number; role: Role; fill: boolean }
   | { kind: 'poly'; pts: Pt[]; closed: boolean; role: Role; fill: boolean }
-  | { kind: 'path'; segs: Seg[]; role: Role; width: number; arrow: 'none' | 'end' | 'both'; dash: 'solid' | 'dashed' | 'dotted'; fill: boolean }
+  | { kind: 'path'; segs: Seg[]; role: Role; width: number; arrow: 'none' | 'end' | 'both'; dash: 'solid' | 'dashed' | 'dotted'; fill: boolean; fillOpacity?: number }
   | { kind: 'text'; x: number; y: number; text: string; px: number; bold: boolean; anchor: 'start' | 'middle' | 'end'; role: Role };
 
 export interface Part {
@@ -154,7 +154,7 @@ export function toSceneObject(s: Shape, id: string, map: (p: Pt) => Pt, k: numbe
           return `${g.c} ${x} ${y}`;
         })
         .join(' ');
-      return { type: 'path', id, role: s.role, d, fill: s.fill, width: s.width, arrow: s.arrow, dash: s.dash };
+      return { type: 'path', id, role: s.role, d, fill: s.fill, ...(s.fillOpacity !== undefined ? { fillOpacity: s.fillOpacity } : {}), width: s.width, arrow: s.arrow, dash: s.dash };
     }
     case 'text': {
       const [x, y] = map([s.x, s.y]);

@@ -156,20 +156,26 @@ function SceneObjectShape({ obj }: { obj: RenderObject }) {
     }
 
     case 'path':
+      // A filled path is two elements, like rects and ellipses: the fill fades in
+      // once its outline is nearly drawn, instead of appearing before the pen.
       return (
-        <path
-          id={obj.id}
-          d={obj.d}
-          stroke={stroke}
-          strokeWidth={obj.width || 2}
-          fill={obj.fill ? stroke : 'none'}
-          fillOpacity={obj.fill ? 0.15 : 0}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeDasharray={DASH[obj.dash]}
-          {...markers(obj.arrow)}
-          className="anim-stroke"
-        />
+        <g>
+          {obj.fill && (
+            <path d={obj.d} fill={stroke} fillOpacity={obj.fillOpacity ?? 0.15} stroke="none" className="anim-fill" style={HIDDEN} />
+          )}
+          <path
+            id={obj.id}
+            d={obj.d}
+            stroke={stroke}
+            strokeWidth={obj.width || 2}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={DASH[obj.dash]}
+            {...markers(obj.arrow)}
+            className="anim-stroke"
+          />
+        </g>
       );
 
     case 'text': {

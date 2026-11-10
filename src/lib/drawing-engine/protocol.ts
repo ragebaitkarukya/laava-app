@@ -136,6 +136,8 @@ export const PathObjectSchema = z.object({
     return /^[MLHVCSQTAZmlhvcsqtaz0-9\s.,-]+$/.test(val);
   }, 'Path d contains invalid SVG commands'),
   fill: z.boolean().default(false),
+  /** Strength of the fill tint (0..1); default 0.15. */
+  fillOpacity: z.number().min(0).max(1).optional(),
   width: z.number().default(2),
   arrow: z.enum(['none', 'end', 'start', 'both']).default('none'),
   dash: z.enum(['solid', 'dashed', 'dotted']).default('solid'),

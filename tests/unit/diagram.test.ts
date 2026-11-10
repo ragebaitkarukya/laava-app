@@ -10,6 +10,8 @@ import { layoutIllustration } from '../../src/lib/diagram/layouts/illustration.t
 import { Sketch, shapeBoxes } from '../../src/lib/diagram/sketch.ts';
 import { IllustrationSchema } from '../../src/lib/diagram/spec.ts';
 import { DIAGRAM_CARDS } from '../fixtures/diagram-cards.ts';
+import { LESSON_SYSTEM_PROMPT } from '../../src/lib/lesson-stream.ts';
+import { CardSchema } from '../../src/lib/diagram/spec.ts';
 
 /** Runs model lines through the compiler and the real protocol validator. */
 function run(lines: object[]) {
@@ -357,5 +359,25 @@ describe('lenient card values', () => {
       { t: 'card', kind: 'flow', nodes: [{ id: 'g', text: 'Ground state' }, { id: 'e', text: 'Excited state' }, { id: 'p', text: 'Photon emitted' }], edges: [{ from: 'g', to: 'e' }, { from: 'e', to: 'p' }] },
     ]);
     expect(events[0]).toMatchObject({ t: 'scene.begin', title: 'Ground state → Photon emitted' });
+  });
+});
+
+describe('lesson prompt', () => {
+  it('teaches only examples the engine accepts and draws cleanly', () => {
+    const examples = LESSON_SYSTEM_PROMPT.split('\n')
+      .filter((l) => l.includes('{"t":"card","kind":"') && !l.includes('"kind":"..."'))
+      .map((l) => splitObjects(l.slice(l.indexOf('{"t":"card"')))[0]);
+    expect(examples.length).toBeGreaterThanOrEqual(12);
+    const kinds = new Set<string>();
+    for (const example of examples) {
+      const card = JSON.parse(example);
+      expect(CardSchema.safeParse(card).success, example.slice(0, 70)).toBe(true);
+      kinds.add(card.kind);
+      const { compileIssues, objects } = run([card]);
+      expect(compileIssues, example.slice(0, 70)).toEqual([]);
+      expectCleanLayout(objects);
+    }
+    // Every kind the engine draws has an example.
+    expect([...kinds].sort()).toEqual(CardSchema.options.map((o) => o.shape.kind.value).sort());
   });
 });

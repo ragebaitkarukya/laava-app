@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { LaavaHeroPreloader } from './components/hero/LaavaHeroPreloader';
 import { LaavaAuthScreen } from './components/auth/LaavaAuthScreen';
 import { SetupLaavaScreen } from './components/setup/SetupLaavaScreen';
-import { DesktopGenieCompanion } from './components/desktop/DesktopGenieCompanion';
+import { DesktopCompanion } from './components/desktop/DesktopCompanion';
 
 type AppPhase = 'preloader' | 'auth' | 'setup' | 'mascot';
 
@@ -74,7 +74,7 @@ export function App() {
       )}
 
       {phase === 'mascot' && (
-        <DesktopGenieCompanion
+        <DesktopCompanion
           companionName={companionConfig.companionName}
           summonKey={companionConfig.keybind}
           userName={companionConfig.userName}

@@ -1,16 +1,15 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { PromptInput } from '../ui/ai-chat-input';
-import { BobbingDots } from '../ui/bobbing-dots';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { Minus, X, CornerDownLeft, AlertCircle } from 'lucide-react';
 import { brainService } from '../../lib/freellmapi';
 import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings';
-import { AlertCircle, Minus, CornerDownLeft } from 'lucide-react';
+import type { ConversationMode } from '../../lib/assistant-surface';
+import { LaavaComposer, type ComposerAttachment } from './LaavaComposer';
 
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: number;
-  effort?: 'Low' | 'Medium' | 'Max Effort';
   attachments?: { name: string; url: string }[];
 }
 
@@ -18,150 +17,154 @@ interface LaavaCompanionChatProps {
   companionName?: string;
   summonKey?: string;
   userProfile?: { name?: string; context?: string };
-  onClose: () => void;
-  onMinimize?: () => void;
   onCaptureScreen?: () => Promise<string | null>;
   /** Called with the conversation (ending in the new user message) each time the user sends. */
   onUserMessage?: (history: { role: 'user' | 'assistant'; content: string }[]) => void;
-  domRef?: React.Ref<HTMLDivElement>;
-  style?: React.CSSProperties;
-  className?: string;
+  onCollapse: () => void;
+  onClose: () => void;
+  onConversationModeChange?: (mode: ConversationMode) => void;
+  /** Spread onto the header so the host can make it a drag handle. */
+  headerHandleProps?: React.HTMLAttributes<HTMLDivElement>;
+  /** Rendered after the conversation: status of a background job (the sketch). */
+  jobCard?: React.ReactNode;
+  /** Changes when the user explicitly opens the panel; the composer takes focus then (and only then). */
+  focusRequest?: number;
+}
+
+const STARTERS = [
+  'Critique this visual craft & spacing',
+  'Scaffold a state machine for this flow',
+  'Audit rate limits and denial-of-wallet risk',
+  "Simplify this logic: teach, don't do",
+];
+
+/** Within this many px of the bottom counts as "following the conversation". */
+const STICK_THRESHOLD = 48;
+
+const headerButton =
+  'flex size-8 items-center justify-center rounded-full text-[var(--laava-muted)] transition-colors duration-150 hover:bg-[var(--laava-panel-raised)] hover:text-[var(--laava-text)]';
+
+function Mark() {
+  return (
+    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white p-0.5">
+      <img src="/logo.png" alt="" className="size-full object-contain" />
+    </span>
+  );
+}
+
+function TypingDots() {
+  return (
+    <span className="inline-flex items-center gap-1" aria-hidden>
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className="size-1.5 rounded-full bg-[var(--laava-muted)] animate-pulse"
+          style={{ animationDelay: `${i * 160}ms` }}
+        />
+      ))}
+    </span>
+  );
 }
 
 export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   companionName = 'AskLaava',
   summonKey = 'Alt + Space',
   userProfile,
-  onClose,
-  onMinimize,
   onCaptureScreen,
   onUserMessage,
-  domRef,
-  style,
-  className = '',
+  onCollapse,
+  onClose,
+  onConversationModeChange,
+  headerHandleProps,
+  jobCard,
+  focusRequest,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingDelta, setStreamingDelta] = useState('');
-  const [activeEffort, setActiveEffort] = useState<'Low' | 'Medium' | 'Max Effort'>('Medium');
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
+  const [listening, setListening] = useState(false);
 
-  const chatContainerRef = useRef<HTMLDivElement>(null);
-  const inputContainerRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const streamedTextRef = useRef('');
 
-  // Smoothly move the entire chat upward as the input capsule expands or resizes
-  useEffect(() => {
-    const el = inputContainerRef.current;
-    if (!el) return;
-
-    const ro = new ResizeObserver(() => {
-      if (chatContainerRef.current) {
-        chatContainerRef.current.scrollTo({
-          top: chatContainerRef.current.scrollHeight,
-          behavior: 'smooth',
-        });
-      }
-    });
-
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // Dynamic Time Sense & Autonomous Greeting (No pre-scripted)
+  // Greeting for the empty state, generated once per conversation.
   const resolvedUserName = userProfile?.name?.trim() || 'GC';
   const timeInfo = useMemo(() => getTimePeriodInfo(resolvedUserName), [resolvedUserName]);
-  const [greetingTitle, setGreetingTitle] = useState(timeInfo.timeGreeting);
   const [greetingSubtitle, setGreetingSubtitle] = useState(timeInfo.defaultThought);
-
-  // When opening in empty state, let Laava spontaneously generate an unscripted greeting on its own
   useEffect(() => {
     let cancelled = false;
-    if (messages.length === 0) {
-      const current = getTimePeriodInfo(resolvedUserName);
-      setGreetingTitle(current.timeGreeting);
-
-      fetchAutonomousGreeting(resolvedUserName).then((spontaneousThought) => {
-        if (!cancelled && spontaneousThought) {
-          setGreetingSubtitle(spontaneousThought);
-        }
-      });
-    }
+    fetchAutonomousGreeting(resolvedUserName).then((thought) => {
+      if (!cancelled && thought) setGreetingSubtitle(thought);
+    });
     return () => {
       cancelled = true;
     };
-  }, [resolvedUserName, messages.length]);
+  }, [resolvedUserName]);
 
-  const handleMinimize = onMinimize || onClose;
+  const mode: ConversationMode = listening
+    ? 'listening'
+    : isStreaming
+      ? streamingDelta
+        ? 'streaming'
+        : 'thinking'
+      : errorNotice
+        ? 'error'
+        : 'idle';
+  useEffect(() => onConversationModeChange?.(mode), [mode, onConversationModeChange]);
 
-  // Auto-scroll to bottom of conversation as tokens stream
   useEffect(() => {
-    if (chatContainerRef.current) {
-      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
-    }
-  }, [messages, streamingDelta]);
+    if (focusRequest) textareaRef.current?.focus();
+  }, [focusRequest]);
 
-  // Global ESC key listener to minimize back to mascot
+  // Follow new content only while the reader is at the bottom.
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isStreaming) {
-        handleMinimize();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleMinimize, isStreaming]);
+    const el = scrollRef.current;
+    if (el && stickToBottomRef.current) el.scrollTop = el.scrollHeight;
+  }, [messages, streamingDelta, jobCard]);
 
-  const handleSendMessage = async (
-    text: string,
-    meta: { effort: 'Low' | 'Medium' | 'Max Effort'; attachments: File[]; tokenLimit: number }
-  ) => {
-    if (!text.trim() && meta.attachments.length === 0) return;
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (el) stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD;
+  };
+
+  const sendMessage = async (text: string, files: ComposerAttachment[]) => {
+    if (!text.trim() && files.length === 0) return;
     setErrorNotice(null);
-    setActiveEffort(meta.effort);
-
-    const attachmentPreviews = meta.attachments.map((f) => ({
-      name: f.name,
-      url: URL.createObjectURL(f),
-    }));
+    stickToBottomRef.current = true;
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
       role: 'user',
       content: text,
       timestamp: Date.now(),
-      effort: meta.effort,
-      attachments: attachmentPreviews,
+      attachments: files.map((f) => ({ name: f.file.name, url: f.url })),
     };
-
     const newHistory = [...messages, userMsg];
     setMessages(newHistory);
     setIsStreaming(true);
     setStreamingDelta('');
+    streamedTextRef.current = '';
 
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
+    const historyPayload = newHistory.map((m) => ({ role: m.role, content: m.content, attachments: m.attachments }));
 
-    const historyPayload = newHistory.map((m) => ({
-      role: m.role,
-      content: m.content,
-      attachments: m.attachments,
-    }));
-
-    // Screen Perception Etiquette:
-    // Only capture or send ambient screen if the user explicitly asks about what's on screen,
-    // requests visual review, or has attached images.
-    // Casual greetings ("hello", "hi") should NEVER trigger unprompted wallpaper/screen commentary!
+    // Only send the screen when the user is asking about it or attached images.
     const isVisualQuery = /look|screen|wallpaper|code|design|ui|error|bug|wrong|see|review|critique|check|help|inspect|diagram|fix|page/i.test(text);
 
-    // The lesson drawer runs alongside this reply and decides for itself whether to draw.
+    // The sketch request runs alongside this reply.
     onUserMessage?.(historyPayload.map(({ role, content }) => ({ role, content })));
 
     let ambientScreen: string | undefined;
-    if (onCaptureScreen && (isVisualQuery || (attachmentPreviews && attachmentPreviews.length > 0))) {
+    if (onCaptureScreen && (isVisualQuery || files.length > 0)) {
       try {
-        const captured = await onCaptureScreen();
-        if (captured) ambientScreen = captured;
+        ambientScreen = (await onCaptureScreen()) ?? undefined;
       } catch (err) {
         console.warn('Ambient screen capture skipped:', err);
       }
@@ -176,21 +179,13 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       signal: abortController.signal,
       callbacks: {
         onToken: (delta) => {
-          setStreamingDelta((prev) => prev + delta);
+          streamedTextRef.current += delta;
+          setStreamingDelta(streamedTextRef.current);
         },
         onComplete: (fullText) => {
           setIsStreaming(false);
           setStreamingDelta('');
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: `assistant-${Date.now()}`,
-              role: 'assistant',
-              content: fullText,
-              timestamp: Date.now(),
-              effort: meta.effort,
-            },
-          ]);
+          setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: fullText, timestamp: Date.now() }]);
         },
         onError: (err) => {
           setIsStreaming(false);
@@ -201,298 +196,149 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     });
   };
 
-  const handleStopStream = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-      setIsStreaming(false);
-      if (streamingDelta) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `assistant-${Date.now()}`,
-            role: 'assistant',
-            content: streamingDelta,
-            timestamp: Date.now(),
-            effort: activeEffort,
-          },
-        ]);
-      }
-      setStreamingDelta('');
-    }
+  const handleSubmit = () => {
+    const text = draft;
+    const files = attachments;
+    setDraft('');
+    setAttachments([]);
+    void sendMessage(text, files);
   };
 
+  const handleStopStream = useCallback(() => {
+    if (!abortControllerRef.current) return;
+    abortControllerRef.current.abort();
+    abortControllerRef.current = null;
+    setIsStreaming(false);
+    setStreamingDelta('');
+    const partial = streamedTextRef.current;
+    streamedTextRef.current = '';
+    if (partial) {
+      // Keep what was already said; stopping is not deleting.
+      setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: partial, timestamp: Date.now() }]);
+    }
+  }, []);
+
   const hasMessages = messages.length > 0 || isStreaming;
-  const borderRadius = '32px';
+  const statusText = {
+    idle: null,
+    thinking: 'Thinking…',
+    streaming: 'Replying…',
+    listening: 'Listening…',
+    error: 'Something went wrong',
+  }[mode];
 
   return (
-    <>
-      {/* Hidden SVG Filter for Liquid Glass Refraction & Optical Distortion */}
-      <svg className="hidden">
-        <defs>
-          <filter
-            id="liquid-glass-blur"
-            x="0"
-            y="0"
-            width="100%"
-            height="100%"
-            filterUnits="objectBoundingBox"
-          >
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.003 0.007"
-              numOctaves="1"
-              result="turbulence"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="turbulence"
-              scale="20"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
-
-      {/* Main Transparent Liquid Glass Companion Window */}
+    <section
+      aria-label={companionName}
+      className="laava-surface flex h-full w-full flex-col overflow-hidden rounded-[var(--laava-radius-panel)] border border-[var(--laava-border)] bg-[var(--laava-panel)] shadow-[var(--laava-shadow-panel)]"
+    >
+      {/* Header: drag handle + status + collapse / close */}
       <div
-        ref={domRef}
-        style={{
-          borderRadius,
-          ...style,
-        }}
-        className={`relative z-40 w-full max-w-[680px] h-[580px] max-h-[88vh] text-neutral-900 select-none ${className}`}
-        onClick={(e) => e.stopPropagation()}
+        {...headerHandleProps}
+        className={`flex h-12 shrink-0 items-center gap-2 border-b border-[var(--laava-border)] pl-4 pr-2 ${headerHandleProps?.className ?? ''}`}
       >
-        {/* Layer 1: Bend Layer (Backdrop blur with subtle liquid glass distortion) */}
-        <div
-          className="absolute inset-0 backdrop-blur-2xl z-0"
-          style={{
-            borderRadius,
-            filter: 'url(#liquid-glass-blur)',
-          }}
-        />
-
-        {/* Layer 2: Face Layer (Ambient soft glow and outer shadow) */}
-        <div
-          className="absolute inset-0 z-10 pointer-events-none"
-          style={{
-            borderRadius,
-            boxShadow:
-              '0 8px 32px 0 rgba(0, 0, 0, 0.10), 0 0 20px 0 rgba(255, 255, 255, 0.25)',
-          }}
-        />
-
-        {/* Layer 3: Edge Layer (Specular inner bevel highlights & dual edge refraction) */}
-        <div
-          className="absolute inset-0 z-20 pointer-events-none border border-white/40"
-          style={{
-            borderRadius,
-            boxShadow:
-              'inset 2px 2px 3px 0 rgba(255, 255, 255, 0.65), inset -2px -2px 3px 0 rgba(255, 255, 255, 0.35)',
-          }}
-        />
-
-        {/* Layer 4: Content Shell (Ultra-transparent liquid tint bg-white/[0.12]) */}
-        <div
-          className="relative z-30 flex flex-col h-full bg-white/[0.12] overflow-hidden"
-          style={{ borderRadius }}
-        >
-          {/* Windows-Style Minimalist Header (AskLaava text on left, balanced controls on right) */}
-          <div className="h-12 px-6 flex items-center justify-between border-b border-white/20 bg-white/[0.08] shrink-0">
-            {/* Left: Brand Identity (Just write AskLaava, NO logo) */}
-            <div className="flex items-center">
-              <span
-                className="text-xs font-bold tracking-tight text-neutral-900 select-none"
-                style={{ fontFamily: "'Clash Display', sans-serif" }}
-              >
-                AskLaava
-              </span>
-            </div>
-
-            {/* Right: Keybind Pill & Clean Windows Window Controls */}
-            <div className="flex items-center gap-2">
-              <div className="hidden sm:flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-white/[0.20] border border-white/30 text-[10px] font-mono text-neutral-600 shadow-2xs mr-0.5">
-                <span>{summonKey}</span>
-              </div>
-
-              {/* Minimize Button (Minus icon - triggers Genie suction back to mascot) */}
-              <button
-                onClick={handleMinimize}
-                title="Minimize to Mascot (Esc)"
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-white/[0.30] transition-colors cursor-pointer"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Content Body Area */}
-          <div
-            ref={chatContainerRef}
-            className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col gap-3.5 scroll-smooth"
-          >
-            {/* Empty State: Sleek Warm Welcome in Liquid Glass with Time Sense */}
-            {!hasMessages && (
-              <div className="my-auto flex flex-col items-center justify-center text-center px-4 max-w-md mx-auto">
-                <h2
-                  className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight mb-1.5"
-                  style={{ fontFamily: "'Clash Display', sans-serif" }}
-                >
-                  {greetingTitle}
-                </h2>
-
-                <p className="text-xs sm:text-sm text-neutral-800 font-medium leading-relaxed mb-6 min-h-[1.75rem] flex items-center justify-center transition-all duration-300">
-                  {greetingSubtitle}
-                </p>
-
-                {/* Quick Prompt Starters in Liquid Glass Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full text-left">
-                  {[
-                    'Critique this visual craft & spacing',
-                    'Scaffold a state machine for this flow',
-                    'Audit rate limits and denial-of-wallet risk',
-                    'Simplify this logic: teach, don\'t do',
-                  ].map((starter) => (
-                    <button
-                      key={starter}
-                      onClick={() => handleSendMessage(starter, { effort: 'Medium', attachments: [], tokenLimit: 1000 })}
-                      className="p-2.5 rounded-xl border border-white/50 bg-white/[0.22] hover:bg-white/[0.38] hover:border-white/70 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.5)] transition-all text-left text-xs text-neutral-800 hover:text-neutral-950 flex items-center justify-between group cursor-pointer backdrop-blur-md"
-                    >
-                      <span>{starter}</span>
-                      <CornerDownLeft className="w-3 h-3 text-neutral-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* When conversation exists, anchor items directly above the separation line so there is no giant gap */}
-            {hasMessages && <div className="mt-auto" />}
-
-            {/* Conversation Thread */}
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'} max-w-full`}
-              >
-                {/* Message Header */}
-                <div className="flex items-center gap-1.5 mb-1 px-1">
-                  {msg.role === 'assistant' ? (
-                    <>
-                      <div className="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-2xs border border-black/10">
-                        <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
-                      </div>
-                      <span className="text-[11px] font-bold text-neutral-800">{companionName}</span>
-                    </>
-                  ) : (
-                    <span className="text-[11px] font-mono text-neutral-500">You</span>
-                  )}
-                  {msg.effort && (
-                    <span className="text-[9px] font-mono uppercase tracking-wider text-neutral-500 px-1.5 py-0.2 rounded-full bg-white/[0.30] border border-white/40">
-                      {msg.effort}
-                    </span>
-                  )}
-                </div>
-
-                {/* Attachments if any */}
-                {msg.attachments && msg.attachments.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {msg.attachments.map((att, i) => (
-                      <img
-                        key={i}
-                        src={att.url}
-                        alt={att.name}
-                        className="w-20 h-20 object-cover rounded-xl border border-white/40 shadow-sm"
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {/* Message Content Bubble */}
-                <div
-                  className={`p-3.5 sm:p-4 rounded-2xl text-sm leading-relaxed max-w-[88%] backdrop-blur-md ${
-                    msg.role === 'user'
-                      ? 'bg-neutral-900/90 text-white shadow-md rounded-tr-xs border border-white/10'
-                      : 'bg-white/[0.30] border border-white/50 text-neutral-900 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.45)] rounded-tl-xs'
-                  }`}
-                >
-                  <div className="whitespace-pre-wrap font-sans">{msg.content}</div>
-                </div>
-              </div>
-            ))}
-
-            {/* Streaming Live Bubble & Thinking Dots Indicator */}
-            {isStreaming && (
-              !streamingDelta ? (
-                /* Pure subtle dots, small in size, NO box or card outline */
-                <div className="flex items-center gap-2 px-1 py-1 animate-in fade-in duration-150">
-                  <div className="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-2xs border border-black/10">
-                    <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
-                  </div>
-                  <span className="text-[11px] font-bold text-neutral-800">{companionName}</span>
-                  <BobbingDots className="w-4 text-black ml-0.5" dots={3} duration={0.8} />
-                </div>
-              ) : (
-                /* Streaming text response bubble once tokens start flowing */
-                <div className="flex flex-col items-start max-w-full animate-in fade-in duration-200">
-                  <div className="flex items-center gap-1.5 mb-1 px-1">
-                    <div className="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center p-0.5 shadow-2xs border border-black/10">
-                      <img src="/logo.png" alt="Laava" className="w-full h-full object-contain" />
-                    </div>
-                    <span className="text-[11px] font-bold text-neutral-800">{companionName}</span>
-                    <span className="text-[10px] font-mono text-neutral-500">
-                      {activeEffort.toLowerCase()} effort
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 sm:p-4 rounded-2xl rounded-tl-xs text-sm leading-relaxed max-w-[88%] bg-white/[0.30] backdrop-blur-md border border-white/50 text-neutral-900 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.45)]">
-                    <div className="whitespace-pre-wrap font-sans">{streamingDelta}</div>
-                  </div>
-                </div>
-              )
-            )}
-
-            {/* Error / Quota Notice */}
-            {errorNotice && (
-              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-700 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
-                <span>{errorNotice}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Bottom AI Chat Input - Seamless floating capsule (No separation line) */}
-          <div
-            ref={inputContainerRef}
-            className="p-3 sm:p-4 pt-1 flex flex-col justify-center items-center shrink-0 w-full"
-          >
-            <PromptInput
-              onSubmit={handleSendMessage}
-              isStreaming={isStreaming}
-              onStop={handleStopStream}
-              onExpandedChange={() => {
-                if (chatContainerRef.current) {
-                  chatContainerRef.current.scrollTo({
-                    top: chatContainerRef.current.scrollHeight,
-                    behavior: 'smooth',
-                  });
-                }
-              }}
-              placeholder={`Ask ${companionName}... (Enter to send)`}
-              className="w-full"
-            />
-            {/* Disclaimer directly below the input box with clear contrast */}
-            <div className="w-full text-center pt-2 pb-0.5 select-none">
-              <span className="text-[11px] sm:text-[12px] text-neutral-600 dark:text-neutral-300 font-medium tracking-tight drop-shadow-xs">
-                AskLaava is AI and can make mistakes.
-              </span>
-            </div>
-          </div>
-        </div>
+        <Mark />
+        <span className="text-[13px] font-semibold tracking-tight">{companionName}</span>
+        {statusText && <span className="truncate text-[12px] text-[var(--laava-muted)]">· {statusText}</span>}
+        <span className="ml-auto hidden rounded-md border border-[var(--laava-border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--laava-muted)] sm:inline">
+          {summonKey}
+        </span>
+        <button type="button" onClick={onCollapse} className={headerButton} aria-label="Collapse to capsule (Esc)" title="Collapse (Esc)">
+          <Minus className="size-4" />
+        </button>
+        <button type="button" onClick={onClose} className={headerButton} aria-label={`Hide ${companionName}`} title="Hide">
+          <X className="size-4" />
+        </button>
       </div>
-    </>
+
+      {/* Conversation */}
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        aria-label="Conversation"
+        role="region"
+        className={`flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 ${hasMessages ? '' : 'laava-dots'}`}
+      >
+        {!hasMessages && (
+          <div className="my-auto flex flex-col items-center px-2 text-center">
+            <h2 className="mb-1 text-[22px] font-semibold tracking-tight">{timeInfo.timeGreeting}</h2>
+            <p className="mb-5 text-[14px] leading-relaxed text-[var(--laava-muted)]">{greetingSubtitle}</p>
+            <div className="grid w-full grid-cols-1 gap-2 text-left">
+              {STARTERS.map((starter) => (
+                <button
+                  key={starter}
+                  type="button"
+                  onClick={() => void sendMessage(starter, [])}
+                  className="group flex items-center justify-between rounded-[var(--laava-radius-card)] border border-[var(--laava-border)] bg-[var(--laava-panel-raised)] px-3 py-2.5 text-[13px] text-[var(--laava-text)] transition-colors duration-150 hover:border-[var(--laava-border-strong)]"
+                >
+                  <span>{starter}</span>
+                  <CornerDownLeft className="size-3.5 text-[var(--laava-muted)] opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {hasMessages && <div className="mt-auto" />}
+
+        {messages.map((msg) => (
+          <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+            {msg.attachments && msg.attachments.length > 0 && (
+              <div className="mb-1.5 flex flex-wrap gap-1.5">
+                {msg.attachments.map((att, i) => (
+                  <img key={i} src={att.url} alt={att.name} className="size-16 rounded-xl border border-[var(--laava-border)] object-cover" />
+                ))}
+              </div>
+            )}
+            <div
+              className={`max-w-[88%] whitespace-pre-wrap rounded-[var(--laava-radius-card)] px-3.5 py-2.5 text-[14px] leading-[1.5] ${
+                msg.role === 'user' ? 'rounded-br-md bg-[var(--laava-bubble-user)]' : 'rounded-bl-md bg-[var(--laava-bubble-assistant)]'
+              }`}
+            >
+              {msg.content}
+            </div>
+          </div>
+        ))}
+
+        {isStreaming && (
+          <div className="flex flex-col items-start">
+            <div className="max-w-[88%] whitespace-pre-wrap rounded-[var(--laava-radius-card)] rounded-bl-md bg-[var(--laava-bubble-assistant)] px-3.5 py-2.5 text-[14px] leading-[1.5]">
+              {streamingDelta || <TypingDots />}
+            </div>
+          </div>
+        )}
+
+        {jobCard}
+
+        {errorNotice && (
+          <div role="alert" className="flex items-start gap-2 rounded-[var(--laava-radius-card)] border border-[var(--laava-status-error)]/40 px-3 py-2 text-[13px] text-[var(--laava-status-error)]">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{errorNotice}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Announce state changes once, not every streamed token. */}
+      <p className="laava-visually-hidden" aria-live="polite">
+        {mode === 'thinking' ? `${companionName} is responding.` : mode === 'idle' && messages.length > 0 ? `${companionName} replied.` : ''}
+      </p>
+
+      <div className="shrink-0 px-3 pb-2 pt-1">
+        <LaavaComposer
+          ref={textareaRef}
+          draft={draft}
+          onDraftChange={setDraft}
+          attachments={attachments}
+          onAttachmentsChange={setAttachments}
+          onSubmit={handleSubmit}
+          isStreaming={isStreaming}
+          onStop={handleStopStream}
+          placeholder={`Ask ${companionName}…`}
+          onListeningChange={setListening}
+        />
+        <p className="pt-1.5 text-center text-[11px] text-[var(--laava-muted)]">{companionName} is AI and can make mistakes.</p>
+      </div>
+    </section>
   );
 };
 

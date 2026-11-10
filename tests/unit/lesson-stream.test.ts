@@ -30,11 +30,12 @@ const emits = (text: string): Script => async (req) => {
 const hangsUntilAborted: Script = (req) =>
   new Promise((_, reject) => req.signal!.addEventListener('abort', () => reject(req.signal!.reason)));
 
-async function run(scripts: Record<string, Script>, signal?: AbortSignal) {
+async function run(scripts: Record<string, Script>, signal?: AbortSignal, intent?: 'must-draw') {
   const events: SlipPadEvent[] = [];
   const t = transport(scripts);
   const result = await streamLesson([{ role: 'user', content: 'draw a box' }], {
     signal,
+    intent,
     onEvent: (e) => events.push(e),
     complete: t.complete,
   });
@@ -102,5 +103,25 @@ describe('streamLesson model fallback', () => {
     const pending = run({ [FIRST]: hangsUntilAborted, [SECOND]: emits(LESSON) }, outer.signal);
     outer.abort();
     await expect(pending).rejects.toBeDefined();
+  });
+
+  it('when the user asked for a drawing, NONE moves on to the next model', async () => {
+    const { result, calls } = await run({ [FIRST]: emits('NONE'), [SECOND]: emits(LESSON) }, undefined, 'must-draw');
+    expect(calls).toEqual([FIRST, SECOND]);
+    expect(result.attempts.map((a) => a.outcome)).toEqual(['declined', 'drew']);
+  });
+
+  it('tells the model when the user explicitly asked for a drawing', async () => {
+    let prompt = '';
+    await streamLesson([{ role: 'user', content: 'Draw a box' }], {
+      intent: 'must-draw',
+      onEvent: () => {},
+      complete: (async (req: { messages: { content: string }[]; onDelta: (d: string) => void }) => {
+        prompt = req.messages[1].content;
+        req.onDelta(LESSON);
+        return LESSON;
+      }) as never,
+    });
+    expect(prompt).toMatch(/explicitly asked for a drawing/);
   });
 });

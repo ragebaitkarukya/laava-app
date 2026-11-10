@@ -54,7 +54,7 @@ describe('LessonController', () => {
     runs[0].finish(result('drew'));
     await tick();
 
-    ask(c, 'thanks!');
+    ask(c, 'what time zone is Tokyo in?');
     runs[1].finish(result('declined'));
     await tick();
     expect(c.getSnapshot()).toMatchObject({ id: 2, status: 'declined', error: null });
@@ -98,5 +98,37 @@ describe('LessonController', () => {
     expect(runs[0].signal?.aborted).toBe(true);
     expect(c.getSnapshot().status).toBe('cancelled');
     expect(c.getSnapshot().events).toHaveLength(3);
+  });
+
+  it('a greeting starts no request and leaves a sketch in progress alone', () => {
+    const { stream, runs } = fakeStream();
+    const c = new LessonController(stream);
+    ask(c, 'draw a box');
+    ask(c, 'thanks!');
+    expect(runs).toHaveLength(1);
+    expect(runs[0].signal?.aborted).toBe(false);
+    expect(c.getSnapshot()).toMatchObject({ id: 1, status: 'running' });
+  });
+
+  it('passes an explicit drawing request through as must-draw', () => {
+    const calls: unknown[] = [];
+    const c = new LessonController(((_h: unknown, opts: { intent?: string }) => {
+      calls.push(opts.intent);
+      return new Promise(() => {});
+    }) as never);
+    ask(c, 'Sketch the water cycle');
+    ask(c, 'How does the water cycle work?');
+    expect(calls).toEqual(['must-draw', 'model-decides']);
+  });
+
+  it('retry runs the last request again as a new lesson', async () => {
+    const { stream, runs } = fakeStream();
+    const c = new LessonController(stream);
+    ask(c, 'draw a box');
+    runs[0].finish(result('empty'));
+    await tick();
+    c.retry();
+    expect(runs).toHaveLength(2);
+    expect(c.getSnapshot()).toMatchObject({ id: 2, status: 'running', question: 'draw a box', error: null });
   });
 });

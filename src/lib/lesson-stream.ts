@@ -9,6 +9,7 @@ import { brainService } from './freellmapi';
 import { SLIPPAD_CONFIG } from './drawing-engine/config';
 import { SlipPadEventStream, type StreamIssue } from './drawing-engine/event-stream';
 import type { SlipPadEvent } from './drawing-engine/protocol';
+import type { SketchIntent } from './presentation-policy';
 
 const { canvas, limits } = SLIPPAD_CONFIG;
 
@@ -101,6 +102,8 @@ export async function streamLesson(
   options: {
     signal?: AbortSignal;
     onEvent: (event: SlipPadEvent) => void;
+    /** 'must-draw': the user explicitly asked for a drawing, so NONE is not an acceptable answer. */
+    intent?: SketchIntent;
     /** The completion transport; defaults to the quota-gated brain service. */
     complete?: Complete;
   }
@@ -113,7 +116,8 @@ export async function streamLesson(
   let firstEventMs: number | null = null;
   let firstCommitMs: number | null = null;
 
-  const messages = lessonMessages(history);
+  const mustDraw = options.intent === 'must-draw';
+  const messages = lessonMessages(history, mustDraw);
 
   for (const model of LESSON_MODELS) {
     const attemptStart = performance.now();
@@ -161,8 +165,10 @@ export async function streamLesson(
         break;
       }
       if (text.trim().startsWith('NONE')) {
-        record('declined'); // the model chose not to draw: that is an answer, not a failure
-        break;
+        record('declined');
+        // The model chose not to draw: that is an answer, unless the user asked for a drawing.
+        if (!mustDraw) break;
+        continue;
       }
       record('empty');
     } catch (err) {
@@ -188,7 +194,9 @@ export async function streamLesson(
   };
 }
 
-function lessonMessages(history: readonly LessonTurn[]) {
+const MUST_DRAW_NOTE = '\n\n(The user explicitly asked for a drawing. Draw it; do not answer NONE.)';
+
+function lessonMessages(history: readonly LessonTurn[], mustDraw: boolean) {
   const recent = history.slice(-CONTEXT_TURNS);
   const latest = recent[recent.length - 1];
   const context = recent
@@ -199,7 +207,9 @@ function lessonMessages(history: readonly LessonTurn[]) {
     { role: 'system' as const, content: LESSON_SYSTEM_PROMPT },
     {
       role: 'user' as const,
-      content: context ? `Conversation so far:\n${context}\n\nLatest message: ${latest?.content ?? ''}` : latest?.content ?? '',
+      content:
+        (context ? `Conversation so far:\n${context}\n\nLatest message: ${latest?.content ?? ''}` : latest?.content ?? '') +
+        (mustDraw ? MUST_DRAW_NOTE : ''),
     },
   ];
 }

@@ -11,6 +11,7 @@
 
 import { streamLesson, type LessonResult, type LessonTurn } from './lesson-stream';
 import type { SlipPadEvent } from './drawing-engine/protocol';
+import { decideSketch } from './presentation-policy';
 
 /** running: request in flight, nothing drawn yet; drawing: groups arriving. */
 export type LessonStatus = 'idle' | 'running' | 'drawing' | 'done' | 'declined' | 'failed' | 'cancelled';
@@ -46,12 +47,23 @@ export class LessonController {
 
   getSnapshot = (): LessonSnapshot => this.snapshot;
 
+  private lastHistory: readonly LessonTurn[] | null = null;
+
+  /**
+   * Starts a sketch for the latest message, unless the presentation policy
+   * says this message gets none (then nothing changes, and a sketch already
+   * in progress keeps going).
+   */
   start(history: readonly LessonTurn[]): void {
+    const question = history[history.length - 1]?.content ?? '';
+    const { intent } = decideSketch(question);
+    if (intent === 'no-draw') return;
+
     this.cancel();
+    this.lastHistory = history;
     const controller = new AbortController();
     this.abort = controller;
     const id = this.snapshot.id + 1;
-    const question = history[history.length - 1]?.content ?? '';
     this.update({ id, status: 'running', question, title: null, error: null });
 
     const buffer: SlipPadEvent[] = [];
@@ -59,6 +71,7 @@ export class LessonController {
 
     this.stream(history, {
       signal: controller.signal,
+      intent,
       onEvent: (event) => {
         if (!current()) return;
         buffer.push(event);
@@ -79,6 +92,11 @@ export class LessonController {
         console.warn('[SlipPad] lesson stream failed:', err.message);
         this.update({ status: 'failed', error: "Couldn't draw this one. The model service didn't respond." });
       });
+  }
+
+  /** Runs the last sketch request again (a new lesson id; nothing from the old attempt is reused). */
+  retry(): void {
+    if (this.lastHistory) this.start(this.lastHistory);
   }
 
   /** Stops the running lesson; whatever was already drawn stays on the card. */

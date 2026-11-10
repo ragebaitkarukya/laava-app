@@ -8,6 +8,11 @@
 //!
 //! Also here: the global summon shortcut (Alt+Space), a real screenshot of the
 //! primary monitor for "look at my screen" questions, and a tray icon.
+//!
+//! Agents reach the outside world through two plugins rather than commands of
+//! their own: `http` (requests the page cannot make itself because of CORS) and
+//! `opener` (a URL in the user's browser). What each may touch is listed in
+//! `capabilities/default.json`.
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -80,6 +85,8 @@ fn summon(app: &AppHandle) {
 pub fn run() {
   tauri::Builder::default()
     .manage(HitRegions::default())
+    .plugin(tauri_plugin_http::init())
+    .plugin(tauri_plugin_opener::init())
     .plugin(
       tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, _shortcut, event| {

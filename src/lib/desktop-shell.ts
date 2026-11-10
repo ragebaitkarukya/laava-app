@@ -10,6 +10,8 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { fetch as shellFetch } from '@tauri-apps/plugin-http';
+import { openUrl } from '@tauri-apps/plugin-opener';
 
 export const isDesktopShell = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -32,6 +34,66 @@ export function onSummon(handler: (hadFocus: boolean) => void): () => void {
   if (!isDesktopShell) return () => {};
   const unlisten = listen<boolean>('laava://summon', (event) => handler(event.payload === true));
   return () => void unlisten.then((off) => off());
+}
+
+/**
+ * The text of a web page or feed, fetched by the shell (the page itself is
+ * blocked by CORS). Only hosts listed in `src-tauri/capabilities/default.json`
+ * are reachable. Rejects when not on the desktop.
+ */
+export async function fetchText(url: string, signal?: AbortSignal): Promise<string> {
+  if (!isDesktopShell) throw new Error('This needs the AskLaava desktop app.');
+  const host = new URL(url).host;
+  let res: Response;
+  try {
+    res = await shellFetch(url, {
+      signal,
+      // A plain desktop browser's headers: without them some sites answer with a reduced or consent page.
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+    });
+  } catch (err) {
+    throw new Error(`Could not reach ${host}: ${shellErrorText(err)}`);
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status} from ${host}`);
+  return res.text();
+}
+
+/** The shell rejects with a plain string, not an Error; this reads either. */
+function shellErrorText(err: unknown): string {
+  if (typeof err === 'string') return err;
+  if (err instanceof Error && err.message) return err.message;
+  return 'unknown error';
+}
+
+/**
+ * Opens a web address in the user's Chrome (a new tab in their own window and
+ * profile), or in their default browser when the shell refuses the Chrome launch.
+ *
+ * shortcut: the launch is detached, so if Chrome is not installed Windows shows
+ * its own "cannot find chrome" box and no error reaches this code. Before a
+ * trial user without Chrome: look Chrome up in the shell first (App Paths in
+ * the registry) and go straight to the default browser when it is absent.
+ */
+export async function openInBrowser(url: string): Promise<'chrome' | 'default'> {
+  if (!isDesktopShell) {
+    window.open(url, '_blank', 'noopener');
+    return 'default';
+  }
+  try {
+    await openUrl(url, 'chrome');
+    return 'chrome';
+  } catch (err) {
+    console.warn('Chrome did not start; using the default browser:', err);
+  }
+  try {
+    await openUrl(url);
+    return 'default';
+  } catch (err) {
+    throw new Error(`Could not open the browser: ${shellErrorText(err)}`);
+  }
 }
 
 /** What counts as "the UI" for mouse input: every visible element matching this. */

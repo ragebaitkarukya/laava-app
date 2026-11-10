@@ -2,7 +2,8 @@
  * Compiles the model's drawing language (see spec.ts) into SlipPad protocol
  * events, which the existing validator, assembler and pen animation consume.
  *
- * - The title is drawn as soon as its line arrives.
+ * - The title is drawn as soon as a valid card arrives (not before: a lesson
+ *   whose card is broken must emit nothing, so the next model is tried).
  * - A card is laid out by deterministic code and fitted into a fixed canvas
  *   (scaled down only when it cannot fit), so text never overlaps and sizes
  *   are consistent from card to card.
@@ -94,6 +95,7 @@ export interface CompilerIssue {
 
 export class DiagramCompiler {
   private started = false;
+  private pendingTitle = '';
   private beat = 0;
   private objects = 0;
   private groups = 0;
@@ -116,7 +118,7 @@ export class DiagramCompiler {
     const line = parsed.data;
     switch (line.t) {
       case 'title':
-        this.begin(line.text);
+        this.pendingTitle ||= line.text;
         break;
       case 'card':
         this.card(raw, source);
@@ -125,8 +127,7 @@ export class DiagramCompiler {
         this.step(line.show, line.say);
         break;
       case 'chips':
-        if (line.options.length >= 2) {
-          this.begin('');
+        if (line.options.length >= 2 && this.started) {
           this.emit({ t: 'chips.add', options: line.options.slice(0, 3).map((o) => clip(o, 40)) });
         }
         break;
@@ -168,8 +169,8 @@ export class DiagramCompiler {
       this.onIssue({ line: source, error: `card: ${issue?.path.join('.')} ${issue?.message}` });
       return;
     }
-    this.begin('');
     this.laid = layoutCard(parsed.data);
+    this.begin(this.pendingTitle);
     for (const part of this.laid.sketch.parts) this.byKey.set(normalise(part.id), part);
   }
 

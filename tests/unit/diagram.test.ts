@@ -3,8 +3,9 @@ import { DiagramCompiler, CANVAS, type EventBody } from '../../src/lib/diagram/c
 import { SlipPadEventStream, type StreamIssue } from '../../src/lib/drawing-engine/event-stream.ts';
 import type { SlipPadEvent, SceneObject } from '../../src/lib/drawing-engine/protocol.ts';
 import { formatScience, textWidth } from '../../src/lib/diagram/text.ts';
-import { compileFormula, niceTicks } from '../../src/lib/diagram/layouts/plot.ts';
+import { compileFormula, niceTicks, resolveMark } from '../../src/lib/diagram/layouts/plot.ts';
 import { moleculeGeometry } from '../../src/lib/diagram/layouts/chem.ts';
+import { parseLenient } from '../../src/lib/diagram/stream.ts';
 import { DIAGRAM_CARDS } from '../fixtures/diagram-cards.ts';
 
 /** Runs model lines through the compiler and the real protocol validator. */
@@ -68,9 +69,15 @@ describe('diagram engine: every card kind compiles to valid, clean drawings', ()
 });
 
 describe('diagram engine: reveal order', () => {
-  it('draws the title first, before the card arrives', () => {
-    const { events } = run([{ t: 'title', text: 'Hello' }]);
-    expect(events.map((e) => e.t)).toEqual(['scene.begin', 'group.begin', 'object.add', 'group.commit', 'scene.end']);
+  it('draws the title as soon as a valid card arrives, first', () => {
+    const { events } = run([{ t: 'title', text: 'Hello' }, { t: 'card', kind: 'steps', items: [{ id: 'a', text: 'One' }] }]);
+    expect(events.slice(0, 4).map((e) => e.t)).toEqual(['scene.begin', 'group.begin', 'object.add', 'group.commit']);
+    expect(events[2]).toMatchObject({ obj: { type: 'text', text: 'Hello' } });
+  });
+
+  it('emits nothing at all when the card is broken, so the next model is tried', () => {
+    const { events } = run([{ t: 'title', text: 'Hello' }, { t: 'card', kind: 'flow', nodes: [] }, { t: 'step', show: ['a'], say: 'x' }]);
+    expect(events).toEqual([]);
   });
 
   it('draws an edge only once both of its nodes are drawn, and draws unnamed parts at the end', () => {
@@ -153,6 +160,17 @@ describe('plot formulas', () => {
     expect(compileFormula(expr)).toBeNull();
   });
 
+  it('solves where two curves cross, so marks are exact whatever the model computed', () => {
+    const sample = (f: (x: number) => number) => Array.from({ length: 161 }, (_, i) => [i / 16, f(i / 16)] as [number, number]);
+    const samples = new Map([['d', sample((x) => 9 - 0.8 * x)], ['s', sample((x) => 1 + 0.8 * x)], ['q', sample((x) => x * x)]]);
+    const eq = resolveMark({ series: 'd', cross: 's' }, samples, 'd')!;
+    expect(eq[0]).toBeCloseTo(5, 6);
+    expect(eq[1]).toBeCloseTo(5, 6);
+    const root = resolveMark({ series: 'q', cross: 's', x: 2 }, samples, 'q')!; // x^2 = 1 + 0.8x -> x = 1.5136...
+    expect(root[0]).toBeCloseTo((0.8 + Math.sqrt(0.64 + 4)) / 2, 2); // within a thousandth: far below a pixel
+    expect(resolveMark({ series: 'd', x: 2 }, samples, 'd')![1]).toBeCloseTo(7.4, 6);
+  });
+
   it('picks round ticks', () => {
     expect(niceTicks(0, 10)).toEqual([0, 2, 4, 6, 8, 10]);
     expect(niceTicks(-1, 3, 4)).toEqual([-1, 0, 1, 2, 3]);
@@ -171,5 +189,13 @@ describe('molecules', () => {
 
   it('returns null for invalid SMILES', () => {
     expect(moleculeGeometry('c1ccc(')).toBeNull();
+  });
+});
+
+describe('lenient JSON', () => {
+  it('repairs trailing commas and curly quotes, and still rejects real garbage', () => {
+    expect(parseLenient('{"a":[1,2,],}')).toEqual({ a: [1, 2] });
+    expect(parseLenient('{“a”:1}')).toEqual({ a: 1 });
+    expect(() => parseLenient('{"a":')).toThrow();
   });
 });

@@ -48,7 +48,7 @@ export class DiagramStream {
     if (!line || FENCE.test(line) || line === 'NONE') return;
     let parsed: unknown;
     try {
-      parsed = JSON.parse(line);
+      parsed = parseLenient(line);
     } catch (err) {
       this.onIssue({ line, error: `Invalid JSON: ${(err as Error).message}` });
       return;
@@ -56,5 +56,16 @@ export class DiagramStream {
     const t = (parsed as { t?: unknown })?.t;
     if (typeof t === 'string' && DIAGRAM_LINES.has(t)) this.compiler.line(parsed, line);
     else this.emitLine(line);
+  }
+}
+
+/** JSON.parse, retried once after fixing slips models make: curly quotes and trailing commas. */
+export function parseLenient(line: string): unknown {
+  try {
+    return JSON.parse(line);
+  } catch (err) {
+    const repaired = line.replace(/[“”]/g, '"').replace(/,\s*([}\]])/g, '$1');
+    if (repaired === line) throw err;
+    return JSON.parse(repaired);
   }
 }

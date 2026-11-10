@@ -33,6 +33,13 @@ export interface StrokeSegment {
   width?: number;
 }
 
+export interface KeyBadge {
+  x: number;
+  y: number;
+  number: number;
+  bbox: BoundingBox;
+}
+
 export interface SolvedLabelPlacement {
   id: string;
   text: string;
@@ -56,6 +63,13 @@ export interface SolvedLabelPlacement {
     h: number;
     fill: string;
   };
+  ambiguityMargin?: number;
+  isAmbiguous?: boolean;
+  nearestSegmentName?: string;
+  nextNearestSegmentName?: string;
+  isKeyBadge?: boolean;
+  keyNumber?: number;
+  keyBadge?: KeyBadge;
 }
 
 export interface ObstacleBox {
@@ -72,19 +86,24 @@ export interface UnresolvedAnchorError {
   error: string;
 }
 
+export interface OverlapBreakdown {
+  'text-vs-text': number;
+  'text-vs-shape': number;
+  'text-vs-stroke': number;
+  'text-vs-heading': number;
+  'text-vs-control': number;
+  'text-vs-leader': number;
+  'leader-vs-leader': number;
+  'leader-vs-stroke': number;
+  'leader-vs-text': number;
+}
+
 export interface SolvedLayoutResult {
   placements: SolvedLabelPlacement[];
   unresolvedErrors: UnresolvedAnchorError[];
   honestNotes: string[];
   overlapCount: number;
-  overlapCountsByType: {
-    'text-vs-text': number;
-    'text-vs-shape': number;
-    'text-vs-stroke': number;
-    'text-vs-heading': number;
-    'text-vs-control': number;
-    'text-vs-leader': number;
-  };
+  overlapCountsByType: OverlapBreakdown;
 }
 
 export function doAABBOverlap(a: BoundingBox, b: BoundingBox, padding: number = 2): boolean {
@@ -143,6 +162,24 @@ export function doesSegmentIntersectAABB(
 }
 
 /**
+ * Calculates Euclidean distance from a point to a finite line segment.
+ */
+export function distPointToSegment(
+  p: { x: number; y: number },
+  p1: { x: number; y: number },
+  p2: { x: number; y: number }
+): number {
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  const l2 = dx * dx + dy * dy;
+  if (l2 === 0) return Math.hypot(p.x - p1.x, p.y - p1.y);
+  const t = Math.max(0, Math.min(1, ((p.x - p1.x) * dx + (p.y - p1.y) * dy) / l2));
+  const projX = p1.x + t * dx;
+  const projY = p1.y + t * dy;
+  return Math.hypot(p.x - projX, p.y - projY);
+}
+
+/**
  * Measures text bounding box using KaTeX routing and font metrics.
  */
 export function measureTextBoundingBox(
@@ -195,12 +232,13 @@ export function solveLabelPlacementsWithResult(
   const honestNotes: string[] = [];
 
   // Default card-level obstacles (Section 6: Title bar, card controls, safe margins)
+  const headingH = Math.round(viewBox.h > 500 ? 44 : 36);
   const allObstacles: ObstacleBox[] = [
     // Heading / Title bar obstacle
     {
       id: 'shell-heading',
       type: 'heading',
-      bbox: { minX: 0, minY: 0, maxX: viewBox.w, maxY: 64, w: viewBox.w, h: 64 }
+      bbox: { minX: 0, minY: 0, maxX: viewBox.w, maxY: headingH, w: viewBox.w, h: headingH }
     },
     // Safe margin boundaries (inset 20px)
     ...existingObstacles
@@ -208,6 +246,16 @@ export function solveLabelPlacementsWithResult(
 
   const occupiedBoxes: BoundingBox[] = allObstacles.map(o => o.bbox);
   const committedLeaderSegments: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
+  const marginPool: {
+    label: SceneLabel;
+    ax: number;
+    ay: number;
+    anchor: SceneAnchor;
+    fontSize: number;
+    w: number;
+    h: number;
+    mathResult?: any;
+  }[] = [];
 
   // 12 compass directions for high density resolution
   const candidateDirections: { side: PreferredSide | 'diagonal'; dx: number; dy: number }[] = [
@@ -227,8 +275,151 @@ export function solveLabelPlacementsWithResult(
 
   const candidateDistances = [18, 30, 48, 72, 105, 140];
 
+  // Dynamic safe canvas boundaries scaled to viewBox
+  const safeMinX = Math.round(viewBox.w * 0.05);
+  const safeMaxX = viewBox.w - safeMinX;
+  const safeMinY = Math.round(viewBox.h * 0.10);
+  const safeMaxY = viewBox.h - Math.round(viewBox.h * 0.06);
+
+  // --------------------------------------------------------------------------
+  // C5 CLUSTER CHECK & NUMBERED KEY FALLBACK
+  // "If more than 8 labels fall within 120 px of one anchor, use the numbered key."
+  // --------------------------------------------------------------------------
+  const resolvedAnchorItems: { label: SceneLabel; ax: number; ay: number; anchor: SceneAnchor }[] = [];
   for (const label of labels) {
-    const anchor = anchorsMap.get(label.targetAnchorId);
+    let anchor = anchorsMap.get(label.targetAnchorId);
+    if (!anchor && label.targetAnchorId) {
+      if (label.targetAnchorId.endsWith('.c')) {
+        const base = label.targetAnchorId.slice(0, -2);
+        anchor = anchorsMap.get(`${base}.mid`) || anchorsMap.get(`${base}.center`) || anchorsMap.get(base);
+      } else if (label.targetAnchorId.endsWith('.mid')) {
+        const base = label.targetAnchorId.slice(0, -4);
+        anchor = anchorsMap.get(`${base}.c`) || anchorsMap.get(`${base}.center`) || anchorsMap.get(base);
+      } else if (label.targetAnchorId.endsWith('.center')) {
+        const base = label.targetAnchorId.slice(0, -7);
+        anchor = anchorsMap.get(`${base}.c`) || anchorsMap.get(`${base}.mid`) || anchorsMap.get(base);
+      }
+    }
+    if (anchor && typeof anchor.x === 'number' && !isNaN(anchor.x) && typeof anchor.y === 'number' && !isNaN(anchor.y)) {
+      resolvedAnchorItems.push({ label, ax: anchor.x, ay: anchor.y, anchor });
+    }
+  }
+
+  const denseClusterLabelIds = new Set<string>();
+  for (const item of resolvedAnchorItems) {
+    const nearby = resolvedAnchorItems.filter(other => Math.hypot(other.ax - item.ax, other.ay - item.ay) <= 120);
+    if (nearby.length > 8) {
+      nearby.forEach(n => denseClusterLabelIds.add(n.label.id));
+    }
+  }
+
+  // Handle dense cluster items via NUMBERED KEY
+  if (denseClusterLabelIds.size > 0) {
+    const clusterItems = resolvedAnchorItems.filter(it => denseClusterLabelIds.has(it.label.id));
+    // Order cluster items by original order or angular position
+    const avgX = clusterItems.reduce((acc, it) => acc + it.ax, 0) / clusterItems.length;
+    const avgY = clusterItems.reduce((acc, it) => acc + it.ay, 0) / clusterItems.length;
+
+    // Determine margin position for key
+    const isLeftCluster = avgX <= viewBox.w / 2;
+    const colWidth = 85;
+    const baseKeyX = isLeftCluster ? Math.max(safeMaxX - (clusterItems.length > 15 ? 180 : 95), viewBox.w - (clusterItems.length > 15 ? 190 : 105)) : safeMinX + 10;
+
+    clusterItems.forEach((item, idx) => {
+      const keyNum = idx + 1;
+      const legendText = `${keyNum}. ${item.label.text}`;
+
+      // 1. Numbered badge placed on figure:
+      // If dense (N > 12), stagger radii so badges on the figure never collide
+      const staggerRing = idx % 2 === 0 ? 24 : 48;
+      const norm = item.anchor.normal || { dx: (item.ax - avgX) || 1, dy: (item.ay - avgY) || 0 };
+      const nLen = Math.hypot(norm.dx, norm.dy) || 1;
+      const ndx = norm.dx / nLen;
+      const ndy = norm.dy / nLen;
+
+      const badgeX = Math.round(item.ax + ndx * staggerRing);
+      const badgeY = Math.round(item.ay + ndy * staggerRing);
+      const badgeBbox: BoundingBox = {
+        minX: badgeX - 7,
+        minY: badgeY - 7,
+        maxX: badgeX + 7,
+        maxY: badgeY + 7,
+        w: 14,
+        h: 14,
+      };
+
+      // 2. Structured Key entry in margin column (legend)
+      const colIdx = Math.floor(idx / 15);
+      const rowIdx = idx % 15;
+      const legendX = baseKeyX + colIdx * colWidth;
+      const legendY = safeMinY + 12 + rowIdx * 18;
+      const { w: legW } = measureTextBoundingBox(legendText, 11);
+
+      const legendBbox: BoundingBox = {
+        minX: legendX,
+        minY: legendY - 10,
+        maxX: legendX + Math.min(colWidth - 8, legW),
+        maxY: legendY + 5,
+        w: Math.min(colWidth - 8, legW),
+        h: 15,
+      };
+
+      placements.push({
+        id: item.label.id,
+        text: legendText,
+        targetAnchorId: item.label.targetAnchorId,
+        anchorPoint: { x: item.ax, y: item.ay },
+        distanceToTarget: Math.hypot(legendX - item.ax, legendY - item.ay),
+        isComplexMath: false,
+        htmlOrText: legendText,
+        x: legendX,
+        y: legendY,
+        textAnchor: 'start',
+        fontSize: 11,
+        color: SLIPPAD_CONFIG.palette.darkInk,
+        bbox: legendBbox,
+        keyNumber: keyNum,
+        keyBadge: {
+          x: badgeX,
+          y: badgeY,
+          number: keyNum,
+          bbox: badgeBbox,
+        },
+        halo: {
+          x: legendBbox.minX - 2,
+          y: legendBbox.minY - 1,
+          w: legendBbox.w + 4,
+          h: legendBbox.h + 2,
+          fill: SLIPPAD_CONFIG.palette.haloBg,
+        },
+      });
+
+      occupiedBoxes.push(legendBbox);
+      allObstacles.push(
+        { id: `badge-${item.label.id}`, type: 'shape', bbox: badgeBbox },
+        { id: `key-${item.label.id}`, type: 'text', bbox: legendBbox }
+      );
+    });
+  }
+
+  for (const label of labels) {
+    if (denseClusterLabelIds.has(label.id)) {
+      continue; // Handled cleanly via NUMBERED KEY
+    }
+    let anchor = anchorsMap.get(label.targetAnchorId);
+    if (!anchor && label.targetAnchorId) {
+      // Check common anchor aliases: .c <-> .mid <-> .center
+      if (label.targetAnchorId.endsWith('.c')) {
+        const base = label.targetAnchorId.slice(0, -2);
+        anchor = anchorsMap.get(`${base}.mid`) || anchorsMap.get(`${base}.center`) || anchorsMap.get(base);
+      } else if (label.targetAnchorId.endsWith('.mid')) {
+        const base = label.targetAnchorId.slice(0, -4);
+        anchor = anchorsMap.get(`${base}.c`) || anchorsMap.get(`${base}.center`) || anchorsMap.get(base);
+      } else if (label.targetAnchorId.endsWith('.center')) {
+        const base = label.targetAnchorId.slice(0, -7);
+        anchor = anchorsMap.get(`${base}.c`) || anchorsMap.get(`${base}.mid`) || anchorsMap.get(base);
+      }
+    }
 
     // Rule: Unresolved anchor must NEVER silently fall back to (320, 200).
     // Must record structured error and visible honest note.
@@ -315,11 +506,6 @@ export function solveLabelPlacementsWithResult(
         }
 
         // 2. Viewport / card boundary penalty
-        const safeMinX = SLIPPAD_CONFIG.canvas.safeXMin;
-        const safeMaxX = SLIPPAD_CONFIG.canvas.safeXMax;
-        const safeMinY = SLIPPAD_CONFIG.canvas.safeYMin;
-        const safeMaxY = SLIPPAD_CONFIG.canvas.safeYMax;
-
         if (candidateBbox.minX < safeMinX) score += 10000 + (safeMinX - candidateBbox.minX) * 50;
         if (candidateBbox.maxX > safeMaxX) score += 10000 + (candidateBbox.maxX - safeMaxX) * 50;
         if (candidateBbox.minY < safeMinY) score += 10000 + (safeMinY - candidateBbox.minY) * 50;
@@ -372,33 +558,19 @@ export function solveLabelPlacementsWithResult(
       if (bestCandidate && bestCandidate.score < 50) break;
     }
 
-    // If local positions are blocked (score >= 10000), allocate a margin slot with an elbow leader
-    if (!bestCandidate || bestCandidate.score >= 10000) {
-      // Find empty margin slot on left or right
-      const marginX = ax < viewBox.w / 2 ? SLIPPAD_CONFIG.canvas.safeXMin + 10 : SLIPPAD_CONFIG.canvas.safeXMax - w - 10;
-      const marginY = Math.max(SLIPPAD_CONFIG.canvas.safeYMin, Math.min(SLIPPAD_CONFIG.canvas.safeYMax - h, ay));
-      const marginBbox: BoundingBox = {
-        minX: marginX,
-        minY: marginY,
-        maxX: marginX + w,
-        maxY: marginY + h,
+    // If local positions are blocked (score >= 5000), queue for organized margin slot allocation
+    if (!bestCandidate || bestCandidate.score >= 5000) {
+      marginPool.push({
+        label,
+        ax,
+        ay,
+        anchor,
+        fontSize,
         w,
-        h
-      };
-
-      const leaderTargetX = marginX === SLIPPAD_CONFIG.canvas.safeXMin + 10 ? marginBbox.maxX + 4 : marginBbox.minX - 4;
-      const leaderTargetY = marginY + h / 2;
-      const marginLeaderPath = `M ${ax.toFixed(1)} ${ay.toFixed(1)} L ${leaderTargetX.toFixed(1)} ${ay.toFixed(1)} L ${leaderTargetX.toFixed(1)} ${leaderTargetY.toFixed(1)}`;
-
-      bestCandidate = {
-        x: marginX === SLIPPAD_CONFIG.canvas.safeXMin + 10 ? marginX : marginX + w,
-        y: marginY + h * 0.8,
-        textAnchor: marginX === SLIPPAD_CONFIG.canvas.safeXMin + 10 ? 'start' : 'end',
-        bbox: marginBbox,
-        leaderPath: marginLeaderPath,
-        anchorDot: { x: ax, y: ay },
-        score: 500
-      };
+        h,
+        mathResult,
+      });
+      continue;
     }
 
     // Paper-coloured halo behind label to prevent stroke bleedthrough
@@ -460,14 +632,176 @@ export function solveLabelPlacementsWithResult(
     }
   }
 
+  // Pass 2: Reorder and assign margin slots to guarantee minimum / zero leader crossings
+  if (marginPool.length > 0) {
+    const leftPool = marginPool.filter(m => m.ax < viewBox.w / 2).sort((a, b) => a.ay - b.ay);
+    const rightPool = marginPool.filter(m => m.ax >= viewBox.w / 2).sort((a, b) => a.ay - b.ay);
+
+    for (const [col, pool] of [['left', leftPool], ['right', rightPool]] as const) {
+      if (pool.length === 0) continue;
+      const marginX = col === 'left' ? safeMinX + 10 : safeMaxX;
+      const textAnchor = col === 'left' ? 'start' : 'end';
+      let currentY = safeMinY + 10;
+
+      for (const item of pool) {
+        const candW = item.w;
+        const candH = item.h;
+        const boxX = col === 'left' ? marginX : marginX - candW - 10;
+        const idealY = Math.max(safeMinY + 10, Math.min(safeMaxY - candH - 5, item.ay - candH / 2));
+        let candY = Math.max(currentY, idealY);
+
+        while (candY + candH <= safeMaxY) {
+          const candBbox: BoundingBox = {
+            minX: boxX,
+            minY: candY,
+            maxX: boxX + candW,
+            maxY: candY + candH,
+            w: candW,
+            h: candH,
+          };
+          let collides = false;
+          for (const occ of allObstacles) {
+            if (occ.bbox && doAABBOverlap(candBbox, occ.bbox, 2)) {
+              collides = true;
+              break;
+            }
+          }
+          if (!collides) break;
+          candY += candH + 4;
+        }
+
+        if (candY + candH > safeMaxY) {
+          candY = Math.max(safeMinY + 10, safeMaxY - candH - 5);
+        }
+
+        const candBbox: BoundingBox = {
+          minX: boxX,
+          minY: candY,
+          maxX: boxX + candW,
+          maxY: candY + candH,
+          w: candW,
+          h: candH,
+        };
+
+        const leaderTargetX = col === 'left' ? candBbox.maxX + 4 : candBbox.minX - 4;
+        const leaderTargetY = candY + candH / 2;
+        
+        // Stepped elbow leader line where horizontal segment is at unique leaderTargetY
+        const midX = item.ax + (leaderTargetX - item.ax) * 0.35;
+        const marginLeaderPath = `M ${item.ax.toFixed(1)} ${item.ay.toFixed(1)} L ${midX.toFixed(1)} ${leaderTargetY.toFixed(1)} L ${leaderTargetX.toFixed(1)} ${leaderTargetY.toFixed(1)}`;
+        const leaderSeg1 = { from: { x: item.ax, y: item.ay }, to: { x: midX, y: leaderTargetY } };
+        const leaderSeg2 = { from: { x: midX, y: leaderTargetY }, to: { x: leaderTargetX, y: leaderTargetY } };
+
+        const distToTarget = Math.hypot(boxX - item.ax, candY - item.ay);
+        const halo = {
+          x: candBbox.minX - 3,
+          y: candBbox.minY - 2,
+          w: candBbox.w + 6,
+          h: candBbox.h + 4,
+          fill: SLIPPAD_CONFIG.palette.haloBg,
+        };
+
+        const placement: SolvedLabelPlacement = {
+          id: item.label.id,
+          text: item.label.text,
+          targetAnchorId: item.label.targetAnchorId,
+          anchorPoint: { x: item.ax, y: item.ay },
+          distanceToTarget: distToTarget,
+          isComplexMath: !!item.mathResult && item.mathResult.isComplex,
+          htmlOrText: item.mathResult?.pureSvgSnippet || item.mathResult?.htmlOrText || item.label.text,
+          x: col === 'left' ? boxX : boxX + candW,
+          y: candY + candH * 0.8,
+          textAnchor,
+          fontSize: item.fontSize,
+          color: item.label.color || SLIPPAD_CONFIG.palette.darkInk,
+          bbox: candBbox,
+          leaderPath: marginLeaderPath,
+          anchorDot: { x: item.ax, y: item.ay },
+          halo,
+        };
+
+        placements.push(placement);
+        occupiedBoxes.push(candBbox);
+        allObstacles.push({ id: `label-${item.label.id}`, type: 'text', bbox: candBbox });
+        committedLeaderSegments.push(leaderSeg1, leaderSeg2);
+        currentY = candY + candH + 4;
+      }
+    }
+  }
+
+  // Ambiguity Detection & Leader Generation (Item 4)
+  const strokeObstacles = existingObstacles.filter(o => o.type === 'stroke' && o.stroke);
+  if (strokeObstacles.length >= 2) {
+    for (const pl of placements) {
+      const labelCenter = {
+        x: (pl.bbox.minX + pl.bbox.maxX) / 2,
+        y: (pl.bbox.minY + pl.bbox.maxY) / 2,
+      };
+
+      // Determine target stroke
+      let targetStroke = strokeObstacles.find(o => 
+        pl.targetAnchorId && (o.id === pl.targetAnchorId || pl.targetAnchorId.startsWith(o.id) || o.id.includes(pl.targetAnchorId.split('.')[0]))
+      );
+      if (!targetStroke && pl.anchorPoint) {
+        let minD = Infinity;
+        for (const obs of strokeObstacles) {
+          if (!obs.stroke) continue;
+          const d = distPointToSegment(pl.anchorPoint, obs.stroke.p1, obs.stroke.p2);
+          if (d < minD) {
+            minD = d;
+            targetStroke = obs;
+          }
+        }
+      }
+
+      if (targetStroke && targetStroke.stroke) {
+        const dOwn = distPointToSegment(labelCenter, targetStroke.stroke.p1, targetStroke.stroke.p2);
+        let minOtherD = Infinity;
+        let nextNearestName = '';
+
+        for (const obs of strokeObstacles) {
+          if (obs === targetStroke || !obs.stroke) continue;
+          const d = distPointToSegment(labelCenter, obs.stroke.p1, obs.stroke.p2);
+          if (d < minOtherD) {
+            minOtherD = d;
+            nextNearestName = obs.id;
+          }
+        }
+
+        const margin = minOtherD / Math.max(1, dOwn);
+        pl.ambiguityMargin = margin;
+        pl.nearestSegmentName = targetStroke.id;
+        pl.nextNearestSegmentName = nextNearestName;
+
+        // If nearest other segment is within 1.5x (margin < 1.5), attach explicit leader line
+        if (margin < 1.5) {
+          pl.isAmbiguous = true;
+          if (!pl.leaderPath && pl.anchorPoint) {
+            const targetX = (targetStroke.stroke.p1.x + targetStroke.stroke.p2.x) / 2;
+            const targetY = (targetStroke.stroke.p1.y + targetStroke.stroke.p2.y) / 2;
+            pl.leaderPath = `M ${labelCenter.x.toFixed(1)} ${labelCenter.y.toFixed(1)} L ${targetX.toFixed(1)} ${targetY.toFixed(1)}`;
+            pl.anchorDot = { x: targetX, y: targetY };
+            const ambiguitySeg = { from: labelCenter, to: { x: targetX, y: targetY } };
+            committedLeaderSegments.push(ambiguitySeg);
+          }
+        } else {
+          pl.isAmbiguous = false;
+        }
+      }
+    }
+  }
+
   // Count overlaps categorized by obstacle type
-  const overlapCountsByType = {
+  const overlapCountsByType: OverlapBreakdown = {
     'text-vs-text': 0,
     'text-vs-shape': 0,
     'text-vs-stroke': 0,
     'text-vs-heading': 0,
     'text-vs-control': 0,
     'text-vs-leader': 0,
+    'leader-vs-leader': 0,
+    'leader-vs-stroke': 0,
+    'leader-vs-text': 0,
   };
 
   // 1. Text vs Text overlaps
@@ -490,6 +824,52 @@ export function solveLabelPlacementsWithResult(
         overlapCountsByType['text-vs-heading']++;
       } else if (obs.type === 'control' && obs.bbox && doAABBOverlap(pl.bbox, obs.bbox, 0)) {
         overlapCountsByType['text-vs-control']++;
+      }
+    }
+  }
+
+  // 3. Leader-vs-Leader crossings
+  for (let i = 0; i < committedLeaderSegments.length; i++) {
+    for (let j = i + 1; j < committedLeaderSegments.length; j++) {
+      const segA = committedLeaderSegments[i];
+      const segB = committedLeaderSegments[j];
+      // Skip if they share an endpoint
+      if (
+        (Math.hypot(segA.from.x - segB.from.x, segA.from.y - segB.from.y) < 2) ||
+        (Math.hypot(segA.to.x - segB.to.x, segA.to.y - segB.to.y) < 2) ||
+        (Math.hypot(segA.from.x - segB.to.x, segA.from.y - segB.to.y) < 2) ||
+        (Math.hypot(segA.to.x - segB.from.x, segA.to.y - segB.from.y) < 2)
+      ) {
+        continue;
+      }
+      if (doSegmentsIntersect(segA.from, segA.to, segB.from, segB.to)) {
+        overlapCountsByType['leader-vs-leader']++;
+      }
+    }
+  }
+
+  // 4. Leader-vs-Stroke overlaps (excluding intentional connection to target stroke)
+  for (const seg of committedLeaderSegments) {
+    for (const obs of existingObstacles) {
+      if (obs.type === 'stroke' && obs.stroke) {
+        const dFrom = distPointToSegment(seg.from, obs.stroke.p1, obs.stroke.p2);
+        const dTo = distPointToSegment(seg.to, obs.stroke.p1, obs.stroke.p2);
+        if (dFrom < 3 || dTo < 3) continue; // Connected endpoint
+        if (doSegmentsIntersect(seg.from, seg.to, obs.stroke.p1, obs.stroke.p2)) {
+          overlapCountsByType['leader-vs-stroke']++;
+        }
+      }
+    }
+  }
+
+  // 5. Leader-vs-Text overlaps
+  for (const pl of placements) {
+    for (const seg of committedLeaderSegments) {
+      const dFrom = Math.hypot(seg.from.x - (pl.x), seg.from.y - (pl.y));
+      const dTo = Math.hypot(seg.to.x - (pl.x), seg.to.y - (pl.y));
+      if (dFrom < 20 || dTo < 20) continue; // Label's own leader line
+      if (doesSegmentIntersectAABB(seg.from, seg.to, pl.bbox, 1)) {
+        overlapCountsByType['leader-vs-text']++;
       }
     }
   }

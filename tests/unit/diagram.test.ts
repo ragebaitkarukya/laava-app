@@ -242,6 +242,52 @@ describe('lenient JSON', () => {
   });
 });
 
+describe('geometry labels', () => {
+  it('keeps labels apart when arrows share a tip, and writes a repeated label at most twice', () => {
+    // The shape of a live failure: a ray diagram whose rays all end at two points, each ray labelled.
+    const { objects, compileIssues } = run([
+      { t: 'card', kind: 'geometry', points: { L: [-6, 0], R: [6, 0], C: [0, 1], D: [0, -1], E: [-0.5, 0.4], P: [2, 1], Q: [-2, 1], S: [2, -1.2] }, shapes: [
+        { id: 'lens', type: 'box', pts: ['C'], w: 0.3, h: 2, text: 'Convex Lens' },
+        { id: 'eye', type: 'box', pts: ['E'], w: 0.3, h: 0.3, text: 'Eye' },
+        { id: 'a1', type: 'arrow', pts: ['C', 'L'], text: 'Parallel ray' },
+        { id: 'a2', type: 'arrow', pts: ['D', 'L'], text: 'Parallel ray' },
+        { id: 'a3', type: 'arrow', pts: ['E', 'L'], text: 'Parallel ray' },
+        { id: 'b1', type: 'arrow', pts: ['C', 'R'], text: 'Parallel ray' },
+        { id: 'b2', type: 'arrow', pts: ['D', 'R'], text: 'Parallel ray' },
+        { id: 'c1', type: 'arrow', pts: ['L', 'P'], text: 'Through focus' },
+        { id: 'c2', type: 'arrow', pts: ['L', 'Q'], text: 'Through focus' },
+        { id: 'c3', type: 'arrow', pts: ['R', 'S'], text: 'Through focus' },
+        { id: 'c4', type: 'arrow', pts: ['E', 'P'], text: 'Through focus' },
+        { id: 'v', type: 'arrow', pts: ['L', 'R'], text: 'v (resultant)' },
+        { id: 'vy', type: 'arrow', pts: ['D', 'R'], text: 'v_y (vertical)' },
+      ] },
+    ]);
+    expect(compileIssues).toEqual([]);
+    expectCleanLayout(objects);
+    const texts = objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text);
+    expect(texts.filter((t) => t === 'Parallel ray').length).toBeLessThanOrEqual(2);
+    expect(texts.filter((t) => t === 'Through focus').length).toBeLessThanOrEqual(2);
+    expect(texts).toContain('v (resultant)');
+    expect(texts).toContain('vy (vertical)');
+  });
+
+  it('draws a curve through three points as the parabola through them', () => {
+    const { objects } = run([
+      { t: 'card', kind: 'geometry', points: { O: [0, 0], H: [5, 2.5], L: [10, 0] }, shapes: [{ id: 'path', type: 'curve', pts: ['O', 'H', 'L'], dashed: true }] },
+    ]);
+    const path = objects.find((o) => o.type === 'path') as Extract<SceneObject, { type: 'path' }>;
+    expect(path.dash).toBe('dashed');
+    const pts = [...path.d.matchAll(/[ML] ([\d.-]+) ([\d.-]+)/g)].map((m) => [+m[1], +m[2]]);
+    const [x0, x1] = [pts[0][0], pts[pts.length - 1][0]];
+    const [yBase, yApex] = [pts[0][1], Math.min(...pts.map((p) => p[1]))];
+    // y = 4h * t(1 - t) for a parabola through (0,0), (1/2, h), (1,0); canvas y grows downward.
+    for (const [x, y] of pts) {
+      const t = (x - x0) / (x1 - x0);
+      expect(yBase - y).toBeCloseTo(4 * (yBase - yApex) * t * (1 - t), 0);
+    }
+  });
+});
+
 describe('illustration regions', () => {
   it('keeps concentric shells concentric and small parts on them, instead of pushing them apart', () => {
     const card = DIAGRAM_CARDS.atom[1] as Parameters<typeof layoutIllustration>[0];

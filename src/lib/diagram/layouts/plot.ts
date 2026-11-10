@@ -10,8 +10,8 @@ import { parse, type MathNode } from 'mathjs';
 import type { z } from 'zod';
 import type { PlotSchema } from '../spec';
 import { Sketch, ROLE, INK, type Pt, type Seg, polyline } from '../sketch';
-import type { Role } from '../../drawing-engine/protocol';
-import { FONT, formatScience, textWidth } from '../text';
+import { FONT, formatScience } from '../text';
+import { LabelPlacer } from '../labels';
 
 type Plot = z.infer<typeof PlotSchema>;
 
@@ -72,34 +72,6 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
   const ticks: number[] = [];
   for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-9; v += step) ticks.push(Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12));
   return ticks;
-}
-
-type Rect = [number, number, number, number];
-type Anchor = 'start' | 'middle' | 'end';
-
-/**
- * Places plot labels so they clear the axes' labels, tick labels and each
- * other: tries each candidate position in order and takes the first free one.
- */
-class LabelPlacer {
-  readonly taken: Rect[] = [];
-  box(text: string, x: number, y: number, px: number, anchor: Anchor, bold = false): Rect {
-    const w = textWidth(text, px, bold);
-    const x0 = anchor === 'start' ? x : anchor === 'middle' ? x - w / 2 : x - w;
-    return [x0 - 2, y - px * 0.85, x0 + w + 2, y + px * 0.3];
-  }
-  reserve(r: Rect): void {
-    this.taken.push(r);
-  }
-  place(sketch: Sketch, part: string, text: string, px: number, candidates: { x: number; y: number; anchor: Anchor }[], role: Role = 'primary'): void {
-    const free = (c: (typeof candidates)[number]) => {
-      const b = this.box(text, c.x, c.y, px, c.anchor);
-      return !this.taken.some((t) => b[0] < t[2] && t[0] < b[2] && b[1] < t[3] && t[1] < b[3]);
-    };
-    const pick = candidates.find(free) ?? candidates[0];
-    this.taken.push(this.box(text, pick.x, pick.y, px, pick.anchor));
-    sketch.text(part, [text], pick.x, pick.y, { px, anchor: pick.anchor, role });
-  }
 }
 
 /** Distinct colours when the model left every series on the same tone. */

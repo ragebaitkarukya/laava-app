@@ -4,6 +4,7 @@ import { brainService } from '../../lib/freellmapi';
 import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings';
 import type { ConversationMode } from '../../lib/assistant-surface';
 import { LaavaComposer, type ComposerAttachment } from './LaavaComposer';
+import { SafeMarkdown } from './SafeMarkdown';
 
 export interface ChatMessage {
   id: string;
@@ -300,19 +301,19 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
               </div>
             )}
             <div
-              className={`max-w-[88%] whitespace-pre-wrap rounded-[var(--laava-radius-card)] px-3.5 py-2.5 text-[14px] leading-[1.5] ${
-                msg.role === 'user' ? 'rounded-br-md bg-[var(--laava-bubble-user)]' : 'rounded-bl-md bg-[var(--laava-bubble-assistant)]'
+              className={`max-w-[88%] rounded-[var(--laava-radius-card)] px-3.5 py-2.5 text-[14px] leading-[1.5] ${
+                msg.role === 'user' ? 'whitespace-pre-wrap rounded-br-md bg-[var(--laava-bubble-user)]' : 'rounded-bl-md bg-[var(--laava-bubble-assistant)]'
               }`}
             >
-              {msg.content}
+              {msg.role === 'assistant' ? <SafeMarkdown text={msg.content} /> : msg.content}
             </div>
           </div>
         ))}
 
         {isStreaming && (
           <div className="flex flex-col items-start">
-            <div className="max-w-[88%] whitespace-pre-wrap rounded-[var(--laava-radius-card)] rounded-bl-md bg-[var(--laava-bubble-assistant)] px-3.5 py-2.5 text-[14px] leading-[1.5]">
-              {streamingDelta || <TypingDots />}
+            <div className="max-w-[88%] rounded-[var(--laava-radius-card)] rounded-bl-md bg-[var(--laava-bubble-assistant)] px-3.5 py-2.5 text-[14px] leading-[1.5]">
+              {streamingDelta ? <SafeMarkdown text={streamingDelta} /> : <TypingDots />}
             </div>
           </div>
         )}

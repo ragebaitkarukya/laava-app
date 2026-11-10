@@ -242,4 +242,19 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'step', show: ['ray1', 'ray2'], say: 'The refracted rays spread apart, so they never meet on the far side.' },
     { t: 'step', show: ['image'], say: 'Traced backward they meet at an upright, magnified, virtual image.' },
   ],
+  neuron: [
+    { t: 'title', text: 'Structure of a neuron' },
+    { t: 'card', kind: 'figure', subject: 'neuron' },
+    { t: 'step', show: ['dendrites', 'soma', 'nucleus'], say: 'Dendrites collect signals and pass them to the cell body, which holds the nucleus.' },
+    { t: 'step', show: ['axon', 'myelin', 'nodes'], say: 'The axon carries the impulse; myelin insulates it, and the signal jumps between the nodes.' },
+    { t: 'step', show: ['terminals'], say: 'Axon terminals release neurotransmitters to the next cell.' },
+  ],
+  heart: [
+    { t: 'title', text: 'Four chambers of the heart' },
+    { t: 'card', kind: 'figure', subject: 'heart' },
+    { t: 'step', show: ['outline', 'vena_cava', 'right_atrium'], say: 'Oxygen-poor blood returns through the vena cava to the right atrium.' },
+    { t: 'step', show: ['valves', 'right_ventricle', 'pulmonary_artery'], say: 'It passes the tricuspid valve; the right ventricle pumps it to the lungs.' },
+    { t: 'step', show: ['pulmonary_veins', 'left_atrium'], say: 'Oxygen-rich blood comes back through the pulmonary veins to the left atrium.' },
+    { t: 'step', show: ['left_ventricle', 'aorta'], say: 'The thick left ventricle pumps it out through the aorta to the body.' },
+  ],
 };

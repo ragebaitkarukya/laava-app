@@ -589,3 +589,25 @@ describe('ray diagrams worked out by the engine', () => {
   });
 });
 
+describe('ready-made figures', () => {
+  it('draws every named part of the neuron and the heart, each with its label', () => {
+    const neuron = run(DIAGRAM_CARDS.neuron);
+    const heart = run(DIAGRAM_CARDS.heart);
+    for (const r of [neuron, heart]) {
+      expect(r.compileIssues).toEqual([]);
+      expectCleanLayout(r.objects);
+    }
+    const texts = (r: typeof neuron) => r.objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text);
+    expect(texts(neuron)).toEqual(expect.arrayContaining(['Dendrites', 'Cell body (soma)', 'Nucleus', 'Axon', 'Myelin sheath', 'Node of Ranvier', 'Axon terminals']));
+    expect(texts(heart)).toEqual(
+      expect.arrayContaining(['Vena cava', 'Right atrium', 'Right ventricle', 'Pulmonary artery', 'Pulmonary veins', 'Left atrium', 'Left ventricle', 'Aorta', 'Tricuspid valve', 'Mitral valve'])
+    );
+  });
+
+  it('lets the lesson rename a part', () => {
+    const { objects } = run([{ t: 'card', kind: 'figure', subject: 'neuron', labels: { soma: 'Soma' } }]);
+    const texts = objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text);
+    expect(texts).toContain('Soma');
+    expect(texts).not.toContain('Cell body (soma)');
+  });
+});

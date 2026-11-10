@@ -160,6 +160,13 @@ export const OpticsSchema = z.object({
   object: z.object({ distance: z.number().positive().max(1e7), height: z.number().positive().max(1e6).optional() }),
 });
 
+/** A ready-made anatomical figure; `labels` overrides a part's label text by part id. */
+export const FigureSchema = z.object({
+  kind: z.literal('figure'),
+  subject: z.enum(['neuron', 'heart']),
+  labels: z.record(z.string().max(24), label(28)).default({}),
+});
+
 export const GLYPHS = ['nucleus', 'mitochondrion', 'er', 'golgi', 'ribosomes', 'vacuole', 'chloroplast', 'vesicle', 'oval', 'circle', 'blob', 'rings', 'stack', 'wave', 'coil'] as const;
 
 /** A labelled figure: parts drawn as recognisable glyphs inside a body, with callout labels. */
@@ -206,6 +213,7 @@ export const CardSchema = z.discriminatedUnion('kind', [
   CircuitSchema,
   AtomSchema,
   OpticsSchema,
+  FigureSchema,
 ]);
 export type Card = z.infer<typeof CardSchema>;
 export type CardKind = Card['kind'];

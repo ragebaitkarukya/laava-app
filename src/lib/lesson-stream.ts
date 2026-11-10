@@ -32,6 +32,7 @@ Pick the ONE kind that shows the idea best:
 - timeline: events in time order
 - geometry: maths figures, vectors, forces on a body, trajectories (real coordinates). Never for the structure of a thing
 - optics: the ray diagram for one mirror or lens (you give focal length and object distance; the app solves for the image and draws the rays)
+- figure: a ready-made accurate drawing of a neuron or the human heart (always use it for those two)
 - reaction: chemical reactions with real molecule structures (SMILES)
 - molecule: the structure of one to three molecules on their own (SMILES). Never draw atoms as circles
 - circuit: electric circuits with standard symbols (battery, resistor, bulb, switch, capacitor, meters), series and parallel
@@ -63,6 +64,7 @@ illustration: {"t":"card","kind":"illustration","body":{"shape":"oval","text":"C
 molecule: {"t":"card","kind":"molecule","molecules":[{"id":"glc","smiles":"OCC1OC(O)C(O)C(O)C1O","name":"Glucose","note":"ring form"}],"notes":[{"id":"n","text":"5 OH groups"}]}
 circuit: {"t":"card","kind":"circuit","current":"I = 2 A","loop":[{"id":"bat","type":"battery","text":"12 V"},{"id":"r1","type":"resistor","text":"R1 = 4 Ω"},{"id":"par","parallel":[{"id":"r2","type":"resistor","text":"R2 = 6 Ω"},{"id":"r3","type":"resistor","text":"R3 = 3 Ω"}]},{"id":"lamp","type":"bulb","text":"Lamp"}]}   loop: components in order from the source; types: battery, resistor, bulb, switch, capacitor, ammeter, voltmeter, led; step ids are the component ids (a parallel block is one id)
 optics: {"t":"card","kind":"optics","element":"concave-mirror","f":2,"object":{"distance":5,"height":1}}   element: concave-mirror, convex-mirror, convex-lens, concave-lens; a magnifying glass or simple microscope is a convex-lens with the object inside f; step ids: axis, object, ray1, ray2, image
+figure: {"t":"card","kind":"figure","subject":"heart"}   subject neuron: step ids dendrites, soma, nucleus, axon, myelin, nodes, terminals; subject heart: step ids outline, vena_cava, right_atrium, right_ventricle, pulmonary_artery, pulmonary_veins, left_atrium, left_ventricle, aorta, valves (reveal in the order blood flows)
 atom: {"t":"card","kind":"atom","symbol":"Na","name":"Sodium","protons":11,"neutrons":12,"shells":[2,8,1]}   step ids: nucleus, shell1, shell2, ...
 reaction: {"t":"card","kind":"reaction","reactants":[{"id":"sa","smiles":"OC(=O)c1ccccc1O","name":"Salicylic acid"}],"products":[{"id":"asp","smiles":"CC(=O)Oc1ccccc1C(=O)O","name":"Aspirin"}],"above":"(CH3CO)2O","below":"H3PO4, heat","notes":[{"id":"n","text":"OH → OCOCH3"},{"id":"bp","text":"+ CH3COOH","tone":"muted"}]}   the arrow's id is "arrow"; SMILES must be valid; show complete reactions (all reactants and products)
 

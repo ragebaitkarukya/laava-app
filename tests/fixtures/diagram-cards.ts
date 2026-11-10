@@ -1,0 +1,109 @@
+/** Realistic drawing-language lessons, one per card kind (shared by unit tests and the e2e gallery). */
+export const DIAGRAM_CARDS: Record<string, object[]> = {
+  flow: [
+    { t: 'title', text: 'Photosynthesis' },
+    { t: 'card', kind: 'flow', dir: 'LR', nodes: [
+      { id: 'light', text: 'Sunlight', tone: 'accent', shape: 'round' },
+      { id: 'lr', text: 'Light reactions (thylakoid)' },
+      { id: 'atp', text: 'ATP + NADPH', tone: 'input' },
+      { id: 'calvin', text: 'Calvin cycle (stroma)' },
+      { id: 'sugar', text: 'C6H12O6', tone: 'output', shape: 'round' },
+      { id: 'o2', text: 'O2 released', tone: 'muted' },
+    ], edges: [
+      { from: 'light', to: 'lr', text: 'photons' }, { from: 'lr', to: 'atp' }, { from: 'atp', to: 'calvin', text: 'energy' },
+      { from: 'calvin', to: 'sugar' }, { from: 'lr', to: 'o2', text: 'splits H2O' },
+    ] },
+    { t: 'step', show: ['light', 'lr'], say: 'Light hits chlorophyll in the thylakoids.' },
+    { t: 'step', show: ['atp', 'o2'], say: 'That makes ATP and NADPH and releases oxygen.' },
+    { t: 'step', show: ['calvin', 'sugar'], say: 'The Calvin cycle uses them to build glucose.' },
+    { t: 'chips', options: ['Calvin cycle', 'C4 plants'] },
+  ],
+  cycle: [
+    { t: 'title', text: 'Water cycle' },
+    { t: 'card', kind: 'cycle', center: 'Sun drives it', nodes: [
+      { id: 'evap', text: 'Evaporation' }, { id: 'cond', text: 'Condensation' }, { id: 'prec', text: 'Precipitation' }, { id: 'coll', text: 'Collection' },
+    ] },
+    { t: 'step', show: ['evap', 'cond'], say: 'Water evaporates and condenses into clouds.' },
+    { t: 'step', show: ['prec', 'coll'], say: 'It falls as rain and collects again.' },
+  ],
+  sequence: [
+    { t: 'title', text: 'TCP three-way handshake' },
+    { t: 'card', kind: 'sequence', actors: [{ id: 'c', text: 'Client' }, { id: 's', text: 'Server' }], messages: [
+      { from: 'c', to: 's', text: 'SYN (seq = x)' }, { from: 's', to: 'c', text: 'SYN-ACK (seq = y, ack = x+1)' }, { from: 'c', to: 's', text: 'ACK (ack = y+1)' },
+    ] },
+    { t: 'step', show: ['c', 's', 'm1'], say: 'The client opens with SYN.' },
+    { t: 'step', show: ['m2'], say: 'The server acknowledges and sends its own SYN.' },
+    { t: 'step', show: ['m3'], say: 'The client acknowledges; the connection is open.' },
+  ],
+  plot: [
+    { t: 'title', text: 'Supply and demand' },
+    { t: 'card', kind: 'plot', x: { label: 'Quantity', min: 0, max: 10 }, y: { label: 'Price', min: 0, max: 10 }, series: [
+      { id: 'd', expr: '9 - 0.8x', text: 'Demand', tone: 'main' }, { id: 's', expr: '1 + 0.8x', text: 'Supply', tone: 'output' },
+    ], marks: [{ id: 'eq', x: 5, y: 5, text: 'Equilibrium' }], guides: [{ id: 'p', y: 5, text: 'P* = 5' }] },
+    { t: 'step', show: ['d'], say: 'Demand falls as price rises.' },
+    { t: 'step', show: ['s'], say: 'Supply rises with price.' },
+    { t: 'step', show: ['eq', 'p'], say: 'They meet at the equilibrium price.' },
+  ],
+  calculus: [
+    { t: 'title', text: 'Area under x^2' },
+    { t: 'card', kind: 'plot', x: { label: 'x', min: -1, max: 3 }, series: [{ id: 'f', expr: 'x^2', text: 'f(x) = x^2' }], area: { series: 'f', from: 0, to: 2, text: '8/3' }, marks: [{ id: 'm', x: 2, series: 'f', text: '(2, 4)' }] },
+    { t: 'step', show: ['f'], say: 'Here is f of x equals x squared.' },
+    { t: 'step', show: ['area', 'm'], say: 'The area from 0 to 2 is eight thirds.' },
+  ],
+  network: [
+    { t: 'title', text: 'A small neural network' },
+    { t: 'card', kind: 'network', layers: [{ id: 'in', text: 'Input', size: 784 }, { id: 'h', text: 'Hidden', size: 4 }, { id: 'out', text: 'Output', size: 10, tone: 'output' }] },
+    { t: 'step', show: ['in'], say: 'Pixels enter the input layer.' },
+    { t: 'step', show: ['h'], say: 'Hidden units combine weighted inputs.' },
+    { t: 'step', show: ['out'], say: 'Outputs score each digit.' },
+  ],
+  compare: [
+    { t: 'title', text: 'Mitosis vs meiosis' },
+    { t: 'card', kind: 'compare', columns: [
+      { id: 'mit', title: 'Mitosis', items: ['1 division', '2 identical diploid cells', 'Growth and repair'] },
+      { id: 'mei', title: 'Meiosis', items: ['2 divisions', '4 different haploid cells', 'Gametes; crossing over adds variation'], tone: 'alt' },
+    ] },
+    { t: 'step', show: ['mit'], say: 'Mitosis copies a cell.' },
+    { t: 'step', show: ['mei'], say: 'Meiosis makes varied gametes.' },
+  ],
+  steps: [
+    { t: 'title', text: 'Solving a quadratic' },
+    { t: 'card', kind: 'steps', items: [
+      { id: 's1', text: 'Write x^2 - 5x + 6 = 0', note: 'standard form' },
+      { id: 's2', text: 'Factor: (x - 2)(x - 3) = 0' },
+      { id: 's3', text: 'So x = 2 or x = 3', note: 'each factor can be zero' },
+    ] },
+    { t: 'step', show: ['s1'], say: 'Start in standard form.' },
+    { t: 'step', show: ['s2', 's3'], say: 'Factor and read off the roots.' },
+  ],
+  timeline: [
+    { t: 'title', text: 'Deep learning milestones' },
+    { t: 'card', kind: 'timeline', events: [
+      { id: 'a', when: '1986', text: 'Backpropagation popularised' }, { id: 'b', when: '2012', text: 'AlexNet wins ImageNet' },
+      { id: 'c', when: '2017', text: 'Transformers: attention is all you need' }, { id: 'd', when: '2022', text: 'Chat models go mainstream' },
+    ] },
+    { t: 'step', show: ['a', 'b'], say: 'Backprop made training deep nets practical.' },
+    { t: 'step', show: ['c', 'd'], say: 'Attention changed language models.' },
+  ],
+  geometry: [
+    { t: 'title', text: 'Pythagoras: 3-4-5' },
+    { t: 'card', kind: 'geometry', points: { A: [0, 0], B: [4, 0], C: [0, 3] }, shapes: [
+      { id: 'tri', type: 'polygon', pts: ['A', 'B', 'C'], fill: true },
+      { id: 'ra', type: 'right', pts: ['B', 'A', 'C'] },
+      { id: 'b', type: 'segment', pts: ['A', 'B'], text: 'b = 4' },
+      { id: 'a', type: 'segment', pts: ['A', 'C'], text: 'a = 3' },
+      { id: 'c', type: 'segment', pts: ['B', 'C'], text: 'c = 5', tone: 'accent' },
+    ] },
+    { t: 'step', show: ['tri', 'ra'], say: 'A right triangle.' },
+    { t: 'step', show: ['a', 'b', 'c'], say: '3 squared plus 4 squared is 5 squared.' },
+  ],
+  reaction: [
+    { t: 'title', text: 'Salicylic acid → aspirin' },
+    { t: 'card', kind: 'reaction', reactants: [{ id: 'sa', smiles: 'OC(=O)c1ccccc1O', name: 'Salicylic acid' }], products: [{ id: 'asp', smiles: 'CC(=O)Oc1ccccc1C(=O)O', name: 'Aspirin' }],
+      above: '(CH3CO)2O', below: 'H3PO4, heat', notes: [{ id: 'n1', text: 'OH → OCOCH3' }, { id: 'n2', text: '+ CH3COOH', tone: 'muted' }] },
+    { t: 'step', show: ['sa'], say: 'Start from salicylic acid.' },
+    { t: 'step', show: ['arrow'], say: 'Acetic anhydride with an acid catalyst.' },
+    { t: 'step', show: ['asp', 'n1', 'n2'], say: 'The hydroxyl becomes an ester: aspirin.' },
+  ],
+};
+

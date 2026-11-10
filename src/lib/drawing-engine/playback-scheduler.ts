@@ -16,8 +16,8 @@ export interface PlaybackItem {
 }
 
 export interface PlaybackFrame<T> {
-  /** The item being drawn at this timestamp, or null when idle. */
-  active: { item: T; progress: number } | null;
+  /** The item being drawn at this timestamp (and how long since it started), or null when idle. */
+  active: { item: T; progress: number; elapsedMs: number } | null;
   /** Items that finished since the previous tick, in order. */
   completed: T[];
 }
@@ -68,8 +68,8 @@ export class PlaybackScheduler<T extends PlaybackItem> {
       const item = this.queue[0];
       const end = this.activeStart + item.durationMs;
       if (t < end) {
-        const raw = Math.max(0, (t - this.activeStart) / item.durationMs);
-        return { active: { item, progress: this.ease(raw) }, completed };
+        const elapsedMs = Math.max(0, t - this.activeStart);
+        return { active: { item, progress: this.ease(elapsedMs / item.durationMs), elapsedMs }, completed };
       }
       completed.push(this.queue.shift()!);
       this.lastEnd = end;

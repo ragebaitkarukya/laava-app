@@ -283,7 +283,8 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
 
     if (active) {
       if (active.item.startedAt === undefined) {
-        active.item.startedAt = now;
+        // The scheduled start, which can fall just before the first frame that shows the item.
+        active.item.startedAt = now - active.elapsedMs;
         if (active.item.group !== activeGroupRef.current) startGroup(active.item.group);
       }
       movePen(drawAt(active.item, active.progress));

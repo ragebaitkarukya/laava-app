@@ -79,9 +79,12 @@ export const GeometrySchema = z.object({
     .array(
       z.object({
         id,
-        type: z.enum(['segment', 'polygon', 'circle', 'arrow', 'angle', 'right']),
+        type: z.enum(['segment', 'polygon', 'circle', 'arrow', 'angle', 'right', 'box']),
         pts: z.array(z.string().max(4)).min(1).max(8),
         r: z.number().positive().optional(),
+        /** box: width and height in the same units as the points (centred on pts[0]). */
+        w: z.number().positive().optional(),
+        h: z.number().positive().optional(),
         text: z.string().max(24).optional(),
         tone: tone.default('main'),
         fill: z.boolean().optional(),

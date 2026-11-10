@@ -3,7 +3,8 @@
  * mathematical units (a 3-4-5 triangle is [0,0],[4,0],[0,3]); this layout
  * scales them uniformly with y pointing up, so proportions and angles are
  * exact. Point names sit outside the figure; side labels sit outside the
- * side they name.
+ * side they name. A `box` is a body (a block, a cart, a mass); arrows that
+ * start at its centre start at its edge instead, as in a force diagram.
  */
 
 import type { z } from 'zod';
@@ -25,6 +26,10 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
   for (const s of card.shapes) {
     const c = card.points[s.pts[0]];
     if (s.type === 'circle' && c && s.r) extents.push([c[0] - s.r, c[1] - s.r], [c[0] + s.r, c[1] + s.r]);
+    if (s.type === 'box' && c) {
+      const [hw, hh] = [(s.w ?? s.r ?? 1) / 2, (s.h ?? s.r ?? 0.7) / 2];
+      extents.push([c[0] - hw, c[1] - hh], [c[0] + hw, c[1] + hh]);
+    }
   }
   const xs = extents.map((p) => p[0]);
   const ys = extents.map((p) => p[1]);
@@ -33,6 +38,19 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
   const P = (p: Pt): Pt => [(p[0] - minX) * k, (maxY - p[1]) * k];
   const at = (name: string): Pt | undefined => (card.points[name] ? P(card.points[name]) : undefined);
   const centroid: Pt = [raw.reduce((s, p) => s + P(p)[0], 0) / raw.length, raw.reduce((s, p) => s + P(p)[1], 0) / raw.length];
+
+  // Bodies, by their centre point: arrows leaving a centre start at the body's edge.
+  const bodies = new Map<string, { hw: number; hh: number }>();
+  for (const s of card.shapes) {
+    if (s.type === 'box' && card.points[s.pts[0]]) bodies.set(s.pts[0], { hw: ((s.w ?? s.r ?? 1) / 2) * k, hh: ((s.h ?? s.r ?? 0.7) / 2) * k });
+  }
+  const leaveBody = (name: string, from: Pt, to: Pt): Pt => {
+    const body = bodies.get(name);
+    if (!body) return from;
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    const t = Math.min(dx ? body.hw / Math.abs(dx) : Infinity, dy ? body.hh / Math.abs(dy) : Infinity);
+    return t < 1 ? [from[0] + dx * t, from[1] + dy * t] : from;
+  };
 
   const labelled = new Set<string>();
   const labelPoints = (partId: string, pts: string[]) => {
@@ -59,8 +77,19 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
       case 'segment':
       case 'arrow': {
         if (ps.length < 2) break;
-        sketch.add(shape.id, { kind: 'path', segs: polyline([ps[0], ps[1]]), role, width: shape.type === 'arrow' ? 2.2 : 2, arrow: shape.type === 'arrow' ? 'end' : 'none', dash: 'solid', fill: false });
-        if (shape.text) sideLabel(sketch, shape.id, ps[0], ps[1], centroid, formatScience(shape.text));
+        const start = shape.type === 'arrow' ? leaveBody(shape.pts[0], ps[0], ps[1]) : ps[0];
+        sketch.add(shape.id, { kind: 'path', segs: polyline([start, ps[1]]), role, width: shape.type === 'arrow' ? 2.4 : 2, arrow: shape.type === 'arrow' ? 'end' : 'none', dash: 'solid', fill: false });
+        if (shape.text) {
+          // A force or velocity is named at its tip; a side is named at its middle.
+          if (shape.type === 'arrow') tipLabel(sketch, shape.id, start, ps[1], formatScience(shape.text));
+          else sideLabel(sketch, shape.id, ps[0], ps[1], centroid, formatScience(shape.text));
+        }
+        break;
+      }
+      case 'box': {
+        const body = bodies.get(shape.pts[0])!;
+        sketch.add(shape.id, { kind: 'rect', x: ps[0][0] - body.hw, y: ps[0][1] - body.hh, w: body.hw * 2, h: body.hh * 2, radius: 6, role, fill: true });
+        if (shape.text) sketch.text(shape.id, [formatScience(shape.text)], ps[0][0], ps[0][1] + 5, { anchor: 'middle' });
         break;
       }
       case 'polygon': {
@@ -104,8 +133,18 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
         break;
       }
     }
-    labelPoints(shape.id, shape.type === 'circle' ? [] : shape.pts);
+    // Point names belong to figures (triangles, angles), not to forces, bodies or circles.
+    if (shape.type === 'segment' || shape.type === 'polygon' || shape.type === 'angle' || shape.type === 'right') labelPoints(shape.id, shape.pts);
   }
+}
+
+/** Label just beyond an arrow's tip, on the side it points to. */
+function tipLabel(sketch: Sketch, partId: string, from: Pt, to: Pt, label: string): void {
+  const u = unit(to, from);
+  const anchor = Math.abs(u[0]) < 0.35 ? 'middle' : u[0] > 0 ? 'start' : 'end';
+  const x = to[0] + u[0] * 10;
+  const y = to[1] + u[1] * 10 + (u[1] > 0.35 ? 14 : u[1] < -0.35 ? -4 : 5);
+  sketch.text(partId, [label], x, y, { anchor, bold: true });
 }
 
 function unit(p: Pt, from: Pt): Pt {

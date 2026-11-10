@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { Minus, X, CornerDownLeft, AlertCircle } from 'lucide-react';
 import { brainService } from '../../lib/freellmapi';
 import { CHAT_ROUTES } from '../../lib/model-routes';
+import { isDesktopShell } from '../../lib/desktop-shell';
 import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings';
 import type { ConversationMode } from '../../lib/assistant-surface';
 import { LaavaComposer } from './LaavaComposer';
@@ -190,8 +191,9 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       routes: CHAT_ROUTES,
       maxTokens: CHAT_MAX_TOKENS,
       userProfile,
-      activeWindow: isVisualQuery ? 'Visual Studio Code / Active Workspace' : undefined,
-      screenContext: isVisualQuery ? 'User requested visual feedback on active workspace.' : undefined,
+      // Stand-in screen description for the browser preview only; on the desktop the real screenshot speaks for itself.
+      activeWindow: isVisualQuery && !isDesktopShell ? 'Visual Studio Code / Active Workspace' : undefined,
+      screenContext: isVisualQuery && !isDesktopShell ? 'User requested visual feedback on active workspace.' : undefined,
       screenSnapshot: ambientScreen,
       signal: abortController.signal,
       callbacks: {

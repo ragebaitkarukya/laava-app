@@ -3,16 +3,15 @@ import { LaavaHeroPreloader } from './components/hero/LaavaHeroPreloader';
 import { LaavaAuthScreen } from './components/auth/LaavaAuthScreen';
 import { SetupLaavaScreen } from './components/setup/SetupLaavaScreen';
 import { DesktopGenieCompanion } from './components/desktop/DesktopGenieCompanion';
-import { SlipPadStandalonePreview } from './components/notepad/SlipPadStandalonePreview';
 
-type AppPhase = 'preloader' | 'auth' | 'setup' | 'mascot' | 'slippad';
+type AppPhase = 'preloader' | 'auth' | 'setup' | 'mascot';
 
 export function App() {
   const [phase, setPhase] = useState<AppPhase>(() => {
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const forced = urlParams.get('phase') as AppPhase;
-      if (forced && ['preloader', 'auth', 'setup', 'mascot', 'slippad'].includes(forced)) {
+      if (forced && ['preloader', 'auth', 'setup', 'mascot'].includes(forced)) {
         return forced;
       }
       if (localStorage.getItem('laava_config') || localStorage.getItem('laava_onboarding_completed') === 'true') {
@@ -81,10 +80,6 @@ export function App() {
           userName={companionConfig.userName}
           userContext={companionConfig.userContext}
         />
-      )}
-
-      {phase === 'slippad' && (
-        <SlipPadStandalonePreview />
       )}
     </div>
   );

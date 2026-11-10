@@ -122,11 +122,19 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     if (focusRequest) textareaRef.current?.focus();
   }, [focusRequest]);
 
-  // Follow new content only while the reader is at the bottom.
+  // Follow new content (messages, streamed text, the job card growing) only while the reader is at the bottom.
+  const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = scrollRef.current;
-    if (el && stickToBottomRef.current) el.scrollTop = el.scrollHeight;
-  }, [messages, streamingDelta, jobCard]);
+    const content = contentRef.current;
+    if (!el || !content) return;
+    const follow = () => {
+      if (stickToBottomRef.current) el.scrollTop = el.scrollHeight;
+    };
+    const ro = new ResizeObserver(follow);
+    ro.observe(content);
+    return () => ro.disconnect();
+  }, []);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -257,8 +265,9 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         onScroll={handleScroll}
         aria-label="Conversation"
         role="region"
-        className={`flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 ${hasMessages ? '' : 'laava-dots'}`}
+        className={`flex flex-1 flex-col overflow-y-auto px-4 py-4 ${hasMessages ? '' : 'laava-dots'}`}
       >
+        <div ref={contentRef} className="flex min-h-full flex-col gap-3">
         {!hasMessages && (
           <div className="my-auto flex flex-col items-center px-2 text-center">
             <h2 className="mb-1 text-[22px] font-semibold tracking-tight">{timeInfo.timeGreeting}</h2>
@@ -316,6 +325,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             <span>{errorNotice}</span>
           </div>
         )}
+        </div>
       </div>
 
       {/* Announce state changes once, not every streamed token. */}

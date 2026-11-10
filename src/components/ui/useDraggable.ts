@@ -55,26 +55,26 @@ function save(key: string, pos: Point): void {
 
 const viewport = (): Size => ({ w: window.innerWidth, h: window.innerHeight });
 
-export function useDraggable(options: { storageKey: string; size: Size; defaultPosition: Point }) {
-  const { storageKey, size, defaultPosition } = options;
+export function useDraggable(options: { storageKey: string; size: Size; defaultPosition: Point; margin?: number }) {
+  const { storageKey, size, defaultPosition, margin = MARGIN } = options;
   const [userPosition, setUserPosition] = useState<Point | null>(() => readSaved(storageKey));
   const elementRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ pointerId: number; dx: number; dy: number; pos: Point } | null>(null);
   const [dragging, setDragging] = useState(false);
 
-  const position = clampPosition(userPosition ?? defaultPosition, size, viewport());
+  const position = clampPosition(userPosition ?? defaultPosition, size, viewport(), margin);
 
   // Re-clamp a remembered position when the window shrinks; never move it otherwise.
   useEffect(() => {
     const onResize = () =>
       setUserPosition((p) => {
         if (!p) return p;
-        const clamped = clampPosition(p, size, viewport());
+        const clamped = clampPosition(p, size, viewport(), margin);
         return clamped.x === p.x && clamped.y === p.y ? p : clamped;
       });
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [size.w, size.h]);
+  }, [size.w, size.h, margin]);
 
   const commit = useCallback(
     (pos: Point) => {
@@ -103,7 +103,7 @@ export function useDraggable(options: { storageKey: string; size: Size; defaultP
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
       const drag = dragRef.current;
       if (!drag || drag.pointerId !== e.pointerId) return;
-      drag.pos = clampPosition({ x: e.clientX - drag.dx, y: e.clientY - drag.dy }, size, viewport());
+      drag.pos = clampPosition({ x: e.clientX - drag.dx, y: e.clientY - drag.dy }, size, viewport(), margin);
       const el = elementRef.current;
       if (el) {
         el.style.left = `${drag.pos.x}px`;
@@ -123,7 +123,7 @@ export function useDraggable(options: { storageKey: string; size: Size; defaultP
       const d = delta[e.key];
       if (!d || e.target !== e.currentTarget) return;
       e.preventDefault();
-      commit(clampPosition({ x: position.x + d.x, y: position.y + d.y }, size, viewport()));
+      commit(clampPosition({ x: position.x + d.x, y: position.y + d.y }, size, viewport(), margin));
     },
   };
 

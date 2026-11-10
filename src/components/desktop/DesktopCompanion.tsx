@@ -53,7 +53,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
   const panel = useDraggable({
     storageKey: 'laava.panel.position',
     size: PANEL_SIZE,
-    defaultPosition: { x: (window.innerWidth - PANEL_SIZE.w) / 2, y: 48 },
+    // Drops down from the top edge of the screen, centred.
+    defaultPosition: { x: (window.innerWidth - PANEL_SIZE.w) / 2, y: 0 },
+    margin: 0,
   });
 
   /** A user asked for the panel: open it and put the cursor in the composer. */
@@ -194,6 +196,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
             onClose={() => dispatch({ type: 'close' })}
             onConversationModeChange={setConversation}
             focusRequest={focusRequest}
+            dockedTop={panel.position.y <= 0.5}
             jobCard={<LessonJobCard lesson={lesson} onShowCard={() => setOpenCards(Array.from({ length: cardCount }, () => true))} />}
             headerHandleProps={{
               ...panel.handleProps,

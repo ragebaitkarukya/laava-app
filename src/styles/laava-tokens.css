@@ -7,7 +7,9 @@
   --laava-panel: #17181b;
   --laava-panel-raised: #202126;
   --laava-bubble-assistant: #292b30;
-  --laava-bubble-user: #34364a;
+  --laava-bubble-user: #a9bdff;
+  --laava-bubble-user-top: #d3ddff;
+  --laava-bubble-user-ink: #12141a;
   --laava-text: #f3f4f6;
   --laava-muted: #a6a9b1;
   --laava-border: rgb(255 255 255 / 9%);
@@ -40,7 +42,9 @@
   --laava-panel: #ffffff;
   --laava-panel-raised: #f4f4f6;
   --laava-bubble-assistant: #f1f1f4;
-  --laava-bubble-user: #e7e8fb;
+  --laava-bubble-user: #a9bdff;
+  --laava-bubble-user-top: #d3ddff;
+  --laava-bubble-user-ink: #12141a;
   --laava-text: #1b1c20;
   --laava-muted: #62656e;
   --laava-border: rgb(0 0 0 / 9%);
@@ -78,6 +82,53 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/*
+ * Chat bubbles with a tail at the bottom corner (assistant: left, user: right).
+ * The tail is the bubble colour, carved by a second shape in the panel colour.
+ */
+.laava-bubble {
+  position: relative;
+}
+.laava-bubble::before,
+.laava-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  height: 16px;
+}
+.laava-bubble-in {
+  background: var(--laava-bubble-assistant);
+  color: var(--laava-text);
+}
+.laava-bubble-in::before {
+  left: -6px;
+  width: 16px;
+  background: var(--laava-bubble-assistant);
+  border-bottom-right-radius: 14px;
+}
+.laava-bubble-in::after {
+  left: -10px;
+  width: 10px;
+  background: var(--laava-panel);
+  border-bottom-right-radius: 10px;
+}
+.laava-bubble-out {
+  background: linear-gradient(180deg, var(--laava-bubble-user-top), var(--laava-bubble-user));
+  color: var(--laava-bubble-user-ink);
+}
+.laava-bubble-out::before {
+  right: -6px;
+  width: 16px;
+  background: var(--laava-bubble-user);
+  border-bottom-left-radius: 14px;
+}
+.laava-bubble-out::after {
+  right: -10px;
+  width: 10px;
+  background: var(--laava-panel);
+  border-bottom-left-radius: 10px;
 }
 
 @keyframes laava-indeterminate {

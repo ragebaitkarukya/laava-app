@@ -29,6 +29,8 @@ interface LaavaCompanionChatProps {
   jobCard?: React.ReactNode;
   /** Changes when the user explicitly opens the panel; the composer takes focus then (and only then). */
   focusRequest?: number;
+  /** The panel sits against the top edge of the screen (drops down from it): square top corners, no top border. */
+  dockedTop?: boolean;
 }
 
 const STARTERS = [
@@ -81,6 +83,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   headerHandleProps,
   jobCard,
   focusRequest,
+  dockedTop = false,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -238,7 +241,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   return (
     <section
       aria-label={companionName}
-      className="laava-surface flex h-full w-full flex-col overflow-hidden rounded-[var(--laava-radius-panel)] border border-[var(--laava-border)] bg-[var(--laava-panel)] shadow-[var(--laava-shadow-panel)]"
+      className={`laava-surface flex h-full w-full flex-col overflow-hidden rounded-[var(--laava-radius-panel)] border border-[var(--laava-border)] bg-[var(--laava-panel)] shadow-[var(--laava-shadow-panel)] ${dockedTop ? 'rounded-t-none border-t-0' : ''}`}
     >
       {/* Header: drag handle + status + collapse / close */}
       <div
@@ -294,7 +297,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
             <div
               className={`max-w-[88%] rounded-[var(--laava-radius-card)] px-3.5 py-2.5 text-[14px] leading-[1.5] ${
-                msg.role === 'user' ? 'whitespace-pre-wrap rounded-br-md bg-[var(--laava-bubble-user)]' : 'rounded-bl-md bg-[var(--laava-bubble-assistant)]'
+                msg.role === 'user' ? 'laava-bubble laava-bubble-out whitespace-pre-wrap' : 'laava-bubble laava-bubble-in'
               }`}
             >
               {msg.role === 'assistant' ? <SafeMarkdown text={msg.content} /> : msg.content}
@@ -304,7 +307,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
         {isStreaming && (
           <div className="flex flex-col items-start">
-            <div className="max-w-[88%] rounded-[var(--laava-radius-card)] rounded-bl-md bg-[var(--laava-bubble-assistant)] px-3.5 py-2.5 text-[14px] leading-[1.5]">
+            <div className={`laava-bubble laava-bubble-in max-w-[88%] rounded-[var(--laava-radius-card)] text-[14px] leading-[1.5] ${streamingDelta ? 'px-3.5 py-2.5' : 'px-3 py-2'}`}>
               {streamingDelta ? <SafeMarkdown text={streamingDelta} /> : <TypingDots />}
             </div>
           </div>

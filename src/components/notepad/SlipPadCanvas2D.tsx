@@ -36,6 +36,8 @@ export interface SlipPadCanvas2DProps {
   onAnimationComplete?: () => void;
   onFrameStats?: (stats: { p50: number; p95: number; p99: number; totalFrames: number }) => void;
   onOpTimings?: (timings: OpTimingMeasurement[]) => void;
+  /** A follow-up chip was clicked: ask about that topic. */
+  onChip?: (topic: string) => void;
 }
 
 interface DrawItemBase {
@@ -176,6 +178,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
   onAnimationComplete,
   onFrameStats,
   onOpTimings,
+  onChip,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const layersRef = useRef<SVGGElement | null>(null);
@@ -467,7 +470,9 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
             <button
               key={idx}
               type="button"
-              className="inline-flex items-center rounded-full border border-[var(--laava-paper-border)] bg-white px-3 py-1 text-[12px] font-medium text-[var(--laava-ink)] transition-colors duration-150 hover:border-[var(--laava-paper-accent)]"
+              title={`Ask about ${chip}`}
+              onClick={() => onChip?.(chip)}
+              className="inline-flex shrink-0 items-center rounded-full border border-[var(--laava-paper-border)] bg-white px-3 py-1 text-[12px] font-medium text-[var(--laava-ink)] transition-[border-color,transform] duration-150 hover:border-[var(--laava-paper-accent)] active:scale-[0.97]"
             >
               {chip}
             </button>

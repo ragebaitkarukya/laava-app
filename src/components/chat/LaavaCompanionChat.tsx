@@ -30,6 +30,8 @@ interface LaavaCompanionChatProps {
   jobCard?: React.ReactNode;
   /** Changes when the user explicitly opens the panel; the composer takes focus then (and only then). */
   focusRequest?: number;
+  /** A message to send on the user's behalf (a follow-up chip on a card); a new id sends it once. */
+  askRequest?: { id: number; text: string };
   /** The panel sits against the top edge of the screen (drops down from it): square top corners, no top border. */
   dockedTop?: boolean;
 }
@@ -84,6 +86,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   headerHandleProps,
   jobCard,
   focusRequest,
+  askRequest,
   dockedTop = false,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -147,7 +150,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     if (el) stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD;
   };
 
-  const sendMessage = async (text: string) => {
+  const sendMessage = async (text: string, base: ChatMessage[] = messages) => {
     if (!text.trim()) return;
     setErrorNotice(null);
     stickToBottomRef.current = true;
@@ -158,7 +161,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       content: text,
       timestamp: Date.now(),
     };
-    const newHistory = [...messages, userMsg];
+    const newHistory = [...base, userMsg];
     setMessages(newHistory);
     setIsStreaming(true);
     setStreamingDelta('');
@@ -229,6 +232,23 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: partial, timestamp: Date.now() }]);
     }
   }, []);
+
+  // A follow-up chip: send it as the user's next message. A reply still streaming is
+  // stopped first and what it had said is kept, exactly as the stop button does.
+  const lastAskRef = useRef(0);
+  useEffect(() => {
+    if (!askRequest || askRequest.id === lastAskRef.current) return;
+    lastAskRef.current = askRequest.id;
+    let base = messages;
+    if (abortControllerRef.current && isStreaming) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      const partial = streamedTextRef.current;
+      if (partial) base = [...messages, { id: `assistant-${Date.now()}`, role: 'assistant', content: partial, timestamp: Date.now() }];
+    }
+    void sendMessage(askRequest.text, base);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires once per request id, with the conversation as it is then
+  }, [askRequest]);
 
   const hasMessages = messages.length > 0 || isStreaming;
   const statusText = {

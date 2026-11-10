@@ -111,6 +111,15 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
       }
     });
   }, [lesson]);
+  // A follow-up chip on a card: bring the chat forward and ask about that topic there.
+  const [askRequest, setAskRequest] = useState<{ id: number; text: string } | undefined>();
+  const askInChat = useCallback(
+    (text: string) => {
+      openPanel();
+      setAskRequest((prev) => ({ id: (prev?.id ?? 0) + 1, text }));
+    },
+    [openPanel]
+  );
   const startLesson = useCallback((history: Parameters<LessonController['start']>[0]) => lesson.start(history), [lesson]);
 
   const handleToggleSlipPad = useCallback(() => {
@@ -171,6 +180,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
               lesson={lesson}
               cardIndex={i}
               cardCount={cardCount}
+              onAsk={askInChat}
               onClose={() => setCardOpen(i, false)}
             />
           </div>
@@ -196,6 +206,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({
             onClose={() => dispatch({ type: 'close' })}
             onConversationModeChange={setConversation}
             focusRequest={focusRequest}
+            askRequest={askRequest}
             dockedTop={panel.position.y <= 0.5}
             jobCard={<LessonJobCard lesson={lesson} onShowCard={() => setOpenCards(Array.from({ length: cardCount }, () => true))} />}
             headerHandleProps={{

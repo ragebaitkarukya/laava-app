@@ -28,6 +28,8 @@ export interface LaavaSlipPadProps {
   /** How many cards the lesson has, for default placement side by side. */
   cardCount?: number;
   title?: string;
+  /** A follow-up chip on the card was clicked. */
+  onAsk?: (topic: string) => void;
   onClose: () => void;
 }
 
@@ -54,6 +56,7 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
   cardIndex = 0,
   cardCount = 1,
   title,
+  onAsk,
   onClose,
 }) => {
   const lessonCard = useLesson(lesson).cards[cardIndex];
@@ -220,6 +223,7 @@ ${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
             <SlipPadCanvas2D
               events={events}
               autoPlay={true}
+              onChip={onAsk}
             />
           ) : content ? (
             /* Dynamic Note & Diagram Canvas (benzene, math, physics, code, etc.) */

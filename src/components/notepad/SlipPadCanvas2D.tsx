@@ -33,7 +33,6 @@ export interface SlipPadCanvas2DProps {
   events: readonly SlipPadEvent[];
   autoPlay?: boolean;
   penStyle?: PenStyle;
-  debugShowBeat?: boolean;
   onAnimationComplete?: () => void;
   onFrameStats?: (stats: { p50: number; p95: number; p99: number; totalFrames: number }) => void;
   onOpTimings?: (timings: OpTimingMeasurement[]) => void;
@@ -172,7 +171,6 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
   events,
   autoPlay = true,
   penStyle = SLIPPAD_CONFIG.pen.style,
-  debugShowBeat = false,
   onAnimationComplete,
   onFrameStats,
   onOpTimings,
@@ -383,28 +381,10 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
 
   return (
     <div
-      className={`relative flex flex-col rounded-xl border border-[#E2DEC9] bg-[#FDFBF7] shadow-[0_4px_20px_rgba(0,0,0,0.06)] overflow-hidden font-body select-none transition-opacity duration-150 ${shellMounted ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
-      style={{
-        width: '640px',
-        maxWidth: '100%',
-        minHeight: '380px',
-      }}
+      className={`relative flex h-full w-full flex-col overflow-hidden select-none transition-opacity duration-150 ${shellMounted ? 'opacity-100' : 'opacity-0'}`}
     >
-      {/* 1. Title Bar (Section 6: Height 24px, subtle neutral paper header) */}
-      <div className="flex h-6 items-center justify-between px-4 border-b border-[#E2DEC9]/60 bg-[#F7F5EC] text-[11px] font-sans tracking-wide text-slate-500">
-        <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-blue-500/80 inline-block" />
-          <span>{scene.title || 'neural network'}</span>
-        </div>
-        {debugShowBeat && (
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] text-slate-400 font-mono">Beat</span>
-          </div>
-        )}
-      </div>
-
       {/* 2. Main SVG Canvas Area */}
-      <div className="relative flex-1 p-4 overflow-hidden bg-[#FDFBF7]">
+      <div className="relative flex-1 overflow-hidden p-4">
         {/* Subtle Notebook Grid Background */}
         <div
           className="absolute inset-0 pointer-events-none opacity-30"
@@ -425,6 +405,8 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
 
         <svg
           ref={svgRef}
+          role="img"
+          aria-label={scene.title ? `Sketch: ${scene.title}. The narration below describes each step.` : 'Sketch'}
           viewBox={`0 0 ${SLIPPAD_CONFIG.canvas.w} ${SLIPPAD_CONFIG.canvas.h}`}
           className="w-full h-auto block select-none pointer-events-auto"
           style={{ maxHeight: '340px' }}
@@ -469,18 +451,18 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
       {/* 3. Bottom Captions Bar (Section 5): text set by the loop as each group starts */}
       <div
         ref={captionRef}
-        className="px-4 py-2 border-t border-[#E2DEC9]/60 bg-[#FDFBF7] text-xs font-serif text-slate-700 italic leading-snug"
+        className="border-t border-[var(--laava-paper-border)] px-4 py-2 text-[13px] leading-snug text-[var(--laava-ink-muted)]"
         style={{ display: 'none' }}
       />
 
       {/* 4. Follow-up Topic Chips (Section 6) */}
       {scene.chips.length > 0 && (
-        <div className="flex flex-wrap gap-2 px-4 py-2.5 bg-[#F7F3E9] border-t border-[#E2DEC9]/40">
+        <div className="flex flex-wrap gap-2 border-t border-[var(--laava-paper-border)] px-4 py-2.5">
           {scene.chips.map((chip, idx) => (
             <button
               key={idx}
               type="button"
-              className="inline-flex items-center px-3 py-1 rounded-full bg-white border border-[#D5CEB8] text-[11px] font-medium text-slate-700 shadow-xs hover:bg-neutral-50 transition-colors"
+              className="inline-flex items-center rounded-full border border-[var(--laava-paper-border)] bg-white px-3 py-1 text-[12px] font-medium text-[var(--laava-ink)] transition-colors duration-150 hover:border-[var(--laava-paper-accent)]"
             >
               {chip}
             </button>

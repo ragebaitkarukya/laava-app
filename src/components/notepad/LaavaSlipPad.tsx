@@ -6,10 +6,13 @@ import { SlipPadCanvas2D } from './SlipPadCanvas2D';
 import { GlassRevealLaava } from '../ui/liquid-glass-logo-reveal';
 import type { LessonController } from '../../lib/lesson-controller';
 import { useLesson } from './useLesson';
-import { RotateCcw, Copy, Check, Pin, X } from 'lucide-react';
+import { RotateCcw, Copy, Check, X, GripVertical } from 'lucide-react';
 import { useDraggable } from '../ui/useDraggable';
 
 const PAD_SIZE = { w: 680, h: 520 };
+
+const paperButton =
+  'flex size-8 items-center justify-center rounded-full transition-colors duration-150 hover:bg-black/5 hover:text-[var(--laava-ink)] disabled:opacity-40';
 
 export interface LaavaSlipPadProps {
   visible: boolean;
@@ -20,7 +23,6 @@ export interface LaavaSlipPadProps {
   lesson: LessonController;
   title?: string;
   onClose: () => void;
-  onPinChange?: (pinned: boolean) => void;
 }
 
 export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
@@ -31,12 +33,10 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
   lesson,
   title,
   onClose,
-  onPinChange,
 }) => {
   const events = useLesson(lesson).events ?? undefined;
   const [content, setContent] = useState<SlipPadContent | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [isPinned, setIsPinned] = useState(false);
   const [copied, setCopied] = useState(false);
   const activeReqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -111,28 +111,21 @@ ${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleTogglePin = () => {
-    const next = !isPinned;
-    setIsPinned(next);
-    onPinChange?.(next);
-  };
-
 
   const displayTitle =
     title ||
     content?.title ||
     prompt ||
     (events ? events.find((e) => e.t === 'scene.begin')?.title : null) ||
-    'neural network';
+    'SlipPad';
 
   return (
     <div
       ref={drag.elementRef}
-      className={`fixed z-50 transition-[opacity,transform] duration-200 ease-out select-none ${
-        visible
-          ? 'opacity-100 scale-100 pointer-events-auto translate-y-0'
-          : 'opacity-0 scale-[0.98] pointer-events-none translate-y-2'
+      className={`fixed z-50 select-none transition-[opacity,transform,visibility] duration-200 ease-[var(--laava-ease-out)] ${
+        visible ? 'visible translate-y-0 scale-100 opacity-100' : 'invisible translate-y-2 scale-[0.98] opacity-0'
       }`}
+      aria-hidden={!visible}
       style={{
         left: `${drag.position.x}px`,
         top: `${drag.position.y}px`,
@@ -141,70 +134,46 @@ ${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
       }}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* ── Exact Reference Storyboard Card Shell (12px radius, clean chrome, static shadow) ── */}
-      <div className="relative w-full h-full rounded-xl bg-white border border-black/10 shadow-[0_16px_48px_rgba(0,0,0,0.12),0_4px_16px_rgba(0,0,0,0.04)] flex flex-col overflow-hidden">
-        {/* Top Window Bar (Chrome) */}
+      {/* Paper card: title bar (drag handle) + drawing */}
+      <div className="laava-surface relative flex h-full w-full flex-col overflow-hidden rounded-[var(--laava-radius-paper)] border border-[var(--laava-paper-border)] bg-[var(--laava-paper)] text-[var(--laava-ink)] shadow-[var(--laava-shadow-paper)]">
         <div
           {...drag.handleProps}
           tabIndex={0}
           role="group"
           aria-label="SlipPad title bar. Drag, or use arrow keys, to move the card."
-          className={`h-9 px-3.5 flex items-center justify-between border-b border-black/[0.06] bg-[#FAFAFA] select-none shrink-0 touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#6957D9] ${drag.dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+          className={`flex h-11 shrink-0 select-none items-center gap-2 border-b border-[var(--laava-paper-border)] pl-3 pr-1.5 touch-none ${drag.dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         >
-          {/* Left: Window Controls */}
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={onClose}
-              title="Close SlipPad (Esc)"
-              className="w-3 h-3 rounded-full bg-[#FF5F56] border border-[#E0443E] hover:opacity-80 transition cursor-pointer flex items-center justify-center group"
-            >
-              <X className="w-2 h-2 text-black/60 opacity-0 group-hover:opacity-100 transition" />
-            </button>
-            <div className="w-3 h-3 rounded-full bg-[#FFBD2E] border border-[#DEA123]" />
-            <div className="w-3 h-3 rounded-full bg-[#27C93F] border border-[#1AAB29]" />
-          </div>
+          <GripVertical className="size-4 shrink-0 text-[var(--laava-ink-muted)]" aria-hidden />
+          <span className="truncate text-[13px] font-medium">{displayTitle}</span>
 
-          {/* Center: Subtle Title */}
-          <span className="text-xs font-sans text-neutral-400 font-medium tracking-wide capitalize truncate max-w-[360px]">
-            {displayTitle}
-          </span>
-
-          {/* Right: Actions (Redraw, Copy Markdown, Pin) */}
-          <div className="flex items-center gap-1 text-neutral-500">
-            <button
-              onClick={handleRegenerate}
-              disabled={isGenerating}
-              title="Redraw Notes & Diagram"
-              className="p-1 rounded hover:bg-black/5 hover:text-black transition cursor-pointer disabled:opacity-30"
-            >
-              <RotateCcw className={`w-3 h-3 ${isGenerating ? 'animate-spin' : ''}`} />
-            </button>
-
-            <button
-              onClick={handleCopyMarkdown}
-              disabled={!content}
-              title="Copy as Markdown"
-              className="p-1 rounded hover:bg-black/5 hover:text-black transition cursor-pointer disabled:opacity-30"
-            >
-              {copied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-            </button>
-
-            <button
-              onClick={handleTogglePin}
-              title={isPinned ? 'Unpin from screen' : 'Pin to screen'}
-              className={`p-1 rounded transition cursor-pointer ${
-                isPinned ? 'bg-black text-white' : 'hover:bg-black/5 hover:text-black'
-              }`}
-            >
-              <Pin className="w-3 h-3" />
+          <div className="ml-auto flex items-center gap-0.5 text-[var(--laava-ink-muted)]">
+            {(events || content) && (
+              <button
+                type="button"
+                onClick={events ? () => lesson.retry() : handleRegenerate}
+                disabled={isGenerating}
+                aria-label="Redraw"
+                title="Redraw"
+                className={paperButton}
+              >
+                <RotateCcw className={`size-4 ${isGenerating ? 'animate-spin' : ''}`} />
+              </button>
+            )}
+            {content && !events && (
+              <button type="button" onClick={handleCopyMarkdown} aria-label="Copy notes as Markdown" title="Copy as Markdown" className={paperButton}>
+                {copied ? <Check className="size-4 text-[var(--laava-paper-accent)]" /> : <Copy className="size-4" />}
+              </button>
+            )}
+            <button type="button" onClick={onClose} aria-label="Close card (Esc)" title="Close (Esc)" className={paperButton}>
+              <X className="size-4" />
             </button>
           </div>
         </div>
 
         {/* ── Card Content Body: Dynamic Notes & Drawing ── */}
-        <div className="flex-1 w-full h-full overflow-hidden relative bg-white flex flex-col">
+        <div className="relative flex h-full w-full flex-1 flex-col overflow-hidden">
           {isGenerating ? (
-            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center select-none bg-white">
+            <div className="flex h-full w-full select-none flex-col items-center justify-center p-6 text-center">
               <div className="w-36 h-36 flex items-center justify-center overflow-hidden relative">
                 <GlassRevealLaava
                   className="w-full h-full"

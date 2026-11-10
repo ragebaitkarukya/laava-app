@@ -165,6 +165,10 @@ describe('diagram text', () => {
     ['CO2 and O2', 'CO₂ and O₂'],
     ['F = m*a', 'F = m·a'],
     ['2*x^(2-1)', '2·x⁽²⁻¹⁾'],
+    ['v_x (constant)', 'vₓ (constant)'],
+    ['a_0 and x_i', 'a₀ and xᵢ'],
+    ['user_id and max_depth', 'user_id and max_depth'],
+    ['F_g and v_y', 'Fg and vy'],
   ])('formatScience(%s) = %s', (input, output) => {
     expect(formatScience(input)).toBe(output);
   });

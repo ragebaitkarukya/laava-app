@@ -14,6 +14,7 @@ export const FONT = {
 } as const;
 
 const SUB: Record<string, string> = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' };
+const SUB_LETTER: Record<string, string> = { a: 'ₐ', e: 'ₑ', h: 'ₕ', i: 'ᵢ', j: 'ⱼ', k: 'ₖ', l: 'ₗ', m: 'ₘ', n: 'ₙ', o: 'ₒ', p: 'ₚ', r: 'ᵣ', s: 'ₛ', t: 'ₜ', u: 'ᵤ', v: 'ᵥ', x: 'ₓ' };
 const SUP: Record<string, string> = {
   '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
   '+': '⁺', '-': '⁻', '−': '⁻', n: 'ⁿ', i: 'ⁱ', x: 'ˣ', '(': '⁽', ')': '⁾',
@@ -29,7 +30,13 @@ const FORMULA = /^(?:\(?[A-Z][a-z]?\d*\)?\d*)+[+−-]?$/;
  *   - a trailing + or - on a formula becomes a charge: H3O+ -> H₃O⁺
  */
 export function formatScience(input: string): string {
-  const withSup = input.replace(/\^(\([^)]*\)|[-−+]?[0-9a-z]+)/g, (whole, exp: string) => {
+  // A one- or two-letter symbol with a short subscript: v_x -> vₓ, a_0 -> a₀; where Unicode has no
+  // subscript form (y, g) the underscore is dropped, as it would be in handwriting: v_y -> vy.
+  const withSub = input.replace(/(?<![A-Za-z])([A-Za-z]{1,2})_(\{[^}]*\}|[0-9a-z]{1,3})(?![A-Za-z0-9_])/g, (_whole, base: string, sub: string) => {
+    const mapped = [...sub.replace(/[{}]/g, '')].map((c) => SUB_LETTER[c] ?? SUB[c]);
+    return base + (mapped.length && mapped.every(Boolean) ? mapped.join('') : sub.replace(/[{}]/g, ''));
+  });
+  const withSup = withSub.replace(/\^(\([^)]*\)|[-−+]?[0-9a-z]+)/g, (whole, exp: string) => {
     const mapped = [...exp].map((c) => SUP[c]);
     return mapped.every(Boolean) ? mapped.join('') : whole;
   });
@@ -53,7 +60,7 @@ function charEm(c: string): number {
   if (/[mwMW]/.test(c)) return 0.72;
   if (/[A-Z]/.test(c)) return 0.56;
   if (/[0-9]/.test(c)) return 0.48;
-  if (/[₀-₉⁰-⁹⁺⁻ⁿⁱˣ]/.test(c)) return 0.34;
+  if (/[₀-₉⁰-⁹⁺⁻ⁿⁱˣₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]/.test(c)) return 0.34;
   if (/[→⇌≈±×÷∑∫√∞≤≥]/.test(c)) return 0.7;
   return 0.46;
 }

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { REFERENCE_NEURAL_NET_EVENTS } from '../fixtures/reference_neural_net.events.ts';
-import { installModelReplay } from './helpers/model-replay.ts';
+import { installModelReplay, askInChat } from './helpers/model-replay.ts';
 
 /**
  * Drives the real companion: the user asks a question in the chat, the lesson
@@ -37,10 +37,7 @@ test('a chat question streams a lesson into the SlipPad card group by group', as
   await page.goto('/?phase=mascot');
   await page.addScriptTag({ content: GEOMETRY_OF });
 
-  await page.keyboard.press('Alt+Space');
-  const prompt = page.getByRole('textbox', { name: 'Prompt' }).filter({ visible: true });
-  await prompt.fill('How does a neural network classify an input?');
-  await prompt.press('Enter');
+  await askInChat(page, 'How does a neural network classify an input?');
 
   // 1. The card opens with the first committed group while the lesson is still streaming.
   await page.waitForSelector('svg g[data-group]');

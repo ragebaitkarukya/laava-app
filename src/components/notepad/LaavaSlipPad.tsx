@@ -7,6 +7,9 @@ import { GlassRevealLaava } from '../ui/liquid-glass-logo-reveal';
 import type { LessonController } from '../../lib/lesson-controller';
 import { useLesson } from './useLesson';
 import { RotateCcw, Copy, Check, Pin, X } from 'lucide-react';
+import { useDraggable } from '../ui/useDraggable';
+
+const PAD_SIZE = { w: 680, h: 520 };
 
 export interface LaavaSlipPadProps {
   visible: boolean;
@@ -72,6 +75,14 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
     };
   }, [visible, prompt, events, screenContext]);
 
+  const { w: padWidth, h: padHeight } = PAD_SIZE;
+  // Default: the side of the screen away from the mascot, vertically centred.
+  const defaultPosition = {
+    x: dockPosition.x > window.innerWidth / 2 ? 32 : window.innerWidth - padWidth - 32,
+    y: (window.innerHeight - padHeight) / 2,
+  };
+  const drag = useDraggable({ storageKey: 'laava.slippad.position', size: PAD_SIZE, defaultPosition });
+
   if (!visible && !content) return null;
 
   const handleRegenerate = async () => {
@@ -106,14 +117,6 @@ ${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
     onPinChange?.(next);
   };
 
-  // Card shell dimensions matching reference storyboard
-  const padWidth = 680;
-  const padHeight = 520;
-  const screenW = typeof window !== 'undefined' ? window.innerWidth : 1440;
-  const screenH = typeof window !== 'undefined' ? window.innerHeight : 900;
-
-  const targetX = Math.max(24, Math.min(screenW - padWidth - 24, dockPosition.x > screenW / 2 ? 32 : screenW - padWidth - 32));
-  const targetY = Math.max(24, Math.min(screenH - padHeight - 24, (screenH - padHeight) / 2));
 
   const displayTitle =
     title ||
@@ -124,14 +127,15 @@ ${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
 
   return (
     <div
-      className={`fixed z-50 transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] select-none ${
+      ref={drag.elementRef}
+      className={`fixed z-50 transition-[opacity,transform] duration-200 ease-out select-none ${
         visible
           ? 'opacity-100 scale-100 pointer-events-auto translate-y-0'
-          : 'opacity-0 scale-95 pointer-events-none translate-y-4'
+          : 'opacity-0 scale-[0.98] pointer-events-none translate-y-2'
       }`}
       style={{
-        left: `${targetX}px`,
-        top: `${targetY}px`,
+        left: `${drag.position.x}px`,
+        top: `${drag.position.y}px`,
         width: `${padWidth}px`,
         height: `${padHeight}px`,
       }}
@@ -140,7 +144,13 @@ ${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
       {/* ── Exact Reference Storyboard Card Shell (12px radius, clean chrome, static shadow) ── */}
       <div className="relative w-full h-full rounded-xl bg-white border border-black/10 shadow-[0_16px_48px_rgba(0,0,0,0.12),0_4px_16px_rgba(0,0,0,0.04)] flex flex-col overflow-hidden">
         {/* Top Window Bar (Chrome) */}
-        <div className="h-9 px-3.5 flex items-center justify-between border-b border-black/[0.06] bg-[#FAFAFA] select-none shrink-0">
+        <div
+          {...drag.handleProps}
+          tabIndex={0}
+          role="group"
+          aria-label="SlipPad title bar. Drag, or use arrow keys, to move the card."
+          className={`h-9 px-3.5 flex items-center justify-between border-b border-black/[0.06] bg-[#FAFAFA] select-none shrink-0 touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#6957D9] ${drag.dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        >
           {/* Left: Window Controls */}
           <div className="flex items-center gap-1.5">
             <button

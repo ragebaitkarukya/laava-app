@@ -55,3 +55,15 @@ export async function installModelReplay(page: Page, replay: ModelReplay): Promi
     };
   }, replay);
 }
+
+/** Opens the companion chat with its shortcut (retrying until the app has mounted) and sends a question. */
+export async function askInChat(page: Page, question: string): Promise<void> {
+  const { expect } = await import('@playwright/test');
+  const prompt = page.getByRole('textbox', { name: 'Prompt' }).filter({ visible: true });
+  await expect(async () => {
+    if (!(await prompt.isVisible())) await page.keyboard.press('Alt+Space');
+    await expect(prompt).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
+  await prompt.fill(question);
+  await prompt.press('Enter');
+}

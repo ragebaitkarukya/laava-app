@@ -80,12 +80,12 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
         className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-[transform,background-color] duration-150 active:scale-95 ${
           listening
             ? 'bg-[var(--laava-status-error)] text-[var(--laava-accent-ink)]'
-            : 'bg-[linear-gradient(180deg,var(--laava-orb-top),var(--laava-orb))] text-[var(--laava-bubble-user-ink)] shadow-[0_0_18px_rgb(169_189_255/35%)]'
+            : 'bg-[var(--laava-accent)] text-[var(--laava-accent-ink)]'
         }`}
       >
         {listening ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}
       </button>
-      <div className="flex min-w-0 flex-1 items-end gap-1 rounded-[24px] border border-[var(--laava-border-strong)] bg-[var(--laava-panel-raised)] p-1.5 focus-within:border-[var(--laava-accent)] focus-within:shadow-[0_0_0_3px_rgb(169_184_255/18%)] transition-[border-color,box-shadow] duration-150">
+      <div className="flex min-w-0 flex-1 items-end gap-1 rounded-[24px] border border-[var(--laava-border-strong)] bg-[var(--laava-panel-raised)] p-1.5 transition-[border-color] duration-150 focus-within:border-[var(--laava-muted)]">
         <textarea
           ref={setRefs}
           rows={1}
@@ -130,7 +130,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
       {listening && (
         <p className="flex items-center gap-1.5 px-2 text-xs text-[var(--laava-text)]" aria-live="polite">
           <span className="size-2 rounded-full bg-[var(--laava-status-error)]" aria-hidden />
-          Listening. Press the stop button when you're done.
+          Listening. Press stop when you're done.
         </p>
       )}
     </div>

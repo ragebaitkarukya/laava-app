@@ -1,9 +1,8 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { CornerDownLeft, AlertCircle } from 'lucide-react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { AlertCircle } from 'lucide-react';
 import { brainService } from '../../lib/freellmapi';
 import { CHAT_ROUTES } from '../../lib/model-routes';
 import { isDesktopShell } from '../../lib/desktop-shell';
-import { getTimePeriodInfo, fetchAutonomousGreeting } from '../../lib/greetings';
 import type { ConversationMode } from '../../lib/assistant-surface';
 import type { AgentHub } from '../../lib/agents/agent-hub';
 import { mayBeTask } from '../../lib/agents/integrations';
@@ -39,10 +38,6 @@ interface LaavaCompanionChatProps {
   askRequest?: { id: number; text: string };
 }
 
-/** One of each kind of thing AskLaava does: act on the PC, work with files, explain with a drawing, look at the screen. */
-const STARTERS = ['Open Calculator', 'Make a folder called Ideas on my Desktop', 'Explain how a neuron fires', 'What do you see on my screen?'];
-
-/** Replies are meant to be short (see the persona); this caps a runaway answer and stays inside free-tier output limits. */
 const CHAT_MAX_TOKENS = 500;
 
 /** Within this many px of the bottom counts as "following the conversation". */
@@ -87,20 +82,6 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const streamedTextRef = useRef('');
-
-  // Greeting for the empty state, generated once per conversation.
-  const resolvedUserName = userProfile?.name?.trim() || 'GC';
-  const timeInfo = useMemo(() => getTimePeriodInfo(resolvedUserName), [resolvedUserName]);
-  const [greetingSubtitle, setGreetingSubtitle] = useState(timeInfo.defaultThought);
-  useEffect(() => {
-    let cancelled = false;
-    fetchAutonomousGreeting(resolvedUserName).then((thought) => {
-      if (!cancelled && thought) setGreetingSubtitle(thought);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [resolvedUserName]);
 
   const mode: ConversationMode = listening
     ? 'listening'
@@ -270,22 +251,9 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       >
         <div ref={contentRef} className="flex min-h-full shrink-0 flex-col gap-3">
         {!hasMessages && (
-          <div className="my-auto flex flex-col items-center px-2 text-center">
-            <h2 className="mb-1 text-[22px] font-semibold tracking-tight">{timeInfo.timeGreeting}</h2>
-            <p className="mb-5 text-[14px] leading-relaxed text-[var(--laava-muted)]">{greetingSubtitle}</p>
-            <div className="grid w-full grid-cols-1 gap-2 text-left">
-              {STARTERS.map((starter) => (
-                <button
-                  key={starter}
-                  type="button"
-                  onClick={() => void sendMessage(starter)}
-                  className="group flex items-center justify-between rounded-[var(--laava-radius-card)] border border-[var(--laava-border)] bg-[var(--laava-panel-raised)] px-3 py-2.5 text-[13px] text-[var(--laava-text)] transition-colors duration-150 hover:border-[var(--laava-border-strong)]"
-                >
-                  <span>{starter}</span>
-                  <CornerDownLeft className="size-3.5 text-[var(--laava-muted)] opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
-                </button>
-              ))}
-            </div>
+          <div className="my-auto px-6 text-center">
+            <h2 className="text-[17px] font-semibold tracking-tight">Say hi.</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-[var(--laava-muted)]">Type or talk. Everything you ask stays here.</p>
           </div>
         )}
 
@@ -319,7 +287,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
         {agentsBusy && (
           <p role="status" className="rounded-[var(--laava-radius-card)] border border-[var(--laava-border)] px-3 py-2 text-[12px] leading-[1.45] text-[var(--laava-status-warning)]">
-            Agents are busy right now (the free model service hit its limit), so this was answered as a normal message. If you wanted something done, ask again in a minute.
+            Too many requests just now, so I only answered. If you wanted something done, ask again in a minute.
           </p>
         )}
 
@@ -348,7 +316,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           placeholder={`${companionName}…`}
           onListeningChange={setListening}
         />
-        <p className="pt-1.5 text-center text-[11px] text-[var(--laava-muted)]">{companionName} is AI and can make mistakes.</p>
+        <p className="pt-1.5 text-center text-[11px] text-[var(--laava-muted)]">{companionName} can be wrong. Check anything that matters.</p>
       </div>
     </section>
   );

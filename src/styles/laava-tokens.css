@@ -1,28 +1,28 @@
 /*
- * AskLaava surface tokens (Laava defaults, tuned for this app; not measured from any other product).
- * Dark is the default for the floating assistant; [data-laava-theme="light"] gives a light variant.
+ * AskLaava surface tokens. Two colours carry everything: black, and a warm
+ * off-white (paper, not screen white) for text and for the things you press.
+ * Green means a job is alive or went well; red that it did not.
  */
 :root {
-  /* Assistant panel */
-  --laava-panel: #17181b;
-  --laava-panel-raised: #202126;
-  --laava-bubble-assistant: #292b30;
-  --laava-bubble-user: #e6e8ee;
-  --laava-bubble-user-top: #ffffff;
-  --laava-bubble-user-ink: #12141a;
-  --laava-orb: #a9bdff;
-  --laava-orb-top: #d3ddff;
-  --laava-text: #f3f4f6;
-  --laava-muted: #a6a9b1;
-  --laava-border: rgb(255 255 255 / 9%);
-  --laava-border-strong: rgb(255 255 255 / 16%);
-  --laava-accent: #a9b8ff;
-  --laava-accent-ink: #17181b;
-  --laava-status-working: #91d9c4;
-  --laava-status-warning: #f3c56b;
-  --laava-status-error: #ff8f91;
-  --laava-dots: rgb(255 255 255 / 4.5%);
-  --laava-focus: #a9b8ff;
+  /* The island */
+  --laava-panel: #0e0e0d;
+  --laava-panel-raised: #1a1a18;
+  --laava-chip: #1f1f1d;
+  --laava-bubble-assistant: #201f1d;
+  --laava-bubble-user: #ece5d6;
+  --laava-bubble-user-top: #f6f1e6;
+  --laava-bubble-user-ink: #12110f;
+  --laava-text: #f3eee3;
+  --laava-muted: #9c968a;
+  --laava-border: rgb(243 238 227 / 9%);
+  --laava-border-strong: rgb(243 238 227 / 17%);
+  --laava-accent: #f1ebde;
+  --laava-accent-ink: #0e0e0d;
+  --laava-status-working: #7fcf9b;
+  --laava-status-warning: #e6c173;
+  --laava-status-error: #f08a80;
+  --laava-dots: rgb(243 238 227 / 4.5%);
+  --laava-focus: #f1ebde;
   --laava-radius-panel: 20px;
   --laava-radius-card: 14px;
   --laava-shadow-panel: 0 18px 52px rgb(0 0 0 / 30%);
@@ -38,29 +38,6 @@
 
   --laava-font: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --laava-ease-out: cubic-bezier(0.2, 0, 0, 1);
-}
-
-[data-laava-theme='light'] {
-  --laava-panel: #ffffff;
-  --laava-panel-raised: #f4f4f6;
-  --laava-bubble-assistant: #f1f1f4;
-  --laava-bubble-user: #4f5bd5;
-  --laava-bubble-user-top: #6a75e6;
-  --laava-bubble-user-ink: #ffffff;
-  --laava-orb: #a9bdff;
-  --laava-orb-top: #d3ddff;
-  --laava-text: #1b1c20;
-  --laava-muted: #62656e;
-  --laava-border: rgb(0 0 0 / 9%);
-  --laava-border-strong: rgb(0 0 0 / 16%);
-  --laava-accent: #4f5bd5;
-  --laava-accent-ink: #ffffff;
-  --laava-status-working: #1f8a6d;
-  --laava-status-warning: #9a6a00;
-  --laava-status-error: #c2393c;
-  --laava-dots: rgb(0 0 0 / 5%);
-  --laava-focus: #4f5bd5;
-  --laava-shadow-panel: 0 18px 52px rgb(0 0 0 / 14%);
 }
 
 .laava-surface {
@@ -187,35 +164,83 @@
 }
 
 /*
- * The island (components/island). One dark shape hanging from the top edge of
+ * The island (components/island). One black shape hanging from the top edge of
  * the screen. The surface is always the size of the largest view and is cut
  * to the current shape with clip-path, which a spring moves every frame; the
  * views inside never change size, so nothing is laid out again while it moves.
+ * Its top is pure black and fades into the body colour a little way down, so
+ * the island reads as a continuation of the screen edge.
  */
 .laava-island-surface {
   position: absolute;
   top: 0;
-  background: var(--laava-panel);
-  clip-path: inset(0 342px 571px 342px round 0 0 5px 5px);
+  background: linear-gradient(to bottom, #000 0, #000 34px, var(--laava-panel) 120px);
+  clip-path: inset(0 396px 630px 396px round 0 0 5px 5px);
   will-change: clip-path;
   contain: layout style;
 }
+/* Home is all black, like the bead it grew from. */
+.laava-island-home {
+  background: #000;
+}
 
-/* Where the island meets the screen edge it curves outwards, like something poured from the edge. */
-.laava-island-shoulder {
-  position: absolute;
-  top: 0;
-  width: 14px;
-  height: 14px;
-  will-change: transform;
+/* While the island is open, the top of the screen darkens behind it and fades out downwards. */
+.laava-island-shade {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 380px;
+  z-index: 39;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 62%), rgb(0 0 0 / 28%) 45%, transparent);
+  opacity: 0;
+  transition: opacity 260ms var(--laava-ease-out);
 }
-.laava-island-shoulder-left {
-  transform-origin: 100% 0;
-  background: radial-gradient(circle at 0 100%, transparent 13.4px, var(--laava-panel) 14px);
+.laava-island-shade[data-on='true'] {
+  opacity: 1;
+  transition-duration: 420ms;
 }
-.laava-island-shoulder-right {
-  transform-origin: 0 0;
-  background: radial-gradient(circle at 100% 100%, transparent 13.4px, var(--laava-panel) 14px);
+
+/* Paper: what a job is written on. Dark ink, whatever the tint. */
+.laava-paper {
+  color: #1b1a17;
+}
+
+/* The field you type in, and its send button, wherever they appear. */
+.laava-field {
+  background: var(--laava-panel-raised);
+  border: 1px solid var(--laava-border-strong);
+  transition: border-color 150ms var(--laava-ease-out);
+}
+.laava-field:focus-within {
+  border-color: var(--laava-muted);
+}
+.laava-send {
+  background: var(--laava-accent);
+  color: var(--laava-accent-ink);
+  transition:
+    opacity 150ms var(--laava-ease-out),
+    transform 150ms var(--laava-ease-out);
+}
+.laava-send:active {
+  transform: scale(0.94);
+}
+.laava-send:disabled {
+  opacity: 0.3;
+}
+
+/* Three dots that take turns: a step that is under way. */
+@keyframes laava-dots-wait {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+.laava-dots-wait {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  margin-bottom: 3px;
+  background:
+    radial-gradient(circle, currentColor 1.5px, transparent 1.6px) 0 0 / 4.5px 3px repeat-x;
+  animation: laava-dots-wait 1.1s ease-in-out infinite;
 }
 
 /*

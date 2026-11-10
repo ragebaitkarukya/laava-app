@@ -1,7 +1,6 @@
 /**
- * The desktop companion: the mascot, the island (AskLaava's one surface, at
- * the top edge of the screen) and the SlipPad cards, all inside the one app
- * window.
+ * The desktop companion: the island (AskLaava's only surface, at the top edge
+ * of the screen) and the SlipPad cards, all inside the one app window.
  *
  * - How much of the island shows is a reducer (hidden: the bead; capsule: one
  *   line of status; expanded: the open island). Everything in it stays
@@ -15,7 +14,6 @@
  */
 
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { DesktopFloatingMascot } from '../mascot/DesktopFloatingMascot';
 import { LaavaCompanionChat } from '../chat/LaavaCompanionChat';
 import { LaavaSlipPad } from '../notepad/LaavaSlipPad';
 import { LessonJobCard } from '../chat/LessonJobCard';
@@ -24,11 +22,10 @@ import { useLesson } from '../notepad/useLesson';
 import { AgentHub, type AgentJob } from '../../lib/agents/agent-hub';
 import { agentLine, useAgentJobs } from '../agents/useAgents';
 import { Island, type IslandProps, type IslandTab } from '../island/Island';
-import { IslandAgents, IslandNotice, IslandPeek } from '../island/IslandViews';
+import { homeJob, IslandHome, IslandJobNotes, IslandNotice } from '../island/IslandViews';
 import { IslandSettings } from '../island/IslandSettings';
 import { settingsStore, useSettings } from '../../lib/settings';
 import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surface';
-import { scanScreenContext, ScreenScanResult } from '../../lib/screen-scanner';
 import { isDesktopShell, captureScreen, onSummon } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
@@ -37,15 +34,17 @@ interface DesktopCompanionProps {
 
 export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionName = 'AskLaava' }) => {
   const [surface, dispatch] = useReducer(surfaceReducer, 'hidden');
-  const [tab, setTab] = useState<IslandTab>('chat');
+  const [tab, setTab] = useState<IslandTab>('home');
+  /** The job Home's card shows, when the user picked one of the notes beside the island. */
+  const [pickedJob, setPickedJob] = useState<number | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   const settings = useSettings();
   const [conversation, setConversation] = useState<ConversationMode>('idle');
   /** Which cards are open, by index (the lesson's cards, or the notes card at index 0). */
   const [openCards, setOpenCards] = useState<boolean[]>([]);
   const setCardOpen = useCallback((index: number, open: boolean) => setOpenCards((prev) => { const next = [...prev]; next[index] = open; return next; }), []);
-  const [scannedContext, setScannedContext] = useState<ScreenScanResult | null>(null);
-  const [mascotCenter, setMascotCenter] = useState({ x: window.innerWidth - 88, y: window.innerHeight - 128 });
+  /** Where the SlipPad cards arrange themselves around: the bottom-right of the screen. */
+  const [cardsAnchor] = useState(() => ({ x: window.innerWidth - 88, y: window.innerHeight - 128 }));
   const screenSnapshotRef = useRef<string | null>(null);
   const slipPadRef = useRef<HTMLDivElement | null>(null);
 
@@ -56,6 +55,16 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
     dispatch({ type: 'open' });
     setFocusRequest((n) => n + 1);
   }, []);
+  /** The pointer rested on the island: open it where it was last, and leave the keyboard alone. */
+  const openIsland = useCallback(
+    (byPointer: boolean) => {
+      if (!byPointer) return openPanel();
+      setNoticeJob(null);
+      dispatch({ type: 'open' });
+    },
+    [openPanel]
+  );
+  const closeIsland = useCallback(() => dispatch({ type: 'close' }), []);
 
   // Pre-cache the (simulated) desktop image for ambient screen context (browser preview only).
   useEffect(() => {
@@ -133,17 +142,6 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   );
   const startLesson = useCallback((history: Parameters<LessonController['start']>[0]) => lesson.start(history), [lesson]);
 
-  const handleToggleSlipPad = useCallback(() => {
-    setOpenCards((prev) => {
-      if (!prev[0] && screenSnapshotRef.current && !scannedContext) {
-        scanScreenContext(screenSnapshotRef.current).then(setScannedContext);
-      }
-      const next = [...prev];
-      next[0] = !prev[0];
-      return next;
-    });
-  }, [scannedContext]);
-
   // Shortcut toggles the panel; Escape closes the card if focus is in it,
   // otherwise steps the surface down (panel -> capsule -> hidden).
   useEffect(() => {
@@ -170,7 +168,6 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
 
   const cardCount = Math.max(1, lessonState.cards.length);
   const status = islandStatus(conversation, agentJobs, lessonState.status, lessonState.title, companionName);
-  const working = agentJobs.filter((job) => job.status === 'running').length;
 
   return (
     <div className="relative h-screen w-screen select-none overflow-hidden bg-transparent">
@@ -182,20 +179,12 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         />
       )}
 
-      <DesktopFloatingMascot
-        companionName={companionName}
-        visible={surface === 'hidden'}
-        onPositionChange={setMascotCenter}
-        onInteract={openPanel}
-        onOpenNotes={handleToggleSlipPad}
-      />
-
       <div ref={slipPadRef}>
         {Array.from({ length: cardCount }, (_, i) => (
           <div key={i} data-card-index={i}>
             <LaavaSlipPad
               visible={!!openCards[i]}
-              dockPosition={mascotCenter}
+              dockPosition={cardsAnchor}
               lesson={lesson}
               cardIndex={i}
               cardCount={cardCount}
@@ -210,14 +199,14 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         surface={surface}
         tab={tab}
         onTab={setTab}
-        onOpen={openPanel}
-        onClose={() => dispatch({ type: 'close' })}
+        onOpen={openIsland}
+        onClose={closeIsland}
         status={status}
         busy={status.tone === 'working'}
-        working={working}
+        homeHasJob={homeJob(agentJobs, pickedJob) !== null}
         notice={noticeJob === null ? null : <IslandNotice hub={agents} jobId={noticeJob} onOpen={openPanel} onGone={() => setNoticeJob(null)} />}
-        peek={<IslandPeek hub={agents} userName={settings.userName} onAsk={askInChat} onOpen={openPanel} />}
-        agents={<IslandAgents hub={agents} />}
+        home={<IslandHome hub={agents} userName={settings.userName} pickedJob={pickedJob} onAsk={askInChat} />}
+        beside={<IslandJobNotes hub={agents} pickedJob={pickedJob} onPick={setPickedJob} />}
         settings={<IslandSettings />}
         chat={
           <LaavaCompanionChat

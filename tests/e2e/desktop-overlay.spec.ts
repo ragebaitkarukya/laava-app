@@ -21,7 +21,7 @@ const SEE_THROUGH = ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']
 test('the desktop page is see-through while the companion runs', async ({ page }) => {
   await pretendDesktopShell(page);
   await page.goto('/');
-  await expect(page.getByTestId('desktop-mascot')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Summon AskLaava' })).toBeVisible();
   expect(await pageBackground(page)).toEqual(SEE_THROUGH);
 });
 

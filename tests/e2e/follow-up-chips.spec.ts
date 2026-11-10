@@ -53,7 +53,7 @@ test('the conversation keeps its dotted background once there are messages, and 
     const s = getComputedStyle(el);
     return { background: s.backgroundImage, color: s.color };
   });
-  // White fading to a light grey, with dark text on it.
-  expect(bubble.background).toContain('rgb(255, 255, 255)');
-  expect(bubble.color).toBe('rgb(18, 20, 26)');
+  // Warm off-white (paper, not screen white), with near-black text on it.
+  expect(bubble.background).toContain('rgb(246, 241, 230)');
+  expect(bubble.color).toBe('rgb(18, 17, 15)');
 });

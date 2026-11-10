@@ -58,7 +58,8 @@ test('an errand runs as an agent: its card, the page it opens, the status line a
   await toast.getByRole('button', { name: /Agent finished/ }).click();
   await expect(toast).toBeHidden();
   await expect(card(page)).toHaveAttribute('data-agent-status', 'done');
-  await expect(card(page)).toContainText('Agent · Chrome');
+  await expect(card(page)).toContainText('Open youtube and play the latest video by wemmbu');
+  await expect(card(page)).toContainText('Done');
   const log = card(page).getByRole('list', { name: 'What the agent did' });
   await expect(log).toBeHidden();
   await card(page).getByRole('button', { name: /What it did · 1 step/ }).click();
@@ -76,8 +77,7 @@ test('the chat stays usable while an agent works, and Stop really stops it', asy
 
   // The agent is waiting on its model; the lookup's failure is already in its log.
   await expect(card(page)).toHaveAttribute('data-agent-status', 'running');
-  const agentsTab = page.getByRole('tab', { name: /^Agents/ });
-  await expect(agentsTab).toHaveAccessibleName('Agents, 1 working');
+  await expect(card(page)).toContainText('Working');
 
   // A chat question is answered while the agent is still running.
   const prompt = page.getByRole('textbox', { name: 'Prompt' });
@@ -90,7 +90,6 @@ test('the chat stays usable while an agent works, and Stop really stops it', asy
   await expect(card(page)).toHaveAttribute('data-agent-status', 'stopped');
   await expect(card(page)).toContainText('Stopped before it finished.');
   await expect(card(page).getByRole('button', { name: 'Try again' })).toBeVisible();
-  await expect(agentsTab).toHaveAccessibleName('Agents');
 
   // Nothing more happens after the stop: no late result, and no further request to the model.
   const requestsAtStop = agentRequests;
@@ -109,14 +108,21 @@ test('several agents at once each keep their own card', async ({ page }) => {
   await prompt.press('Enter');
 
   await expect(card(page)).toHaveCount(2);
-  await expect(page.getByRole('tab', { name: /^Agents/ })).toHaveAccessibleName('Agents, 2 working');
+  // Home shows how many are running, the newest on its card and the other as a note beside the island.
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await expect(page.getByText('2 jobs running')).toBeVisible();
+  await expect(page.getByRole('article', { name: /^Job: And put on the newest one by veritasium/ })).toBeVisible();
+  const note = page.getByRole('button', { name: /^Show the job: Play the latest video by wemmbu/ });
+  await expect(note).toBeVisible();
+  await note.click();
+  await expect(page.getByRole('article', { name: /^Job: Play the latest video by wemmbu/ })).toBeVisible();
+  await page.getByRole('tab', { name: 'Chat' }).click();
   // Each finishes as failed (its only step failed) with the agent's own explanation, and offers a retry.
   for (const one of await card(page).all()) {
     await expect(one).toHaveAttribute('data-agent-status', 'failed');
     await expect(one).toContainText("YouTube couldn't be reached from the browser preview.");
     await expect(one.getByRole('button', { name: 'Try again' })).toBeVisible();
   }
-  await expect(page.getByRole('tab', { name: /^Agents/ })).toHaveAccessibleName('Agents');
 });
 
 test('a message that only sounds like a task is answered in chat, with no agent', async ({ page }) => {

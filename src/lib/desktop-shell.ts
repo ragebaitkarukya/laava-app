@@ -118,7 +118,7 @@ export async function openInBrowser(url: string): Promise<'chrome' | 'default'> 
  * A surface that is larger than what it shows (the island, clipped to its
  * current shape) opts out with data-no-hit and marks its real area itself.
  */
-const SURFACES = '[data-testid="desktop-mascot"], [data-hit-region], .laava-surface:not([data-no-hit])';
+const SURFACES = '[data-hit-region], .laava-surface:not([data-no-hit])';
 const POLL_MS = 120;
 /**
  * The shell is told at least this often, even when nothing moved: it shows the

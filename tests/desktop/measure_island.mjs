@@ -29,13 +29,12 @@ console.log(`screen frame time while idle: ${refresh.toFixed(2)} ms (${(1000 / r
 
 /** Each step changes the island's shape; the name says from what to what. */
 const steps = [
-  ['bead -> peek (pointer rests on it)', () => page.mouse.move(centre, 4)],
-  ['peek -> chat (open)', () => page.keyboard.press('Alt+Space')],
+  ['bead -> home (pointer rests on it)', () => page.mouse.move(centre, 4)],
+  ['home -> chat', () => page.getByRole('tab', { name: 'Chat' }).click()],
   ['chat -> settings', () => page.getByRole('tab', { name: 'Settings' }).click()],
-  ['settings -> agents', () => page.getByRole('tab', { name: /^Agents/ }).click()],
-  ['agents -> chat', () => page.getByRole('tab', { name: 'Chat' }).click()],
-  ['chat -> status line (Esc)', () => page.keyboard.press('Escape')],
-  ['status line -> bead (Esc)', async () => (await page.mouse.move(centre, 400), page.keyboard.press('Escape'))],
+  ['settings -> home', () => page.getByRole('tab', { name: 'Home' }).click()],
+  ['home -> status line (Esc)', () => page.keyboard.press('Escape')],
+  ['status line -> bead (Esc)', async () => (await page.mouse.move(centre, 500), page.keyboard.press('Escape'))],
 ];
 
 const all = [];

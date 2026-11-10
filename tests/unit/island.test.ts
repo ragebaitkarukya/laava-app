@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { islandView, SHAPES } from '../../src/components/island/Island.tsx';
+import { CLOSE_AFTER_MS, islandView, OPEN_AFTER_MS, SHAPES } from '../../src/components/island/Island.tsx';
+import { jobTint, jobTitle } from '../../src/components/agents/useAgents.ts';
+import type { AgentJob } from '../../src/lib/agents/agent-hub.ts';
 import { GROW, SHRINK, stepSpring } from '../../src/components/island/islandMotion.ts';
 import { DEFAULT_SETTINGS, readSettings } from '../../src/lib/settings.ts';
 
 describe('which view the island shows', () => {
-  const closed = { surface: 'hidden' as const, tab: 'chat' as const, peeking: false, notice: false, busy: false };
+  const closed = { surface: 'hidden' as const, tab: 'home' as const, notice: false, busy: false };
 
   it('is only the bead when nothing is going on', () => {
     expect(islandView(closed)).toBe('bead');
@@ -15,14 +17,36 @@ describe('which view the island shows', () => {
     expect(islandView({ ...closed, surface: 'capsule' })).toBe('pill');
   });
 
-  it('shows a finished job over the status line, and a peek over both', () => {
+  it('shows a finished job in place of the status line', () => {
     expect(islandView({ ...closed, busy: true, notice: true })).toBe('notice');
-    expect(islandView({ ...closed, busy: true, notice: true, peeking: true })).toBe('peek');
   });
 
-  it('once open, shows the chosen tab whatever else is happening', () => {
-    expect(islandView({ surface: 'expanded', tab: 'settings', peeking: true, notice: true, busy: true })).toBe('settings');
-    expect(islandView({ ...closed, surface: 'expanded', tab: 'agents' })).toBe('agents');
+  it('once open, shows the view it was last on, whatever else is happening', () => {
+    expect(islandView({ surface: 'expanded', tab: 'settings', notice: true, busy: true })).toBe('settings');
+    expect(islandView({ ...closed, surface: 'expanded' })).toBe('home');
+    expect(islandView({ ...closed, surface: 'expanded', tab: 'chat' })).toBe('chat');
+  });
+
+  it('waits for the pointer to rest before opening, and for a second after it leaves before closing', () => {
+    expect(OPEN_AFTER_MS).toBeGreaterThanOrEqual(200); // passing over the bar must not open it
+    expect(OPEN_AFTER_MS).toBeLessThanOrEqual(350);
+    expect(CLOSE_AFTER_MS).toBeGreaterThanOrEqual(800);
+  });
+});
+
+describe('how a job is named', () => {
+  const named = (request: string) => jobTitle({ request } as AgentJob);
+
+  it('uses what was asked, without the greeting, as one short line', () => {
+    expect(named('hey laava, open chrome and play the latest video by wemmbu')).toBe('Open chrome and play the latest video by wemmbu');
+    expect(named('Laava: make a folder')).toBe('Make a folder');
+    expect(named('open spotify')).toBe('Open spotify');
+    expect(named('find every pdf in my downloads folder and move them all into a new folder')).toBe('Find every pdf in my downloads folder and move them…');
+  });
+
+  it('gives each job its own paper, in turn', () => {
+    expect(new Set([1, 2, 3, 4].map(jobTint)).size).toBe(4);
+    expect(jobTint(5)).toBe(jobTint(1));
   });
 });
 
@@ -77,8 +101,8 @@ describe('saved settings', () => {
   });
 
   it('keep what is of the right kind and drop what is not', () => {
-    const settings = readSettings({ userName: 'Manas', openOnHover: false, theme: 'light', accent: 'neon', notifyWhenDone: 'yes', agentsEnabled: { no: 1 } });
-    expect(settings).toMatchObject({ userName: 'Manas', openOnHover: false, theme: 'light', accent: 'periwinkle', notifyWhenDone: true, agentsEnabled: true });
+    const settings = readSettings({ userName: 'Manas', openOnHover: false, notifyWhenDone: 'yes', agentsEnabled: { no: 1 }, somethingOld: 'light' });
+    expect(settings).toEqual({ ...DEFAULT_SETTINGS, userName: 'Manas', openOnHover: false });
   });
 
   it('pick up the name given during onboarding', () => {

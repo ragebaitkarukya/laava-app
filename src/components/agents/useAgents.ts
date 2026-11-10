@@ -11,14 +11,28 @@ export function useAgentJob(hub: AgentHub, id: number): AgentJob | undefined {
   return useSyncExternalStore(hub.subscribe, () => hub.getJob(id));
 }
 
+/** A job's name: what the user asked, without the "hey laava", short enough for one line. */
+export function jobTitle(job: AgentJob): string {
+  const asked = job.request.replace(/^\s*(?:(?:hey|hi|ok|okay)\s*,?\s*)?(?:ask)?laava\s*[,:]?\s*/i, '').trim() || job.request.trim();
+  const title = asked.charAt(0).toUpperCase() + asked.slice(1);
+  return title.length > 52 ? `${title.slice(0, 51).trimEnd()}…` : title;
+}
+
+/** Each job is written on its own paper: a few warm tints, taken in turn, so two jobs side by side can be told apart. */
+const PAPERS = ['#efe7d6', '#f1dcd8', '#dfe6d2', '#e9dcc6'];
+export const jobTint = (jobId: number) => PAPERS[(jobId - 1) % PAPERS.length];
+
+/** A job's state in a word, for its stamp. */
+export const STATUS_WORD: Record<AgentJob['status'], string> = { running: 'Working', done: 'Done', failed: "Couldn't finish", stopped: 'Stopped' };
+
 /** What a job is doing right now, or what came of it; `key` changes when the wording does (so the line can fade in afresh). */
 export function agentLine(job: AgentJob): { key: string; text: string } {
   if (job.status !== 'running') return { key: job.status, text: job.result ?? '' };
   const step = job.steps[job.steps.length - 1];
-  if (!step) return { key: 'planning', text: 'Working out the steps…' };
+  if (!step) return { key: 'planning', text: 'Getting started…' };
   if (step.status === 'running') return { key: `step-${step.id}`, text: `${step.label}…` };
   // Between steps the agent is deciding what to do next.
-  return { key: `after-${step.id}`, text: step.status === 'failed' ? 'That step failed. Working out what to do…' : `${step.label}. Next…` };
+  return { key: `after-${step.id}`, text: step.status === 'failed' ? "That didn't work. Trying to sort it out…" : `${step.label}. On to the next…` };
 }
 
 /** "3 s", "1 min 12 s": how long a job has run (ticking once a second) or took (measured). */

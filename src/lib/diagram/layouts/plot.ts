@@ -1,0 +1,204 @@
+/**
+ * Function and data plots: curves sampled from a formula (or given points),
+ * axes through the origin when it is in range, "nice" ticks, labelled
+ * points, guide lines and a shaded area. Formulas are parsed with mathjs and
+ * checked against an allow-list before evaluation (variable x, numbers,
+ * arithmetic, common functions and constants only).
+ */
+
+import { parse, type MathNode } from 'mathjs';
+import type { z } from 'zod';
+import type { PlotSchema } from '../spec';
+import { Sketch, ROLE, type Pt, type Seg, polyline } from '../sketch';
+import { FONT, formatScience, textWidth } from '../text';
+
+type Plot = z.infer<typeof PlotSchema>;
+
+const W = 460;
+const H = 260;
+const SAMPLES = 160;
+
+const FUNCTIONS = new Set(['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'exp', 'log', 'log10', 'log2', 'sqrt', 'abs', 'min', 'max', 'pow', 'floor', 'ceil', 'round', 'sign', 'cbrt']);
+const SYMBOLS = new Set(['x', 'pi', 'e']);
+
+/** Compiles a y = f(x) formula, or returns null if it uses anything outside the allow-list. */
+export function compileFormula(expr: string): ((x: number) => number) | null {
+  let node: MathNode;
+  try {
+    node = parse(expr.replace(/^\s*y\s*=\s*/, '').replace(/\*\*/g, '^'));
+  } catch {
+    return null;
+  }
+  let safe = true;
+  node.traverse((n: MathNode, _path: string, parent: MathNode | null) => {
+    switch (n.type) {
+      case 'ConstantNode':
+      case 'OperatorNode':
+      case 'ParenthesisNode':
+        break;
+      case 'FunctionNode':
+        if (!FUNCTIONS.has((n as unknown as { fn: { name: string } }).fn.name)) safe = false;
+        break;
+      case 'SymbolNode': {
+        const name = (n as unknown as { name: string }).name;
+        const isCallee = parent?.type === 'FunctionNode' && (parent as unknown as { fn: MathNode }).fn === n;
+        if (!isCallee && !SYMBOLS.has(name)) safe = false;
+        break;
+      }
+      default:
+        safe = false;
+    }
+  });
+  if (!safe) return null;
+  const code = node.compile();
+  return (x: number) => {
+    try {
+      const y = code.evaluate({ x });
+      return typeof y === 'number' ? y : NaN;
+    } catch {
+      return NaN;
+    }
+  };
+}
+
+/** About `count` round tick values covering [min, max]. */
+export function niceTicks(min: number, max: number, count = 5): number[] {
+  const span = max - min;
+  if (!(span > 0)) return [min];
+  const raw = span / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= count + 1) ?? 10 * mag;
+  const ticks: number[] = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-9; v += step) ticks.push(Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12));
+  return ticks;
+}
+
+const fmt = (v: number) => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(0) : String(+v.toPrecision(4)));
+
+export function layoutPlot(card: Plot, sketch: Sketch): void {
+  const { min: x0, max: x1 } = card.x;
+  if (!(x1 > x0)) return;
+
+  // Sample every series.
+  const samples = new Map<string, Pt[]>();
+  for (const s of card.series) {
+    if (s.points?.length) {
+      samples.set(s.id, [...s.points].sort((a, b) => a[0] - b[0]));
+    } else if (s.expr) {
+      const f = compileFormula(s.expr);
+      if (!f) continue;
+      samples.set(s.id, Array.from({ length: SAMPLES + 1 }, (_, i) => {
+        const x = x0 + ((x1 - x0) * i) / SAMPLES;
+        return [x, f(x)] as Pt;
+      }));
+    }
+  }
+  const series = card.series.filter((s) => samples.has(s.id));
+  if (!series.length) return;
+
+  // y-range: given, or from the finite samples with a 10% margin (ignoring asymptote spikes beyond the 2-98% range).
+  const ys = [...samples.values()].flat().map((p) => p[1]).filter(Number.isFinite).sort((a, b) => a - b);
+  const markYs = card.marks.map((m) => m.y).filter((y): y is number => y !== undefined);
+  const lo = Math.min(ys[Math.floor(ys.length * 0.02)] ?? 0, ...markYs);
+  const hi = Math.max(ys[Math.ceil(ys.length * 0.98) - 1] ?? 1, ...markYs);
+  const pad = (hi - lo || 1) * 0.1;
+  const y0 = card.y.min ?? lo - pad;
+  const y1 = card.y.max ?? hi + pad;
+  if (!(y1 > y0)) return;
+
+  const X = (x: number) => ((x - x0) / (x1 - x0)) * W;
+  const Y = (y: number) => H - ((y - y0) / (y1 - y0)) * H;
+  const axisY = y0 <= 0 && y1 >= 0 ? Y(0) : H;
+  const axisX = x0 <= 0 && x1 >= 0 ? X(0) : 0;
+
+  // Axes, ticks and axis labels.
+  sketch.part('axes');
+  sketch.add('axes', { kind: 'path', segs: polyline([[-6, axisY], [W + 12, axisY]]), role: 'context', width: 1.4, arrow: 'end', dash: 'solid', fill: false });
+  sketch.add('axes', { kind: 'path', segs: polyline([[axisX, H + 6], [axisX, -12]]), role: 'context', width: 1.4, arrow: 'end', dash: 'solid', fill: false });
+  for (const t of niceTicks(x0, x1)) {
+    if (Math.abs(X(t) - axisX) < 4) continue;
+    sketch.add('axes', { kind: 'path', segs: polyline([[X(t), axisY - 3], [X(t), axisY + 3]]), role: 'context', width: 1, arrow: 'none', dash: 'solid', fill: false });
+    sketch.text('axes', [fmt(t)], X(t), axisY + 16, { px: FONT.note - 1, anchor: 'middle', role: 'context' });
+  }
+  for (const t of niceTicks(y0, y1, 4)) {
+    if (Math.abs(Y(t) - axisY) < 4) continue;
+    sketch.add('axes', { kind: 'path', segs: polyline([[axisX - 3, Y(t)], [axisX + 3, Y(t)]]), role: 'context', width: 1, arrow: 'none', dash: 'solid', fill: false });
+    sketch.text('axes', [fmt(t)], axisX - 7, Y(t) + 4, { px: FONT.note - 1, anchor: 'end', role: 'context' });
+  }
+  sketch.text('axes', [formatScience(card.x.label)], W + 14, axisY + 4, { px: FONT.label, anchor: 'start', bold: true });
+  sketch.text('axes', [formatScience(card.y.label)], axisX + 8, -14, { px: FONT.label, anchor: 'start', bold: true });
+
+  // Curves: split wherever the curve leaves the visible range (asymptotes, gaps).
+  for (const s of series) {
+    const pts = samples.get(s.id)!;
+    const segs: Seg[] = [];
+    let penDown = false;
+    let last: Pt | null = null;
+    for (const [x, y] of pts) {
+      const visible = Number.isFinite(y) && y >= y0 - (y1 - y0) * 0.02 && y <= y1 + (y1 - y0) * 0.02;
+      if (!visible) {
+        penDown = false;
+        continue;
+      }
+      const p: Pt = [X(x), Y(y)];
+      segs.push({ c: penDown ? 'L' : 'M', p });
+      penDown = true;
+      last = p;
+    }
+    if (!segs.length) continue;
+    sketch.part(s.id, [], ['axes']);
+    sketch.add(s.id, { kind: 'path', segs, role: ROLE[s.tone], width: 2.2, arrow: 'none', dash: 'solid', fill: false });
+    if (s.text && last) {
+      const label = formatScience(s.text);
+      const fits = last[0] + 8 + textWidth(label, FONT.label) <= W + 60;
+      sketch.text(s.id, [label], fits ? last[0] + 8 : last[0] - 6, last[1] - 8, { anchor: fits ? 'start' : 'end', role: ROLE[s.tone] === 'context' ? 'context' : 'primary' });
+    }
+  }
+
+  // Shaded area under one series.
+  if (card.area && samples.has(card.area.series)) {
+    const { from, to } = card.area;
+    const base = y0 <= 0 && y1 >= 0 ? 0 : y0;
+    const under = samples.get(card.area.series)!.filter(([x, y]) => x >= Math.min(from, to) && x <= Math.max(from, to) && Number.isFinite(y));
+    if (under.length > 1) {
+      const pts: Pt[] = [[X(under[0][0]), Y(base)], ...under.map(([x, y]) => [X(x), Y(Math.min(y1, Math.max(y0, y)))] as Pt), [X(under[under.length - 1][0]), Y(base)]];
+      const tone = card.series.find((s) => s.id === card.area!.series)?.tone ?? 'main';
+      sketch.part(card.area.id, [], [card.area.series]);
+      // A filled path, not a polygon: the outline follows every sample of the curve.
+      sketch.add(card.area.id, { kind: 'path', segs: [...polyline(pts), { c: 'Z' }], role: ROLE[tone], width: 1, arrow: 'none', dash: 'solid', fill: true });
+      if (card.area.text) {
+        const mid = under[Math.floor(under.length / 2)];
+        sketch.text(card.area.id, [formatScience(card.area.text)], X(mid[0]), (Y(base) + Y(Math.min(y1, mid[1]))) / 2 + 5, { px: FONT.note, anchor: 'middle' });
+      }
+    }
+  }
+
+  // Guide lines (x = a, y = b).
+  for (const g of card.guides) {
+    sketch.part(g.id, [], ['axes']);
+    if (g.x !== undefined && g.x >= x0 && g.x <= x1) {
+      sketch.add(g.id, { kind: 'path', segs: polyline([[X(g.x), H], [X(g.x), 0]]), role: 'context', width: 1.2, arrow: 'none', dash: 'dashed', fill: false });
+      if (g.text) sketch.text(g.id, [formatScience(g.text)], X(g.x) + 5, 12, { px: FONT.note, role: 'context' });
+    } else if (g.y !== undefined && g.y >= y0 && g.y <= y1) {
+      sketch.add(g.id, { kind: 'path', segs: polyline([[0, Y(g.y)], [W, Y(g.y)]]), role: 'context', width: 1.2, arrow: 'none', dash: 'dashed', fill: false });
+      if (g.text) sketch.text(g.id, [formatScience(g.text)], W - 2, Y(g.y) - 6, { px: FONT.note, anchor: 'end', role: 'context' });
+    }
+  }
+
+  // Marked points; a mark on a series takes its y from the curve.
+  for (const m of card.marks) {
+    let y = m.y;
+    if (y === undefined) {
+      const pts = samples.get(m.series ?? series[0].id);
+      const nearest = pts?.reduce((best, p) => (Math.abs(p[0] - m.x) < Math.abs(best[0] - m.x) ? p : best));
+      y = nearest?.[1];
+    }
+    if (y === undefined || !Number.isFinite(y) || m.x < x0 || m.x > x1 || y < y0 || y > y1) continue;
+    const [px, py] = [X(m.x), Y(y)];
+    sketch.part(m.id, [], ['axes', ...(m.series ? [m.series] : [])]);
+    sketch.add(m.id, { kind: 'ellipse', cx: px, cy: py, rx: 4, ry: 4, role: 'emphasis', fill: true });
+    const label = formatScience(m.text);
+    const right = px + 10 + textWidth(label, FONT.note) <= W + 40;
+    sketch.text(m.id, [label], right ? px + 9 : px - 9, py - 9, { px: FONT.note, anchor: right ? 'start' : 'end' });
+  }
+}

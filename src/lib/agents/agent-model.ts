@@ -1,0 +1,96 @@
+/**
+ * One planning step of an agent: the conversation so far plus the tools go to
+ * a model, and its answer comes back as tool calls to run or as final text.
+ * Models are tried in order (see AGENT_ROUTES); one that fails or is too slow
+ * hands over to the next.
+ *
+ * These requests do not go through the chat's quota gateway: its limit of two
+ * requests in flight would make a few agents block the chat.
+ */
+
+import { FREELLMAPI_CONFIG } from '../freellmapi';
+import { AGENT_ROUTES, AGENT_STEP_DEADLINE_MS, type ModelRoute } from '../model-routes';
+import type { AgentTool } from './tools';
+
+interface RawToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+}
+
+export type AgentMessage =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string | null; tool_calls?: RawToolCall[] }
+  | { role: 'tool'; tool_call_id: string; content: string };
+
+export interface ToolCall {
+  id: string;
+  name: string;
+  /** Empty when the model's arguments were not valid JSON; the tool then reports what is missing. */
+  args: Record<string, unknown>;
+}
+
+export interface ModelTurn {
+  /** The assistant message to append to the conversation before the tool results. */
+  message: Extract<AgentMessage, { role: 'assistant' }>;
+  text: string;
+  calls: ToolCall[];
+  model: string;
+  ms: number;
+}
+
+export type CompleteTurn = (messages: readonly AgentMessage[], tools: readonly AgentTool[], signal: AbortSignal) => Promise<ModelTurn>;
+
+export const completeTurn: CompleteTurn = async (messages, tools, signal) => {
+  const failures: string[] = [];
+  for (const [i, route] of AGENT_ROUTES.entries()) {
+    const last = i === AGENT_ROUTES.length - 1;
+    const attempt = AbortSignal.any([signal, AbortSignal.timeout(AGENT_STEP_DEADLINE_MS * (last ? 3 : 1))]);
+    const started = performance.now();
+    try {
+      const message = await request(route, messages, tools, attempt);
+      const calls = (message.tool_calls ?? []).map(toToolCall);
+      const text = (message.content ?? '').trim();
+      if (!calls.length && !text) throw new Error('empty answer');
+      return { message: { role: 'assistant', content: message.content ?? null, ...(calls.length ? { tool_calls: message.tool_calls } : {}) }, text, calls, model: route.model, ms: performance.now() - started };
+    } catch (err) {
+      if (signal.aborted) throw err;
+      failures.push(`${route.model}: ${(err as Error).message}`);
+    }
+  }
+  console.warn('[Agent] no model answered:', failures);
+  throw new Error("The model service didn't answer. Try again in a minute.");
+};
+
+async function request(route: ModelRoute, messages: readonly AgentMessage[], tools: readonly AgentTool[], signal: AbortSignal): Promise<{ content?: string | null; tool_calls?: RawToolCall[] }> {
+  const res = await fetch(`${FREELLMAPI_CONFIG.baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${FREELLMAPI_CONFIG.apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: route.model,
+      messages,
+      tools: tools.map((tool) => ({ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.parameters } })),
+      tool_choice: 'auto',
+      temperature: 0,
+      max_tokens: route.maxTokens,
+      stream: false,
+      ...(route.reasoningEffort ? { reasoning_effort: route.reasoningEffort } : {}),
+    }),
+    signal,
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const message = (await res.json()).choices?.[0]?.message;
+  if (!message) throw new Error('no message in the answer');
+  return message;
+}
+
+function toToolCall(raw: RawToolCall): ToolCall {
+  let args: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(raw.function.arguments || '{}');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) args = parsed as Record<string, unknown>;
+  } catch {
+    // Left empty: the tool's own check tells the model which argument is missing.
+  }
+  return { id: raw.id, name: raw.function.name, args };
+}

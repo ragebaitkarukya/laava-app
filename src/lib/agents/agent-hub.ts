@@ -1,0 +1,269 @@
+/**
+ * Runs AskLaava's background agents and owns their state as an external
+ * store (the same pattern as the lesson controller, for many jobs at once).
+ *
+ * An agent is a loop: a model picks the next tool call, the tool runs, its
+ * result goes back to the model, until the model answers in plain text (the
+ * result the user is told) or the step limit is reached. Agents run
+ * unattended, so everything one does is recorded as a step the user can read,
+ * and stopping one aborts the request or tool that is running at that moment.
+ */
+
+import { completeTurn, type AgentMessage, type CompleteTurn, type ModelTurn } from './agent-model';
+import { ALL_TOOLS } from './integrations';
+import type { AgentTool } from './tools';
+
+export type AgentStatus = 'running' | 'done' | 'failed' | 'stopped';
+
+export interface AgentStep {
+  id: number;
+  /** What the agent is doing, then what it did. */
+  label: string;
+  status: 'running' | 'done' | 'failed';
+  /** Why a step failed. */
+  detail: string | null;
+  /** Milliseconds from the start of the job to the end of this step (null while it runs). */
+  endedAtMs: number | null;
+}
+
+export interface AgentJob {
+  id: number;
+  /** The user's request, as they wrote or said it. */
+  request: string;
+  status: AgentStatus;
+  /** The apps it has worked in so far ("Chrome"), in order of first use. */
+  apps: readonly string[];
+  steps: readonly AgentStep[];
+  /** One sentence from the agent on what was done (or what stopped it). */
+  result: string | null;
+  /** Wall-clock time the user asked, for display. */
+  startedAt: number;
+  /** How long it took from the user asking to the result, measured; null while it runs. */
+  durationMs: number | null;
+}
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/**
+ * Things a host reacts to once, as they happen (the store itself only says "something changed"):
+ * `finished`, a job ended (done, failed or stopped); `shownElsewhere`, a step put its result on
+ * screen in another app (a page opened in the browser).
+ */
+export type AgentEvent = 'finished' | 'shownElsewhere';
+
+const MAX_TURNS = 8;
+/** If the agent model has not said whether a message is a task by now, it is treated as conversation, so chat never waits long. */
+const TASK_CHECK_DEADLINE_MS = 5000;
+/** How much earlier conversation an agent sees, so "play his newest one" can be resolved. */
+const CONTEXT_TURNS = 6;
+const NOT_A_TASK = 'NOT_A_TASK';
+
+export const AGENT_SYSTEM_PROMPT = `You are an AskLaava agent. You carry out one task for the user on their own Windows PC by calling tools, while they get on with something else. Nobody watches the steps; only the result matters.
+
+- Act, don't ask. Use sensible defaults; never ask the user a question.
+- Take the most direct route: the fewest tool calls that produce what the user wants to see or have done.
+- Use only facts a tool gave you for addresses, titles and names. Never invent a URL.
+- When the task is done, reply with ONE short plain sentence saying what was done, with the specifics (names, titles). No markdown, no offers, no questions.
+- If a tool fails, do not repeat the same call and do not work around it by guessing: reply with one sentence saying what stopped it. Never say something was done when it was not.
+- If the latest message is not a task these tools can carry out (a question, conversation, or an action you have no tool for), reply with exactly: ${NOT_A_TASK}`;
+
+export class AgentHub {
+  private jobs: readonly AgentJob[] = [];
+  private readonly listeners = new Set<() => void>();
+  private readonly eventListeners: Record<AgentEvent, Set<(job: AgentJob) => void>> = { finished: new Set(), shownElsewhere: new Set() };
+  private readonly aborts = new Map<number, AbortController>();
+  /** performance.now() at each running job's start: durations are measured, not derived from the clock. */
+  private readonly starts = new Map<number, number>();
+  private nextId = 1;
+
+  constructor(
+    private readonly complete: CompleteTurn = completeTurn,
+    private readonly tools: readonly AgentTool[] = ALL_TOOLS
+  ) {}
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): readonly AgentJob[] => this.jobs;
+
+  /** Calls `listener` each time the event happens; returns a function that stops it. */
+  on(event: AgentEvent, listener: (job: AgentJob) => void): () => void {
+    this.eventListeners[event].add(listener);
+    return () => this.eventListeners[event].delete(listener);
+  }
+
+  getJob = (id: number): AgentJob | undefined => this.jobs.find((job) => job.id === id);
+
+  /**
+   * Asks the agent model whether this message is a task it can carry out. If
+   * so, a job starts (it keeps running after this returns) and its id comes
+   * back; otherwise null, and the message is ordinary conversation. Never throws.
+   */
+  async tryStart(request: string, options: { history?: readonly ChatTurn[]; signal?: AbortSignal } = {}): Promise<number | null> {
+    const controller = new AbortController();
+    const abortWithCaller = () => controller.abort();
+    options.signal?.addEventListener('abort', abortWithCaller);
+    const messages = this.conversation(request, options.history ?? []);
+    const asked = { at: Date.now(), clock: performance.now() };
+    try {
+      const turn = await this.complete(messages, this.tools, AbortSignal.any([controller.signal, AbortSignal.timeout(TASK_CHECK_DEADLINE_MS)]));
+      if (!turn.calls.length) return null;
+      const job = this.addJob(request, controller, asked);
+      void this.run(job.id, messages, turn, controller.signal);
+      return job.id;
+    } catch (err) {
+      if (!controller.signal.aborted) console.warn('[Agent] could not check the request:', (err as Error).message);
+      return null;
+    } finally {
+      // From here on only the job's own stop button ends it, not the chat's.
+      options.signal?.removeEventListener('abort', abortWithCaller);
+    }
+  }
+
+  /** Starts a job for this request without asking whether it is one. */
+  start(request: string, history: readonly ChatTurn[] = []): number {
+    const controller = new AbortController();
+    const job = this.addJob(request, controller);
+    void this.run(job.id, this.conversation(request, history), null, controller.signal);
+    return job.id;
+  }
+
+  /** Runs the same request again as a new job. */
+  retry(id: number): number | null {
+    const job = this.getJob(id);
+    return job ? this.start(job.request) : null;
+  }
+
+  /** Stops a running job: the request or tool in flight is aborted and nothing further runs. */
+  stop(id: number): void {
+    const job = this.getJob(id);
+    if (job?.status !== 'running') return;
+    this.aborts.get(id)?.abort();
+    this.finish(id, 'stopped', 'Stopped before it finished.');
+  }
+
+  /** The job in a sentence, for the chat model's view of the conversation. */
+  describe(id: number): string {
+    const job = this.getJob(id);
+    if (!job) return '(a background task)';
+    const state = { running: 'still running', done: 'finished', failed: 'failed', stopped: 'stopped by the user' }[job.status];
+    return `(Background agent, ${state}. Task: "${job.request}".${job.result ? ` Outcome: ${job.result}` : ''})`;
+  }
+
+  private conversation(request: string, history: readonly ChatTurn[]): AgentMessage[] {
+    return [{ role: 'system', content: AGENT_SYSTEM_PROMPT }, ...history.slice(-CONTEXT_TURNS).map(({ role, content }) => ({ role, content })), { role: 'user', content: request }];
+  }
+
+  /** `asked` is when the user sent the request, if the job is created later than that (after the first plan came back). */
+  private addJob(request: string, controller: AbortController, asked = { at: Date.now(), clock: performance.now() }): AgentJob {
+    const job: AgentJob = { id: this.nextId++, request, status: 'running', apps: [], steps: [], result: null, startedAt: asked.at, durationMs: null };
+    this.aborts.set(job.id, controller);
+    this.starts.set(job.id, asked.clock);
+    this.jobs = [...this.jobs, job];
+    this.publish();
+    return job;
+  }
+
+  private async run(id: number, messages: AgentMessage[], firstTurn: ModelTurn | null, signal: AbortSignal): Promise<void> {
+    let turn = firstTurn;
+    let lastStepFailed = false;
+    try {
+      for (let n = 0; n < MAX_TURNS; n++) {
+        turn ??= await this.complete(messages, this.tools, signal);
+        if (signal.aborted) return;
+        if (!turn.calls.length) {
+          const text = turn.text === NOT_A_TASK ? "That isn't something an agent can do yet." : turn.text;
+          this.finish(id, lastStepFailed || turn.text === NOT_A_TASK ? 'failed' : 'done', text);
+          return;
+        }
+        messages.push(turn.message);
+        for (const call of turn.calls) {
+          const outcome = await this.runTool(id, call.name, call.args, signal);
+          if (signal.aborted) return;
+          lastStepFailed = 'error' in outcome;
+          messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(outcome) });
+        }
+        turn = null;
+      }
+      this.finish(id, 'failed', `Stopped after ${MAX_TURNS} rounds without finishing.`);
+    } catch (err) {
+      if (!signal.aborted) this.finish(id, 'failed', (err as Error).message);
+    }
+  }
+
+  /** Runs one tool as one step in the log. A failure is returned (for the model to react to), not thrown. */
+  private async runTool(id: number, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ result: unknown } | { error: string }> {
+    const tool = this.tools.find((t) => t.name === name);
+    const stepId = this.addStep(id, tool ? tool.describe(args) : `Tried “${name}”, which it cannot do`, tool?.app);
+    try {
+      if (!tool) throw new Error(`There is no tool named ${name}.`);
+      const outcome = await tool.run(args, { signal });
+      if (signal.aborted) return { error: 'Stopped.' };
+      this.endStep(id, stepId, { status: 'done', label: outcome.summary });
+      if (outcome.showsElsewhere) this.emit('shownElsewhere', id);
+      return { result: outcome.data };
+    } catch (err) {
+      const message = (err instanceof Error && err.message) || 'It failed, with no reason given.';
+      if (!signal.aborted) this.endStep(id, stepId, { status: 'failed', detail: message });
+      return { error: message };
+    }
+  }
+
+  private elapsed(id: number): number {
+    return Math.round(performance.now() - (this.starts.get(id) ?? performance.now()));
+  }
+
+  private addStep(id: number, label: string, app?: string): number {
+    const job = this.getJob(id);
+    const stepId = (job?.steps.length ?? 0) + 1;
+    this.patch(id, (j) => ({
+      ...j,
+      apps: app && !j.apps.includes(app) ? [...j.apps, app] : j.apps,
+      steps: [...j.steps, { id: stepId, label, status: 'running', detail: null, endedAtMs: null }],
+    }));
+    return stepId;
+  }
+
+  private endStep(id: number, stepId: number, change: Partial<AgentStep>): void {
+    const endedAtMs = this.elapsed(id);
+    this.patch(id, (j) => ({ ...j, steps: j.steps.map((s) => (s.id === stepId ? { ...s, ...change, endedAtMs } : s)) }));
+  }
+
+  private finish(id: number, status: Exclude<AgentStatus, 'running'>, result: string): void {
+    if (this.getJob(id)?.status !== 'running') return;
+    const durationMs = this.elapsed(id);
+    this.aborts.delete(id);
+    this.starts.delete(id);
+    // A step cut short by a stop or a failure is closed, so the log never shows work still "running".
+    this.patch(id, (j) => ({
+      ...j,
+      status,
+      result,
+      durationMs,
+      steps: j.steps.map((s) => (s.status === 'running' ? { ...s, status: 'failed', detail: status === 'stopped' ? 'Stopped' : 'Did not finish', endedAtMs: durationMs } : s)),
+    }));
+    const job = this.getJob(id);
+    (globalThis as { __lastAgentJob?: AgentJob }).__lastAgentJob = job;
+    console.info('[Agent] finished', { status, ms: durationMs, request: job?.request, steps: job?.steps.map((s) => `${s.status}:${s.label}@${s.endedAtMs}ms`) });
+    this.emit('finished', id);
+  }
+
+  private emit(event: AgentEvent, id: number): void {
+    const job = this.getJob(id);
+    if (job) for (const listener of this.eventListeners[event]) listener(job);
+  }
+
+  private patch(id: number, change: (job: AgentJob) => AgentJob): void {
+    this.jobs = this.jobs.map((job) => (job.id === id ? change(job) : job));
+    this.publish();
+  }
+
+  private publish(): void {
+    for (const listener of this.listeners) listener();
+  }
+}

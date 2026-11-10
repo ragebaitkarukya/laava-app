@@ -6,6 +6,9 @@ import { formatScience, textWidth } from '../../src/lib/diagram/text.ts';
 import { compileFormula, niceTicks, resolveMark } from '../../src/lib/diagram/layouts/plot.ts';
 import { moleculeGeometry } from '../../src/lib/diagram/layouts/chem.ts';
 import { parseLenient, splitObjects, DiagramStream } from '../../src/lib/diagram/stream.ts';
+import { layoutIllustration } from '../../src/lib/diagram/layouts/illustration.ts';
+import { Sketch, shapeBoxes } from '../../src/lib/diagram/sketch.ts';
+import { IllustrationSchema } from '../../src/lib/diagram/spec.ts';
 import { DIAGRAM_CARDS } from '../fixtures/diagram-cards.ts';
 
 /** Runs model lines through the compiler and the real protocol validator. */
@@ -232,6 +235,32 @@ describe('lenient JSON', () => {
     expect(issues).toEqual([]);
     expect(out.some((l) => l.includes('"Layers of the Earth"'))).toBe(true);
     expect(out.some((l) => l.includes('chips.add'))).toBe(true);
+  });
+});
+
+describe('illustration regions', () => {
+  it('keeps concentric shells concentric and small parts on them, instead of pushing them apart', () => {
+    const card = DIAGRAM_CARDS.atom[1] as Parameters<typeof layoutIllustration>[0];
+    const sketch = new Sketch();
+    layoutIllustration(IllustrationSchema.parse(card), sketch);
+    const centre = (id: string) => {
+      const outline = sketch.parts.find((p) => p.id === id)!.shapes.find((s) => s.kind === 'path' && s.fill)!;
+      const boxes = shapeBoxes(outline);
+      const x0 = Math.min(...boxes.map((b) => b[0]));
+      const x1 = Math.max(...boxes.map((b) => b[2]));
+      const y0 = Math.min(...boxes.map((b) => b[1]));
+      const y1 = Math.max(...boxes.map((b) => b[3]));
+      return [(x0 + x1) / 2, (y0 + y1) / 2];
+    };
+    const [cx, cy] = centre('n3');
+    for (const id of ['n2', 'n1', 'nuc']) {
+      const [x, y] = centre(id);
+      // Outline boxes include the hand wobble and closing overshoot, so allow a few px.
+      expect(Math.hypot(x - cx, y - cy), `${id} off centre`).toBeLessThan(10);
+    }
+    // The electron sits where it was put (on the n = 1 ring), not shoved outside every shell.
+    const [ex] = centre('e1');
+    expect(Math.abs(ex - 0.63 * 400)).toBeLessThan(4);
   });
 });
 

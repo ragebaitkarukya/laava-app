@@ -40,6 +40,11 @@ const GLYPH: Record<Glyph, { size: number; aspect: number; tone: Tone }> = {
   coil: { size: 0.32, aspect: 0.35, tone: 'main' },
 };
 
+/** Plain shapes that, when large, are regions other parts sit in (shells, layers, cytoplasm). */
+const REGION_GLYPHS = new Set<Glyph>(['oval', 'circle', 'blob', 'rings', 'vacuole']);
+/** Width (fraction of the body) from which a plain shape counts as a region. */
+const REGION_MIN = 0.2;
+
 /** A hand-drawn closed loop around an ellipse (see drawing-engine/hand.ts). */
 export function organicLoop(cx: number, cy: number, rx: number, ry: number, key: string): Seg[] {
   return polyline(handEllipse(cx, cy, rx, ry, key));
@@ -177,23 +182,63 @@ export function layoutIllustration(card: Illustration, sketch: Sketch): void {
         p.cy = by + (p.cy - by) / d;
       }
     } else {
-      p.cx = Math.min(BW - p.rx - 8, Math.max(p.rx + 8, p.cx));
-      p.cy = Math.min(BH - p.ry - 8, Math.max(p.ry + 8, p.cy));
+      // A part bigger than the box is centred on that axis (with no outline drawn, the fit scales it).
+      p.cx = 2 * p.rx + 16 > BW ? bx : Math.min(BW - p.rx - 8, Math.max(p.rx + 8, p.cx));
+      p.cy = 2 * p.ry + 16 > BH ? by : Math.min(BH - p.ry - 8, Math.max(p.ry + 8, p.cy));
     }
   };
   const placed: Placed[] = card.parts.map((part) => {
     const g = GLYPH[part.glyph];
-    const w = Math.min(0.6, part.size ?? g.size) * BW;
+    const w = Math.min(0.9, part.size ?? g.size) * BW;
     const p: Placed = { id: part.id, cx: part.at[0] * BW, cy: part.at[1] * BH, rx: w / 2, ry: (w * g.aspect) / 2, text: part.text };
     inside(p);
     return p;
   });
-  // Push overlapping parts apart (a few relaxation passes), staying inside the body.
+
+  // How each pair relates, decided once from where the model put them. Large plain
+  // shapes are regions (shells, layers, cytoplasm): a part placed inside one stays
+  // inside it, and a small part on or in one (an electron on its shell) is left
+  // where it is. Every other overlapping pair is pushed apart.
+  const isRegion = (i: number) => REGION_GLYPHS.has(card.parts[i].glyph) && placed[i].rx * 2 >= REGION_MIN * BW;
+  type Relation = 'concentric' | 'nested' | 'free' | 'apart';
+  const relation = (i: number, j: number): Relation => {
+    const [a, b] = placed[i].rx >= placed[j].rx ? [placed[i], placed[j]] : [placed[j], placed[i]];
+    if (!isRegion(placed.indexOf(a))) return 'apart';
+    const d = Math.hypot((b.cx - a.cx) / a.rx, (b.cy - a.cy) / a.ry);
+    if (b.rx < 0.3 * a.rx && d <= 1.2) return 'free';
+    if (d < 0.15) return 'concentric';
+    if (d <= 1 && b.rx <= 0.8 * a.rx && b.ry <= 0.8 * a.ry) return 'nested';
+    return 'apart';
+  };
+  const rel = placed.map((_, i) => placed.map((_, j): Relation => (i < j ? relation(i, j) : 'apart')));
+  /** Moves the smaller of a nested pair back fully inside the larger (onto its centre if concentric). */
+  const keepInside = (a: Placed, b: Placed, concentric: boolean) => {
+    const [outer, inner] = a.rx >= b.rx ? [a, b] : [b, a];
+    if (concentric) {
+      if (inner.cx === outer.cx && inner.cy === outer.cy) return false;
+      [inner.cx, inner.cy] = [outer.cx, outer.cy];
+      return true;
+    }
+    const lx = Math.max(0.5, outer.rx - inner.rx - 4);
+    const ly = Math.max(0.5, outer.ry - inner.ry - 4);
+    const d = Math.hypot((inner.cx - outer.cx) / lx, (inner.cy - outer.cy) / ly);
+    if (d <= 1) return false;
+    inner.cx = outer.cx + (inner.cx - outer.cx) / d;
+    inner.cy = outer.cy + (inner.cy - outer.cy) / d;
+    return true;
+  };
+
+  // Relaxation passes: keep nested parts inside their regions, push the rest apart, stay inside the body.
   for (let pass = 0; pass < 60; pass++) {
     let moved = false;
     for (let i = 0; i < placed.length; i++)
       for (let j = i + 1; j < placed.length; j++) {
         const [a, b] = [placed[i], placed[j]];
+        if (rel[i][j] === 'free') continue;
+        if (rel[i][j] === 'nested' || rel[i][j] === 'concentric') {
+          if (keepInside(a, b, rel[i][j] === 'concentric')) moved = true;
+          continue;
+        }
         const dx = (b.cx - a.cx) / (a.rx + b.rx + 6);
         const dy = (b.cy - a.cy) / (a.ry + b.ry + 6);
         const d = Math.hypot(dx, dy);

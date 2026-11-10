@@ -155,4 +155,18 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'step', show: ['mito', 'mito2'], say: 'Mitochondria supply ATP, the cell’s energy.' },
     { t: 'step', show: ['golgi', 'lys'], say: 'The Golgi packages proteins; lysosomes digest waste.' },
   ],
+  atom: [
+    { t: 'title', text: 'Bohr model of an atom' },
+    { t: 'card', kind: 'illustration', body: { shape: 'none' }, parts: [
+      { id: 'n3', glyph: 'circle', text: 'n = 3 shell', at: [0.5, 0.5], size: 0.62 },
+      { id: 'n2', glyph: 'circle', text: 'n = 2 shell', at: [0.5, 0.5], size: 0.44 },
+      { id: 'n1', glyph: 'circle', text: 'n = 1 shell', at: [0.5, 0.5], size: 0.26 },
+      { id: 'nuc', glyph: 'circle', text: 'Nucleus (p+, n0)', at: [0.5, 0.5], size: 0.08, tone: 'warn' },
+      { id: 'e1', glyph: 'vesicle', text: 'Electron', at: [0.63, 0.5], size: 0.03 },
+      { id: 'e2', glyph: 'vesicle', at: [0.5, 0.13], size: 0.03 },
+    ] },
+    { t: 'step', show: ['nuc'], say: 'Protons and neutrons sit in the nucleus.' },
+    { t: 'step', show: ['n1', 'n2', 'n3'], say: 'Electrons occupy fixed energy shells.' },
+    { t: 'step', show: ['e1', 'e2'], say: 'An electron jumps outward when it absorbs energy.' },
+  ],
 };

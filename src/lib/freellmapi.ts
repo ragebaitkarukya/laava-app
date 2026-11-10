@@ -93,11 +93,13 @@ export class FreeLLMAPIService {
       screenContext?: string;
       screenSnapshot?: string;
       userProfile?: { name?: string; context?: string };
+      /** Upper bound on the reply length (also keeps requests inside free-tier output limits). */
+      maxTokens?: number;
       callbacks: StreamCallbacks;
       signal?: AbortSignal;
     }
   ): Promise<void> {
-    const { model, activeWindow, screenContext, screenSnapshot, userProfile, callbacks, signal } = options;
+    const { model, activeWindow, screenContext, screenSnapshot, userProfile, maxTokens, callbacks, signal } = options;
     const messages = buildLaavaMessages(history, { activeWindow, screenContext, screenSnapshot, userProfile });
 
     try {
@@ -105,6 +107,7 @@ export class FreeLLMAPIService {
         model,
         messages,
         temperature: 0.7,
+        maxTokens,
         signal,
         onDelta: callbacks.onToken,
       });

@@ -38,6 +38,9 @@ const STARTERS = [
   "Simplify this logic: teach, don't do",
 ];
 
+/** Replies are meant to be short (see the persona); this caps a runaway answer and stays inside free-tier output limits. */
+const CHAT_MAX_TOKENS = 500;
+
 /** Within this many px of the bottom counts as "following the conversation". */
 const STICK_THRESHOLD = 48;
 
@@ -178,6 +181,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
     await brainService.streamChat(historyPayload, {
       model: 'auto',
+      maxTokens: CHAT_MAX_TOKENS,
       userProfile,
       activeWindow: isVisualQuery ? 'Visual Studio Code / Active Workspace' : undefined,
       screenContext: isVisualQuery ? 'User requested visual feedback on active workspace.' : undefined,

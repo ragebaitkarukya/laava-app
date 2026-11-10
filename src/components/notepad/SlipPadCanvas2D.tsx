@@ -173,11 +173,12 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
   sceneRef.current = scene;
 
   // Producer state
-  const assemblerRef = useRef(new SceneAssembler());
+  const assemblerRef = useRef<SceneAssembler | null>(null);
+  assemblerRef.current ??= new SceneAssembler();
   const logRef = useRef<{ first: SlipPadEvent | undefined; count: number }>({ first: undefined, count: 0 });
 
   // Consumer state (mutated only by the loop and the queueing layout effect)
-  const schedulerRef = useRef(new PlaybackScheduler<DrawItem>());
+  const [scheduler] = useState(() => new PlaybackScheduler<DrawItem>());
   const queuedGroupsRef = useRef(new Set<CommittedGroup>());
   const rafRef = useRef<number | null>(null);
   const lastFrameRef = useRef(0);
@@ -186,7 +187,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
   const penTransformRef = useRef<PenTransform>({ a: 1, d: 1, e: 0, f: 0 });
   const activeGroupRef = useRef<CommittedGroup | null>(null);
   const completedRef = useRef(false);
-  const audioClockRef = useRef(new WordScheduleAudioClock());
+  const [audioClock] = useState(() => new WordScheduleAudioClock());
 
   const callbacksRef = useRef({ onAnimationComplete, onFrameStats, onOpTimings });
   callbacksRef.current = { onAnimationComplete, onFrameStats, onOpTimings };
@@ -227,7 +228,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
       caption.textContent = group.narration ?? '';
       caption.style.display = group.narration ? '' : 'none';
     }
-    if (group.narration) audioClockRef.current.start(group.narration, group.beat);
+    if (group.narration) audioClock.start(group.narration, group.beat);
   };
 
   const reportCompletion = () => {
@@ -238,6 +239,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
     const w = window as unknown as Record<string, unknown>;
     w.__lastSlipPadOpTimings = timings;
     w.__lastSlipPadLoafEntries = longAnimationFramesRef.current;
+    w.__lastSlipPadFrameDeltas = [...frameDeltasRef.current];
     onOpTimings?.(timings);
     const deltas = [...frameDeltasRef.current].sort((a, b) => a - b);
     if (deltas.length > 0) {
@@ -251,7 +253,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
     frameDeltasRef.current.push(now - lastFrameRef.current);
     lastFrameRef.current = now;
 
-    const { active, completed } = schedulerRef.current.tick(now);
+    const { active, completed } = scheduler.tick(now);
     for (const item of completed) {
       drawAt(item, 1);
       const measured = now - (item.startedAt ?? now);
@@ -281,7 +283,6 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
   }, []);
 
   const ensureLoop = useCallback(() => {
-    const scheduler = schedulerRef.current;
     if (rafRef.current !== null || scheduler.paused) return;
     if (scheduler.idle) {
       if (sceneRef.current.ended && sceneRef.current.groups.length > 0) reportCompletion();
@@ -303,8 +304,8 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
     const log = logRef.current;
     if (events[0] !== log.first || events.length < log.count) {
       stopLoop();
-      schedulerRef.current.cancel();
-      audioClockRef.current.stop();
+      scheduler.cancel();
+      audioClock.stop();
       assemblerRef.current = new SceneAssembler();
       queuedGroupsRef.current = new Set();
       activeGroupRef.current = null;
@@ -315,7 +316,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
       setScene(EMPTY_SCENE);
     }
 
-    const assembler = assemblerRef.current;
+    const assembler = assemblerRef.current!;
     let changed = false;
     for (let i = logRef.current.count; i < events.length; i++) {
       changed = assembler.ingest(events[i]) || changed;
@@ -343,13 +344,12 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
       const layer = layers.children[i];
       if (!(layer instanceof SVGGElement)) return;
       queuedGroupsRef.current.add(group);
-      schedulerRef.current.enqueue(prepareGroup(layer, group), now);
+      scheduler.enqueue(prepareGroup(layer, group), now);
     });
     ensureLoop();
   }, [scene, ensureLoop]);
 
   useEffect(() => {
-    const scheduler = schedulerRef.current;
     if (autoPlay) {
       scheduler.resume(performance.now());
       ensureLoop();
@@ -362,7 +362,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
   useEffect(
     () => () => {
       stopLoop();
-      audioClockRef.current.stop();
+      audioClock.stop();
     },
     []
   );

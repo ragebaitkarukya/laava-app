@@ -27,6 +27,7 @@ Pick the ONE kind that shows the idea best:
 - timeline: events in time order
 - geometry: shapes, triangles, vectors, forces, angles (real coordinates)
 - reaction: chemical reactions with real molecule structures (SMILES)
+- illustration: a labelled figure of a thing's structure: cells, organelles, organs, atoms, the Earth's layers, devices, plants
 
 Output ONLY these JSON lines, one per line, no prose, no markdown:
 {"t":"title","text":"short title"}
@@ -34,6 +35,8 @@ Output ONLY these JSON lines, one per line, no prose, no markdown:
 {"t":"step","show":["id","id"],"say":"one short spoken sentence"}
 ... 2 to 5 steps ...
 {"t":"chips","options":["follow-up topic","follow-up topic"]}
+
+Usually one card. Use 2 (at most 3) cards when the answer has distinct parts that each deserve a picture: two reactions, a structure and the process it runs, before and after, two models side by side. For each extra card repeat: title line, card line, its steps. Put chips once, at the end.
 
 Card content by kind (ids: short lowercase words; tones: main, input, output, warn, muted, accent, alt):
 flow: {"t":"card","kind":"flow","dir":"LR","nodes":[{"id":"a","text":"Input","tone":"input"},{"id":"b","text":"Model","shape":"box"},{"id":"c","text":"Correct?","shape":"diamond"}],"edges":[{"from":"a","to":"b","text":"data"},{"from":"b","to":"c"}]}   shapes: box, round, diamond, circle
@@ -45,6 +48,7 @@ compare: {"t":"card","kind":"compare","columns":[{"id":"a","title":"Mitosis","it
 steps: {"t":"card","kind":"steps","items":[{"id":"s1","text":"x^2 - 5x + 6 = 0","note":"standard form"},{"id":"s2","text":"(x - 2)(x - 3) = 0"}]}
 timeline: {"t":"card","kind":"timeline","events":[{"id":"a","when":"1969","text":"Moon landing"}]}
 geometry: {"t":"card","kind":"geometry","points":{"A":[0,0],"B":[4,0],"C":[0,3]},"shapes":[{"id":"t","type":"polygon","pts":["A","B","C"],"fill":true},{"id":"r","type":"right","pts":["B","A","C"]},{"id":"h","type":"segment","pts":["B","C"],"text":"c = 5"}]}   types: segment, polygon, circle (pts [center], r), arrow, angle (pts [A,V,B], text), right (pts [A,V,B]), box (pts [center], w, h: a body)
+illustration: {"t":"card","kind":"illustration","body":{"shape":"oval","text":"Cell membrane","double":true},"parts":[{"id":"nuc","glyph":"nucleus","text":"Nucleus","at":[0.35,0.5]},{"id":"mito","glyph":"mitochondrion","text":"Mitochondrion","at":[0.75,0.35]},{"id":"er","glyph":"er","text":"Rough ER","at":[0.3,0.22]},{"id":"g","glyph":"golgi","text":"Golgi apparatus","at":[0.68,0.72]}]}   body shapes: oval, circle, rect, blob, none; glyphs: nucleus, mitochondrion, er, golgi, ribosomes, vacuole, chloroplast, vesicle, oval, circle, blob, rings (shells, layers), stack, wave, coil (DNA); "at" is the part's position inside the body as fractions [0..1, 0..1]; optional "size" (fraction of body width); the body's id is "body"
   forces on a body: {"t":"card","kind":"geometry","points":{"C":[0,0],"R":[3,0],"L":[-2,0],"D":[0,-2]},"shapes":[{"id":"cart","type":"box","pts":["C"],"w":2,"h":1.2,"text":"m = 2 kg"},{"id":"f","type":"arrow","pts":["C","R"],"text":"F = 10 N"},{"id":"fr","type":"arrow","pts":["C","L"],"text":"friction 4 N","tone":"warn"},{"id":"w","type":"arrow","pts":["C","D"],"text":"mg","tone":"muted"}]}   arrow length shows magnitude
 reaction: {"t":"card","kind":"reaction","reactants":[{"id":"sa","smiles":"OC(=O)c1ccccc1O","name":"Salicylic acid"}],"products":[{"id":"asp","smiles":"CC(=O)Oc1ccccc1C(=O)O","name":"Aspirin"}],"above":"(CH3CO)2O","below":"H3PO4, heat","notes":[{"id":"n","text":"OH → OCOCH3"},{"id":"bp","text":"+ CH3COOH","tone":"muted"}]}   the arrow's id is "arrow"; SMILES must be valid; show complete reactions (all reactants and products)
 

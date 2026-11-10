@@ -31,18 +31,26 @@ describe('PlaybackScheduler', () => {
     expect(s.tick(800).active).toMatchObject({ item: { id: 'g2-a' }, progress: 0.5 });
   });
 
-  it('plays items back to back with the configured gap, completing several in one late frame', () => {
+  it('plays items back to back with the configured gap', () => {
+    const s = new PlaybackScheduler<Item>(EASINGS.linear, 10);
+    s.enqueue([{ id: 'a', durationMs: 100 }, { id: 'b', durationMs: 100 }], 0);
+    expect(s.tick(100).completed.map((i) => i.id)).toEqual(['a']);
+    expect(s.tick(105).active).toMatchObject({ item: { id: 'b' }, progress: 0 }); // inside the gap
+    expect(s.tick(160).active).toMatchObject({ item: { id: 'b' }, progress: 0.5 });
+  });
+
+  it('a late frame never skips items: the next item starts at that frame', () => {
     const s = new PlaybackScheduler<Item>(EASINGS.linear, 10);
     s.enqueue([
       { id: 'a', durationMs: 100 },
       { id: 'b', durationMs: 100 },
       { id: 'c', durationMs: 100 },
     ], 0);
-    // One 250 ms frame: a ends at 100, b runs 110..210, c starts at 220.
-    const frame = s.tick(250);
-    expect(frame.completed.map((i) => i.id)).toEqual(['a', 'b']);
-    expect(frame.active?.item.id).toBe('c');
-    expect(frame.active?.progress).toBeCloseTo(0.3, 10);
+    // One 250 ms jank frame completes only 'a'; 'b' then gets its full 100 ms.
+    const late = s.tick(250);
+    expect(late.completed.map((i) => i.id)).toEqual(['a']);
+    expect(late.active).toMatchObject({ item: { id: 'b' }, progress: 0 });
+    expect(s.tick(300).active).toMatchObject({ item: { id: 'b' }, progress: 0.5 });
   });
 
   it('cancel mid-stroke drops the active and queued items', () => {

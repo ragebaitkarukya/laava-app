@@ -5,6 +5,7 @@
  * active item's eased progress for a given timestamp. The producer may stall
  * at any point; when the queue runs dry the scheduler idles, and an item
  * enqueued later starts from zero at its arrival time instead of jumping ahead.
+ * A late frame never skips items: the next item starts at that frame.
  * Pause freezes the timeline exactly; resume continues from the same progress.
  */
 
@@ -72,7 +73,9 @@ export class PlaybackScheduler<T extends PlaybackItem> {
       }
       completed.push(this.queue.shift()!);
       this.lastEnd = end;
-      this.activeStart = end + this.gapMs;
+      // A late frame delays the next item rather than skipping through it:
+      // every stroke is drawn for its full duration.
+      this.activeStart = Math.max(end + this.gapMs, t);
     }
     return { active: null, completed };
   }

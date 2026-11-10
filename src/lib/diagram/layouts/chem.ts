@@ -11,7 +11,7 @@
 import SmilesDrawer from 'smiles-drawer';
 import type { z } from 'zod';
 import type { ReactionSchema } from '../spec';
-import { Sketch, ROLE, type Pt, polyline } from '../sketch';
+import { Sketch, INK, type Pt, polyline } from '../sketch';
 import { FONT, formatScience, textWidth, lineHeight } from '../text';
 
 const SCALE = 1.15; // smiles-drawer bond length is 30; ~35 reads well next to 15px labels
@@ -115,7 +115,7 @@ export function moleculeGeometry(smiles: string): MoleculeGeometry | null {
 }
 
 /** Draws a molecule into `partId` with its box's top-left at (x, y): ring(s), then each bond and its atom label. */
-export function drawMolecule(sketch: Sketch, partId: string, mol: MoleculeGeometry, x: number, y: number, role = ROLE.main): void {
+export function drawMolecule(sketch: Sketch, partId: string, mol: MoleculeGeometry, x: number, y: number, role = INK): void {
   const dx = x - mol.box.minX;
   const dy = y - mol.box.minY;
   const at = (i: number): Pt => [mol.atoms[i].p[0] + dx, mol.atoms[i].p[1] + dy];

@@ -19,6 +19,9 @@ export const ROLE: Record<Tone, Role> = {
   alt: 'structure',
 };
 
+/** Dark neutral strokes: chemical structures, marked points. */
+export const INK: Role = 'ink';
+
 export type Pt = [number, number];
 
 export type Seg =

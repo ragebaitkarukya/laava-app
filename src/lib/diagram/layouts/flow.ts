@@ -12,7 +12,8 @@ import { FONT, formatScience, textWidth, wrap, lineHeight } from '../text';
 
 type Flow = z.infer<typeof FlowSchema>;
 
-const MAX_NODE_TEXT = 150;
+/** Wrap width for node text: narrower when ranks run left to right, so the chain stays compact. */
+const MAX_NODE_TEXT = { LR: 112, TB: 150 } as const;
 const PAD_X = 14;
 const PAD_Y = 10;
 
@@ -27,7 +28,7 @@ export function layoutFlow(card: Flow, sketch: Sketch): void {
   g.setGraph({
     rankdir: card.dir,
     // Edge labels sit beside the edge, so leave room for them between ranks.
-    ranksep: card.dir === 'LR' ? Math.max(48, labelWidth + 28) : Math.max(44, FONT.note * 2 + 16),
+    ranksep: card.dir === 'LR' ? Math.max(44, labelWidth + 18) : Math.max(40, FONT.note * 2 + 14),
     nodesep: card.dir === 'TB' ? Math.max(28, labelWidth + 16) : 26,
     marginx: 0,
     marginy: 0,
@@ -36,7 +37,7 @@ export function layoutFlow(card: Flow, sketch: Sketch): void {
 
   const lines = new Map<string, string[]>();
   for (const node of card.nodes) {
-    const ls = wrap(formatScience(node.text), FONT.label, MAX_NODE_TEXT, 3);
+    const ls = wrap(formatScience(node.text), FONT.label, MAX_NODE_TEXT[card.dir], 3);
     lines.set(node.id, ls);
     const tw = Math.max(...ls.map((l) => textWidth(l, FONT.label)));
     const th = ls.length * lineHeight(FONT.label);
@@ -74,7 +75,7 @@ export function layoutFlow(card: Flow, sketch: Sketch): void {
     return [x - w / 2 - 2, y - h / 2 - 2, x + w / 2 + 2, y + h / 2 + 2];
   });
   for (const e of edges) {
-    const pts = (g.edge(e.from, e.to).points as { x: number; y: number }[]).map((p) => [p.x, p.y] as Pt);
+    const pts = straighten((g.edge(e.from, e.to).points as { x: number; y: number }[]).map((p) => [p.x, p.y] as Pt));
     const id = edgeId(e.from, e.to);
     sketch.part(id, [e.from, e.to]);
     sketch.add(id, { kind: 'path', segs: polyline(pts), role: 'context', width: 1.6, arrow: 'end', dash: e.dashed ? 'dashed' : 'solid', fill: false });
@@ -83,6 +84,15 @@ export function layoutFlow(card: Flow, sketch: Sketch): void {
 }
 
 type Rect = [number, number, number, number];
+
+/** Drops points that lie on the line between their neighbours (dagre splits straight edges into halves). */
+function straighten(pts: Pt[]): Pt[] {
+  return pts.filter((p, i) => {
+    if (i === 0 || i === pts.length - 1) return true;
+    const [a, b] = [pts[i - 1], pts[i + 1]];
+    return Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) > 0.5 * Math.hypot(b[0] - a[0], b[1] - a[1]);
+  });
+}
 const hits = (a: Rect, b: Rect) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 /**
@@ -97,7 +107,7 @@ export function placeEdgeLabel(sketch: Sketch, partId: string, pts: Pt[], label:
   const candidates: { x: number; y: number; anchor: 'start' | 'middle' | 'end' }[] = [];
   for (const [a, b] of segments) {
     const horizontal = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
-    for (const t of [0.5, 0.3, 0.7]) {
+    for (const t of [0.5, 0.35, 0.65, 0.2, 0.8]) {
       const x = a[0] + (b[0] - a[0]) * t;
       const y = a[1] + (b[1] - a[1]) * t;
       if (horizontal) candidates.push({ x, y: y - 7, anchor: 'middle' }, { x, y: y + h + 4, anchor: 'middle' });

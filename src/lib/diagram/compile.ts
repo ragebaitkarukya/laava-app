@@ -13,7 +13,7 @@
 
 import { CardSchema, LineSchema, type Card } from './spec';
 import { Sketch, toSceneObject, type Part, type Pt } from './sketch';
-import { FONT } from './text';
+import { FONT, formatScience } from './text';
 import { layoutFlow } from './layouts/flow';
 import { layoutCycle, layoutSequence, layoutNetwork, layoutCompare, layoutSteps, layoutTimeline } from './layouts/basic';
 import { layoutPlot } from './layouts/plot';
@@ -28,6 +28,8 @@ const CONTENT_TOP = 56;
 const AREA = { x: MARGIN, y: CONTENT_TOP, w: CANVAS.w - 2 * MARGIN, h: CANVAS.h - CONTENT_TOP - MARGIN };
 const MAX_GROUP = SLIPPAD_CONFIG.limits.maxObjectsPerGroup;
 const MAX_NARRATION = SLIPPAD_CONFIG.limits.maxNarrationLength;
+/** Small pictures may grow this much to use the card; text stays proportionate to the title. */
+const MAX_UPSCALE = 1.25;
 
 /** Protocol event without the envelope (v/seq/scene are stamped by the event stream). */
 export type EventBody = Record<string, unknown> & { t: string };
@@ -60,10 +62,9 @@ function fit(sketch: Sketch): Laid {
   const b = sketch.bounds();
   const w = Math.max(1, b.maxX - b.minX);
   const h = Math.max(1, b.maxY - b.minY);
-  const k = Math.min(1, AREA.w / w, AREA.h / h);
-  // Centre horizontally; sit near the top of the area (balanced, like a page).
+  const k = Math.min(MAX_UPSCALE, AREA.w / w, AREA.h / h);
   const ox = AREA.x + (AREA.w - w * k) / 2;
-  const oy = AREA.y + Math.min((AREA.h - h * k) / 2, 18);
+  const oy = AREA.y + (AREA.h - h * k) / 2;
   return { sketch, k, map: ([x, y]) => [ox + (x - b.minX) * k, oy + (y - b.minY) * k] };
 }
 
@@ -145,7 +146,7 @@ export class DiagramCompiler {
   private begin(title: string): void {
     if (this.started) return;
     this.started = true;
-    const text = clip(title || 'Sketch', SLIPPAD_CONFIG.limits.maxTitleLength);
+    const text = clip(formatScience(title || 'Sketch'), SLIPPAD_CONFIG.limits.maxTitleLength);
     this.emit({ t: 'scene.begin', title: text, canvas: { ...CANVAS }, mode: 'card' });
     if (title) {
       const group = this.openGroup();

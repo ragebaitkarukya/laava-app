@@ -46,6 +46,7 @@ export interface SlipPadConfig {
     structure: string;  // Structure & frames (Purple)
     context: string;    // Background / reference (Gray)
     emphasis: string;   // Accent highlight
+    ink: string;        // Neutral dark strokes (textbook structures, marked points)
     darkInk: string;
     haloBg: string;
   };
@@ -129,6 +130,7 @@ export const SLIPPAD_CONFIG: SlipPadConfig = {
     structure: '#7C3AED',  // Purple
     context: '#64748B',    // Slate / Gray
     emphasis: '#D97706',   // Amber
+    ink: '#1F2937',
     darkInk: '#0F172A',
     haloBg: '#FDFBF7',
   },

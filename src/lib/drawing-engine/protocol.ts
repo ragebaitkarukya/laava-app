@@ -70,7 +70,8 @@ export const RoleSchema = z.enum([
   'error',
   'structure',
   'context',
-  'emphasis'
+  'emphasis',
+  'ink'
 ]);
 export type Role = z.infer<typeof RoleSchema>;
 

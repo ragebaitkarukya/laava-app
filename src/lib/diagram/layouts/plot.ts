@@ -9,7 +9,7 @@
 import { parse, type MathNode } from 'mathjs';
 import type { z } from 'zod';
 import type { PlotSchema } from '../spec';
-import { Sketch, ROLE, type Pt, type Seg, polyline } from '../sketch';
+import { Sketch, ROLE, INK, type Pt, type Seg, polyline } from '../sketch';
 import { FONT, formatScience, textWidth } from '../text';
 
 type Plot = z.infer<typeof PlotSchema>;
@@ -196,7 +196,7 @@ export function layoutPlot(card: Plot, sketch: Sketch): void {
     if (y === undefined || !Number.isFinite(y) || m.x < x0 || m.x > x1 || y < y0 || y > y1) continue;
     const [px, py] = [X(m.x), Y(y)];
     sketch.part(m.id, [], ['axes', ...(m.series ? [m.series] : [])]);
-    sketch.add(m.id, { kind: 'ellipse', cx: px, cy: py, rx: 4, ry: 4, role: 'emphasis', fill: true });
+    sketch.add(m.id, { kind: 'ellipse', cx: px, cy: py, rx: 4, ry: 4, role: INK, fill: true });
     const label = formatScience(m.text);
     const right = px + 10 + textWidth(label, FONT.note) <= W + 40;
     sketch.text(m.id, [label], right ? px + 9 : px - 9, py - 9, { px: FONT.note, anchor: right ? 'start' : 'end' });

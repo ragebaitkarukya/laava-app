@@ -228,4 +228,18 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'step', show: ['shell1', 'shell2'], say: 'The first two shells are full with two and eight electrons.' },
     { t: 'step', show: ['shell3'], say: 'One lone electron in the third shell makes sodium very reactive.' },
   ],
+  mirror: [
+    { t: 'title', text: 'Concave mirror: object beyond C' },
+    { t: 'card', kind: 'optics', element: 'concave-mirror', f: 2, object: { distance: 5, height: 1 } },
+    { t: 'step', show: ['axis', 'object'], say: 'A concave mirror with its focus F and centre of curvature C; the object stands beyond C.' },
+    { t: 'step', show: ['ray1'], say: 'A ray parallel to the axis reflects through the focus.' },
+    { t: 'step', show: ['ray2', 'image'], say: 'A ray to the pole reflects at an equal angle; where they meet is a real, inverted, smaller image.' },
+  ],
+  magnifier: [
+    { t: 'title', text: 'Magnifying glass' },
+    { t: 'card', kind: 'optics', element: 'convex-lens', f: 3, object: { distance: 1.8, height: 0.9 } },
+    { t: 'step', show: ['axis', 'object'], say: 'The object sits inside the focal length of a convex lens.' },
+    { t: 'step', show: ['ray1', 'ray2'], say: 'The refracted rays spread apart, so they never meet on the far side.' },
+    { t: 'step', show: ['image'], say: 'Traced backward they meet at an upright, magnified, virtual image.' },
+  ],
 };

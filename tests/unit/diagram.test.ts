@@ -8,6 +8,7 @@ import { moleculeGeometry } from '../../src/lib/diagram/layouts/chem.ts';
 import { parseLenient, splitObjects, DiagramStream } from '../../src/lib/diagram/stream.ts';
 import { layoutIllustration } from '../../src/lib/diagram/layouts/illustration.ts';
 import { handPolyline, handPathD } from '../../src/lib/drawing-engine/hand.ts';
+import { solveImage } from '../../src/lib/diagram/layouts/optics.ts';
 import { Sketch, shapeBoxes } from '../../src/lib/diagram/sketch.ts';
 import { IllustrationSchema } from '../../src/lib/diagram/spec.ts';
 import { DIAGRAM_CARDS } from '../fixtures/diagram-cards.ts';
@@ -461,7 +462,7 @@ describe('lesson prompt', () => {
     const examples = LESSON_SYSTEM_PROMPT.split('\n')
       .filter((l) => l.includes('{"t":"card","kind":"') && !l.includes('"kind":"..."'))
       .map((l) => splitObjects(l.slice(l.indexOf('{"t":"card"')))[0]);
-    expect(examples.length).toBeGreaterThanOrEqual(14);
+    expect(examples.length).toBeGreaterThanOrEqual(15);
     const kinds = new Set<string>();
     for (const example of examples) {
       const card = JSON.parse(example);
@@ -534,3 +535,57 @@ describe('circuit and atom cards', () => {
     expect(rings.map((ring) => onRing(ring.rx))).toEqual([2, 8, 1]);
   });
 });
+
+describe('ray diagrams worked out by the engine', () => {
+  it('solves the mirror and lens equations', () => {
+    // Concave mirror, f = 2, object at 5: 1/v = 1/2 - 1/5, so v = 10/3 (real), m = -2/3 (inverted, smaller).
+    expect(solveImage('concave-mirror', 2, 5)!.v).toBeCloseTo(10 / 3, 6);
+    expect(solveImage('concave-mirror', 2, 5)!.m).toBeCloseTo(-2 / 3, 6);
+    // Convex lens as a magnifier, f = 3, object at 1.8: v = -4.5 (virtual), m = +2.5 (upright, larger).
+    expect(solveImage('convex-lens', 3, 1.8)!.v).toBeCloseTo(-4.5, 6);
+    expect(solveImage('convex-lens', 3, 1.8)!.m).toBeCloseTo(2.5, 6);
+    // Diverging elements always give a virtual, upright, smaller image.
+    for (const element of ['convex-mirror', 'concave-lens'] as const) {
+      for (const u of [0.5, 2, 10]) {
+        const { v, m } = solveImage(element, 2, u)!;
+        expect(v).toBeLessThan(0);
+        expect(m).toBeGreaterThan(0);
+        expect(m).toBeLessThan(1);
+      }
+    }
+    // Object at the focus: no finite image.
+    expect(solveImage('concave-mirror', 2, 2)).toBeNull();
+  });
+
+  it('draws both rays through the image point and states what kind of image it is', () => {
+    const { objects, compileIssues } = run(DIAGRAM_CARDS.mirror);
+    expect(compileIssues).toEqual([]);
+    expectCleanLayout(objects);
+    const texts = objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text);
+    expect(texts).toEqual(expect.arrayContaining(['F', 'C', 'Object', 'Image', 'Concave mirror']));
+    expect(texts.find((t) => t.startsWith('Real'))).toBe('Real, inverted, diminished   (v = 3.33, m = −0.67)');
+
+    // The image arrow's tip is where the two outgoing rays cross: each ray's last stroke passes within a pixel of it.
+    const paths = objects.filter((o): o is Extract<SceneObject, { type: 'path' }> => o.type === 'path' && o.arrow === 'end');
+    const ends = (p: { d: string }) => [...p.d.matchAll(/[ML] ([\d.-]+) ([\d.-]+)/g)].map((m) => [+m[1], +m[2]]);
+    const [objectArrow, ray1, ray2, imageArrow] = paths.map(ends);
+    expect(objectArrow).toHaveLength(2);
+    const tip = imageArrow[1];
+    for (const ray of [ray1, ray2]) {
+      const [a, b] = ray;
+      const off = Math.abs((b[0] - a[0]) * (a[1] - tip[1]) - (a[0] - tip[0]) * (b[1] - a[1])) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+      expect(off).toBeLessThan(1);
+    }
+  });
+
+  it('handles every element, an object at the focus, and an object far inside it', () => {
+    for (const element of ['concave-mirror', 'convex-mirror', 'convex-lens', 'concave-lens'] as const) {
+      for (const distance of [0.6, 2, 2.4, 9]) {
+        const { compileIssues, objects } = run([{ t: 'card', kind: 'optics', element, f: 2, object: { distance, height: 1 } }]);
+        expect(compileIssues, `${element} at ${distance}`).toEqual([]);
+        expectCleanLayout(objects);
+      }
+    }
+  });
+});
+

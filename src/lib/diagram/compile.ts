@@ -24,6 +24,7 @@ import { layoutReaction, layoutMolecules } from './layouts/chem';
 import { layoutIllustration } from './layouts/illustration';
 import { layoutCircuit } from './layouts/circuit';
 import { layoutAtom } from './layouts/atom';
+import { layoutOptics } from './layouts/optics';
 import { SLIPPAD_CONFIG } from '../drawing-engine/config';
 
 export const CANVAS = { w: 640, h: 380 } as const;
@@ -62,6 +63,7 @@ function draw(card: Card, compact = false): Sketch {
     case 'molecule': layoutMolecules(card, sketch); break;
     case 'circuit': layoutCircuit(card, sketch); break;
     case 'atom': layoutAtom(card, sketch); break;
+    case 'optics': layoutOptics(card, sketch); break;
     case 'illustration': layoutIllustration(card, sketch); break;
   }
   return sketch;
@@ -108,6 +110,8 @@ function defaultTitle(card: Card): string {
       return card.molecules.map((m) => m.name).join(', ');
     case 'atom':
       return `${card.name ?? card.symbol} atom`;
+    case 'optics':
+      return `Image formed by a ${card.element.replace('-', ' ')}`;
     case 'compare':
       return card.columns.map((c) => c.title).join(' vs ');
     case 'flow':

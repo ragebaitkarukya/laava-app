@@ -150,6 +150,16 @@ export const AtomSchema = z.object({
   shells: z.array(z.number().int().min(0).max(32)).min(1).max(7),
 });
 
+/** A ray diagram the engine works out: it solves for the image and draws the principal rays. */
+export const OpticsSchema = z.object({
+  kind: z.literal('optics'),
+  element: z.enum(['concave-mirror', 'convex-mirror', 'convex-lens', 'concave-lens']),
+  /** Focal length, as a positive number in any unit. */
+  f: z.number().positive().max(1e6),
+  /** Where the object stands (distance from the element, same unit) and how tall it is. */
+  object: z.object({ distance: z.number().positive().max(1e7), height: z.number().positive().max(1e6).optional() }),
+});
+
 export const GLYPHS = ['nucleus', 'mitochondrion', 'er', 'golgi', 'ribosomes', 'vacuole', 'chloroplast', 'vesicle', 'oval', 'circle', 'blob', 'rings', 'stack', 'wave', 'coil'] as const;
 
 /** A labelled figure: parts drawn as recognisable glyphs inside a body, with callout labels. */
@@ -195,6 +205,7 @@ export const CardSchema = z.discriminatedUnion('kind', [
   MoleculeSchema,
   CircuitSchema,
   AtomSchema,
+  OpticsSchema,
 ]);
 export type Card = z.infer<typeof CardSchema>;
 export type CardKind = Card['kind'];

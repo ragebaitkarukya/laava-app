@@ -153,6 +153,17 @@ function drawAt(item: DrawItem, progress: number): { x: number; y: number } | nu
   }
 }
 
+/** The event log being folded: which log it is (by its first event) and how far it has been read. */
+interface Producer {
+  first: SlipPadEvent | undefined;
+  ingested: number;
+  assembler: SceneAssembler;
+}
+
+function newProducer(first: SlipPadEvent | undefined): Producer {
+  return { first, ingested: 0, assembler: new SceneAssembler() };
+}
+
 function percentile(sorted: number[], p: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
 }
@@ -176,9 +187,8 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
   sceneRef.current = scene;
 
   // Producer state
-  const assemblerRef = useRef<SceneAssembler | null>(null);
-  assemblerRef.current ??= new SceneAssembler();
-  const logRef = useRef<{ first: SlipPadEvent | undefined; count: number }>({ first: undefined, count: 0 });
+  const [initialProducer] = useState(() => newProducer(undefined));
+  const producerRef = useRef(initialProducer);
 
   // Consumer state (mutated only by the loop and the queueing layout effect)
   const [scheduler] = useState(() => new PlaybackScheduler<DrawItem>());
@@ -304,28 +314,27 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
   // Producer: fold new events into the assembler
   // ----------------------------------------------------
   useEffect(() => {
-    const log = logRef.current;
-    if (events[0] !== log.first || events.length < log.count) {
+    let producer = producerRef.current;
+    if (events[0] !== producer.first || events.length < producer.ingested) {
+      // A different log: start over with a fresh assembler and an empty playback queue.
       stopLoop();
       scheduler.cancel();
       audioClock.stop();
-      assemblerRef.current = new SceneAssembler();
       queuedGroupsRef.current = new Set();
       activeGroupRef.current = null;
       completedRef.current = false;
       frameDeltasRef.current = [];
       timingsRef.current = [];
-      logRef.current = { first: events[0], count: 0 };
+      producer = producerRef.current = newProducer(events[0]);
       setScene(EMPTY_SCENE);
     }
 
-    const assembler = assemblerRef.current!;
     let changed = false;
-    for (let i = logRef.current.count; i < events.length; i++) {
-      changed = assembler.ingest(events[i]) || changed;
+    for (let i = producer.ingested; i < events.length; i++) {
+      changed = producer.assembler.ingest(events[i]) || changed;
     }
-    logRef.current.count = events.length;
-    if (changed) setScene(assembler.snapshot);
+    producer.ingested = events.length;
+    if (changed) setScene(producer.assembler.snapshot);
   }, [events]);
 
   // Queue newly mounted groups before the browser paints them.

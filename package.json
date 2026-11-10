@@ -21,7 +21,6 @@
     "clsx": "^2.1.1",
     "dagre": "^0.8.5",
     "gsap": "^3.15.1",
-    "html-to-image": "^1.11.13",
     "katex": "^0.19.1",
     "lucide-react": "^0.475.0",
     "mathjax-full": "^3.2.2",

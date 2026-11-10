@@ -58,13 +58,12 @@ export class SlipPadEventStream {
       return;
     }
 
-    const stageA = validateStageA(stamped);
-    if (!stageA.valid) {
-      this.handlers.onIssue?.({ line, stage: 'A', errors: stageA.errors });
+    const { valid, errors, event } = validateStageA(stamped);
+    if (!valid || !event) {
+      this.handlers.onIssue?.({ line, stage: 'A', errors });
       return;
     }
 
-    const event = stageA.event!;
     const stageB = validateStageB(event, this.ctx);
     if (!stageB.valid) {
       this.handlers.onIssue?.({ line, stage: 'B', errors: stageB.errors });

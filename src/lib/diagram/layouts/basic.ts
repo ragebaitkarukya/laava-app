@@ -17,7 +17,7 @@ function textBox(sketch: Sketch, part: string, cx: number, cy: number, text: str
   const ls = wrap(formatScience(text), FONT.label, maxText, 3);
   const w = Math.max(64, Math.max(...ls.map((l) => textWidth(l, FONT.label))) + 26);
   const h = Math.max(36, ls.length * lh(FONT.label) + 18);
-  sketch.add(part, { kind: 'rect', x: cx - w / 2, y: cy - h / 2, w, h, radius: Math.min(h / 2, 14), role, fill: true });
+  sketch.add(part, { kind: 'rect', x: cx - w / 2, y: cy - h / 2, w, h, radius: Math.min(h / 2, 14), role, fill: true, hand: true });
   sketch.text(part, ls, cx, cy - (ls.length * lh(FONT.label)) / 2 + FONT.label * 0.95, { anchor: 'middle' });
   return { w, h };
 }
@@ -152,7 +152,7 @@ export function layoutCompare(card: z.infer<typeof CompareSchema>, sketch: Sketc
   card.columns.forEach((col, i) => {
     const x = i * (colW + gap);
     const b = blocks[i];
-    sketch.add(col.id, { kind: 'rect', x, y: 0, w: colW, h, radius: 14, role: ROLE[col.tone], fill: true });
+    sketch.add(col.id, { kind: 'rect', x, y: 0, w: colW, h, radius: 14, role: ROLE[col.tone], fill: true, hand: true });
     let y = 18 + FONT.heading * 0.8;
     y += sketch.text(col.id, b.title, x + colW / 2, y, { px: FONT.heading, bold: true, anchor: 'middle' });
     y += 10;
@@ -171,7 +171,7 @@ export function layoutSteps(card: z.infer<typeof StepsSchema>, sketch: Sketch): 
     const note = item.note ? wrap(formatScience(item.note), FONT.note, textW, 2) : [];
     const blockH = ls.length * lh(FONT.label) + note.length * lh(FONT.note);
     const cy = y + Math.max(13, lh(FONT.label) / 2);
-    sketch.add(item.id, { kind: 'ellipse', cx: 13, cy, rx: 13, ry: 13, role: 'primary', fill: true });
+    sketch.add(item.id, { kind: 'ellipse', cx: 13, cy, rx: 13, ry: 13, role: 'primary', fill: true, hand: true });
     sketch.text(item.id, [String(i + 1)], 13, cy + 5, { px: FONT.label - 1, bold: true, anchor: 'middle' });
     let ty = y + FONT.label * 0.95 + Math.max(0, 13 - lh(FONT.label) / 2);
     ty += sketch.text(item.id, ls, 38, ty);

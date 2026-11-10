@@ -34,8 +34,8 @@ export type Seg =
   | { c: 'Z' };
 
 export type Shape =
-  | { kind: 'rect'; x: number; y: number; w: number; h: number; radius: number; role: Role; fill: boolean }
-  | { kind: 'ellipse'; cx: number; cy: number; rx: number; ry: number; role: Role; fill: boolean }
+  | { kind: 'rect'; x: number; y: number; w: number; h: number; radius: number; role: Role; fill: boolean; hand?: boolean }
+  | { kind: 'ellipse'; cx: number; cy: number; rx: number; ry: number; role: Role; fill: boolean; hand?: boolean }
   | { kind: 'poly'; pts: Pt[]; closed: boolean; role: Role; fill: boolean }
   | { kind: 'path'; segs: Seg[]; role: Role; width: number; arrow: 'none' | 'end' | 'both'; dash: 'solid' | 'dashed' | 'dotted'; fill: boolean; fillOpacity?: number }
   | { kind: 'text'; x: number; y: number; text: string; px: number; bold: boolean; anchor: 'start' | 'middle' | 'end'; role: Role };
@@ -133,11 +133,11 @@ export function toSceneObject(s: Shape, id: string, map: (p: Pt) => Pt, k: numbe
   switch (s.kind) {
     case 'rect': {
       const [x, y] = map([s.x, s.y]);
-      return { type: 'rect', id, role: s.role, at: [r1(x), r1(y)], size: [r1(s.w * k), r1(s.h * k)], radius: r1(s.radius * k), fill: s.fill, rough: false };
+      return { type: 'rect', id, role: s.role, at: [r1(x), r1(y)], size: [r1(s.w * k), r1(s.h * k)], radius: r1(s.radius * k), fill: s.fill, rough: !!s.hand };
     }
     case 'ellipse': {
       const [cx, cy] = map([s.cx, s.cy]);
-      return { type: 'ellipse', id, role: s.role, center: [r1(cx), r1(cy)], rx: r1(s.rx * k), ry: r1(s.ry * k), fill: s.fill, rough: false };
+      return { type: 'ellipse', id, role: s.role, center: [r1(cx), r1(cy)], rx: r1(s.rx * k), ry: r1(s.ry * k), fill: s.fill, rough: !!s.hand };
     }
     case 'poly':
       return { type: s.closed ? 'polygon' : 'polyline', id, role: s.role, points: s.pts.map((p) => map(p).map(r1) as Pt), fill: s.fill };

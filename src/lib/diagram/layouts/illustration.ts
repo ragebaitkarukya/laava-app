@@ -14,6 +14,7 @@ import type { IllustrationSchema, Tone } from '../spec';
 import type { Role } from '../../drawing-engine/protocol';
 import { Sketch, ROLE, INK, type Pt, type Seg, polyline } from '../sketch';
 import { FONT, formatScience, textWidth, wrap, lineHeight } from '../text';
+import { seeded, handEllipse } from '../../drawing-engine/hand';
 
 type Illustration = z.infer<typeof IllustrationSchema>;
 type Glyph = Illustration['parts'][number]['glyph'];
@@ -39,46 +40,15 @@ const GLYPH: Record<Glyph, { size: number; aspect: number; tone: Tone }> = {
   coil: { size: 0.32, aspect: 0.35, tone: 'main' },
 };
 
-/** Small deterministic PRNG (mulberry32) seeded from a string. */
-function seeded(key: string): () => number {
-  let h = 2166136261;
-  for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  let a = h >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/**
- * A hand-drawn closed loop around an ellipse: radius varies smoothly by about
- * 2.5%, and the stroke runs a little past its start so the ends overlap.
- */
-export function organicLoop(cx: number, cy: number, rx: number, ry: number, rnd: () => number, closeForFill = false): Seg[] {
-  const amp = 0.025;
-  const [p1, p2, f2] = [rnd() * Math.PI * 2, rnd() * Math.PI * 2, 2 + Math.floor(rnd() * 2)];
-  const start = rnd() * Math.PI * 2;
-  const sweep = Math.PI * 2 + (closeForFill ? 0 : 0.18);
-  const n = 72;
-  const pts: Pt[] = [];
-  for (let i = 0; i <= n; i++) {
-    const a = start + (sweep * i) / n;
-    const k = 1 + amp * Math.sin(a * 1 + p1) + amp * 0.6 * Math.sin(a * f2 + p2);
-    // The overshoot drifts slightly inward, like a pen finishing a loop.
-    const drift = !closeForFill && a > start + Math.PI * 2 ? 1 - (a - start - Math.PI * 2) * 0.12 : 1;
-    pts.push([cx + rx * k * drift * Math.cos(a), cy + ry * k * drift * Math.sin(a)]);
-  }
-  const segs = polyline(pts);
-  return closeForFill ? [...segs, { c: 'Z' }] : segs;
+/** A hand-drawn closed loop around an ellipse (see drawing-engine/hand.ts). */
+export function organicLoop(cx: number, cy: number, rx: number, ry: number, key: string): Seg[] {
+  return polyline(handEllipse(cx, cy, rx, ry, key));
 }
 
 /** Filled organic shape: a hand-drawn outline whose tint fades in as it closes. */
 function organicShape(sketch: Sketch, part: string, cx: number, cy: number, rx: number, ry: number, role: Role, key: string, fillOpacity: number, width = 1.8): void {
   // One stroke: the fill tint fades in as the hand-drawn outline closes (SVG fills an open loop as closed).
-  sketch.add(part, { kind: 'path', segs: organicLoop(cx, cy, rx, ry, seeded(key)), role, width, arrow: 'none', dash: 'solid', fill: true, fillOpacity });
+  sketch.add(part, { kind: 'path', segs: organicLoop(cx, cy, rx, ry, key), role, width, arrow: 'none', dash: 'solid', fill: true, fillOpacity });
 }
 
 const stroke = (segs: Seg[], role: Role, width = 1.6): Parameters<Sketch['add']>[1] => ({ kind: 'path', segs, role, width, arrow: 'none', dash: 'solid', fill: false });
@@ -145,7 +115,7 @@ function drawGlyph(sketch: Sketch, part: string, glyph: Glyph, cx: number, cy: n
       [1, 0.68, 0.36].forEach((k, i) => organicShape(sketch, part, cx, cy, rx * k, ry * k, role, `${key}:${i}`, 0.12 + i * 0.12, 1.6));
       break;
     case 'stack':
-      [0, 1, 2].forEach((i) => sketch.add(part, { kind: 'rect', x: cx - rx + i * 5, y: cy - ry + i * (h / 3), w: w - i * 10, h: h / 3 - 4, radius: 6, role, fill: true }));
+      [0, 1, 2].forEach((i) => sketch.add(part, { kind: 'rect', x: cx - rx + i * 5, y: cy - ry + i * (h / 3), w: w - i * 10, h: h / 3 - 4, radius: 6, role, fill: true, hand: true }));
       break;
     case 'wave': {
       const pts: Pt[] = Array.from({ length: 41 }, (_, i) => [cx - rx + (w * i) / 40, cy + Math.sin((i / 40) * Math.PI * 4) * ry]);
@@ -187,11 +157,11 @@ export function layoutIllustration(card: Illustration, sketch: Sketch): void {
   sketch.part('body');
   const bodyRole = ROLE[card.body.tone];
   if (shape === 'rect') {
-    sketch.add('body', { kind: 'rect', x: 0, y: 0, w: BW, h: BH, radius: 18, role: bodyRole, fill: true });
+    sketch.add('body', { kind: 'rect', x: 0, y: 0, w: BW, h: BH, radius: 18, role: bodyRole, fill: true, hand: true });
   } else if (shape !== 'none') {
     const squash = shape === 'blob' ? 0.96 : 1;
     organicShape(sketch, 'body', bx, by, BW / 2, (BH / 2) * squash, bodyRole, `body:${shape}`, 0.16, 2);
-    if (card.body.double) sketch.add('body', stroke(organicLoop(bx, by, BW / 2 - 6, (BH / 2) * squash - 6, seeded('body:inner')), bodyRole, 1.4));
+    if (card.body.double) sketch.add('body', stroke(organicLoop(bx, by, BW / 2 - 6, (BH / 2) * squash - 6, 'body:inner'), bodyRole, 1.4));
   }
 
   // 2. Parts, placed from the model's relative positions, kept inside the body and apart from each other.

@@ -71,8 +71,8 @@ function layoutSnake(card: Flow, order: string[], edges: Flow['edges'], sketch: 
     const node = byId.get(b.id)!;
     const [x, y] = centre(i);
     const role = ROLE[node.tone];
-    if (node.shape === 'circle') sketch.add(b.id, { kind: 'ellipse', cx: x, cy: y, rx: Math.max(b.w, b.h) / 2, ry: Math.max(b.w, b.h) / 2, role, fill: true });
-    else sketch.add(b.id, { kind: 'rect', x: x - b.w / 2, y: y - b.h / 2, w: b.w, h: b.h, radius: node.shape === 'round' ? b.h / 2 : 10, role, fill: true });
+    if (node.shape === 'circle') sketch.add(b.id, { kind: 'ellipse', cx: x, cy: y, rx: Math.max(b.w, b.h) / 2, ry: Math.max(b.w, b.h) / 2, role, fill: true, hand: true });
+    else sketch.add(b.id, { kind: 'rect', x: x - b.w / 2, y: y - b.h / 2, w: b.w, h: b.h, radius: node.shape === 'round' ? b.h / 2 : 10, role, fill: true, hand: true });
     sketch.text(b.id, b.ls, x, y - (b.ls.length * lineHeight(FONT.label)) / 2 + FONT.label * 0.95, { anchor: 'middle' });
   });
 
@@ -141,9 +141,9 @@ export function layoutFlow(card: Flow, sketch: Sketch): void {
     if (node.shape === 'diamond') {
       sketch.add(node.id, { kind: 'poly', pts: [[x, y - h / 2], [x + w / 2, y], [x, y + h / 2], [x - w / 2, y]], closed: true, role, fill: true });
     } else if (node.shape === 'circle') {
-      sketch.add(node.id, { kind: 'ellipse', cx: x, cy: y, rx: w / 2, ry: h / 2, role, fill: true });
+      sketch.add(node.id, { kind: 'ellipse', cx: x, cy: y, rx: w / 2, ry: h / 2, role, fill: true, hand: true });
     } else {
-      sketch.add(node.id, { kind: 'rect', x: x - w / 2, y: y - h / 2, w, h, radius: node.shape === 'round' ? h / 2 : 10, role, fill: true });
+      sketch.add(node.id, { kind: 'rect', x: x - w / 2, y: y - h / 2, w, h, radius: node.shape === 'round' ? h / 2 : 10, role, fill: true, hand: true });
     }
     const ls = lines.get(node.id)!;
     const block = ls.length * lineHeight(FONT.label);

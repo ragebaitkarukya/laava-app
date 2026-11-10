@@ -10,6 +10,7 @@
 
 import { memo } from 'react';
 import { SLIPPAD_CONFIG } from '../../lib/drawing-engine/config.ts';
+import { handRoundedRect, handEllipse, toPathD } from '../../lib/drawing-engine/hand.ts';
 import type { CommittedGroup, RenderObject } from '../../lib/drawing-engine/scene-assembler.ts';
 import type { SolvedLabelPlacement } from '../../lib/drawing-engine/layout-solver.ts';
 
@@ -75,19 +76,32 @@ function SceneObjectShape({ obj }: { obj: RenderObject }) {
           {obj.fill && (
             <ellipse cx={cx} cy={cy} rx={obj.rx} ry={obj.ry} fill={stroke} fillOpacity={obj.role === 'output' ? 0.35 : 0.2} className="anim-fill" style={HIDDEN} />
           )}
-          <ellipse
-            id={obj.id}
-            cx={cx}
-            cy={cy}
-            rx={obj.rx}
-            ry={obj.ry}
-            stroke={stroke}
-            strokeWidth={isEmphasized ? 2.5 : 1.5}
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="anim-stroke"
-          />
+          {obj.rough ? (
+            <path
+              id={obj.id}
+              d={toPathD(handEllipse(cx, cy, obj.rx, obj.ry, obj.id, 0.02))}
+              stroke={stroke}
+              strokeWidth={isEmphasized ? 2.5 : 1.6}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="anim-stroke"
+            />
+          ) : (
+            <ellipse
+              id={obj.id}
+              cx={cx}
+              cy={cy}
+              rx={obj.rx}
+              ry={obj.ry}
+              stroke={stroke}
+              strokeWidth={isEmphasized ? 2.5 : 1.5}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="anim-stroke"
+            />
+          )}
           {isEmphasized && (
             <ellipse cx={cx} cy={cy} rx={obj.rx + 3} ry={obj.ry + 3} stroke={stroke} strokeWidth={1.2} fill="none" strokeDasharray="2 2" opacity={0.8} />
           )}
@@ -103,20 +117,34 @@ function SceneObjectShape({ obj }: { obj: RenderObject }) {
           {obj.fill && (
             <rect x={x} y={y} width={w} height={h} rx={obj.radius || 4} fill={stroke} fillOpacity={0.12} className="anim-fill" style={HIDDEN} />
           )}
-          <rect
-            id={obj.id}
-            x={x}
-            y={y}
-            width={w}
-            height={h}
-            rx={obj.radius || 4}
-            stroke={stroke}
-            strokeWidth={2}
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="anim-stroke"
-          />
+          {obj.rough ? (
+            // Hand-drawn outline over the crisp fill.
+            <path
+              id={obj.id}
+              d={toPathD(handRoundedRect(x, y, w, h, obj.radius || 4, obj.id))}
+              stroke={stroke}
+              strokeWidth={2}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="anim-stroke"
+            />
+          ) : (
+            <rect
+              id={obj.id}
+              x={x}
+              y={y}
+              width={w}
+              height={h}
+              rx={obj.radius || 4}
+              stroke={stroke}
+              strokeWidth={2}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="anim-stroke"
+            />
+          )}
           {obj.text && (
             <text
               id={`text-${obj.id}`}

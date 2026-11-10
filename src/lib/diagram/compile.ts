@@ -83,6 +83,20 @@ export function layoutCard(card: Card): Laid {
   return fit(draw(card));
 }
 
+/** A title from the card's own content, for a card that arrived without one. */
+function defaultTitle(card: Card): string {
+  switch (card.kind) {
+    case 'reaction':
+      return `${card.reactants.map((r) => r.name).join(' + ')} → ${card.products.map((p) => p.name).join(' + ')}`;
+    case 'illustration':
+      return card.body.text ?? '';
+    case 'compare':
+      return card.columns.map((c) => c.title).join(' vs ');
+    default:
+      return '';
+  }
+}
+
 const normalise = (id: string) => id.trim().toLowerCase().replace(/\s*(->|→|=>|-)\s*>?/g, '>').replace(/\s+/g, '');
 
 function clip(text: string, max: number): string {
@@ -178,7 +192,7 @@ export class DiagramCompiler {
       return;
     }
     const inlineTitle = typeof (raw as { title?: unknown }).title === 'string' ? (raw as { title: string }).title : '';
-    const title = inlineTitle || this.pendingTitle;
+    const title = inlineTitle || this.pendingTitle || defaultTitle(parsed.data);
     this.pendingTitle = '';
 
     const laid = layoutCard(parsed.data);

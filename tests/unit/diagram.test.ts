@@ -5,7 +5,7 @@ import type { SlipPadEvent, SceneObject } from '../../src/lib/drawing-engine/pro
 import { formatScience, textWidth } from '../../src/lib/diagram/text.ts';
 import { compileFormula, niceTicks, resolveMark } from '../../src/lib/diagram/layouts/plot.ts';
 import { moleculeGeometry } from '../../src/lib/diagram/layouts/chem.ts';
-import { parseLenient } from '../../src/lib/diagram/stream.ts';
+import { parseLenient, splitObjects, DiagramStream } from '../../src/lib/diagram/stream.ts';
 import { DIAGRAM_CARDS } from '../fixtures/diagram-cards.ts';
 
 /** Runs model lines through the compiler and the real protocol validator. */
@@ -216,5 +216,38 @@ describe('lenient JSON', () => {
     expect(parseLenient('{“a”:1}')).toEqual({ a: 1 });
     expect(parseLenient('{"p":{"D":[0,-2]"},"s":[1]}')).toEqual({ p: { D: [0, -2] }, s: [1] });
     expect(() => parseLenient('{"a":')).toThrow();
+  });
+
+  it('splits objects run together on one line and drops trailing chatter', () => {
+    expect(splitObjects('{"t":"title","text":"a {b}"}{"t":"chips"}')).toEqual(['{"t":"title","text":"a {b}"}', '{"t":"chips"}']);
+    expect(splitObjects('{"t":"chips"} hope this helps')).toEqual(['{"t":"chips"}']);
+    expect(splitObjects('{"a":')).toEqual(['{"a":']);
+
+    const out: string[] = [];
+    const issues: string[] = [];
+    const stream = new DiagramStream((l) => out.push(l), (i) => issues.push(i.error));
+    stream.push('{"t":"title","text":"Layers of the Earth"}{"t":"card","kind":"steps","items":[{"id":"s1","text":"Crust"}]}\n');
+    stream.push('{"t":"step","show":["s1"],"say":"The crust is thin."} {"t":"chips","options":["Plates","Core"]}\n');
+    stream.end();
+    expect(issues).toEqual([]);
+    expect(out.some((l) => l.includes('"Layers of the Earth"'))).toBe(true);
+    expect(out.some((l) => l.includes('chips.add'))).toBe(true);
+  });
+});
+
+describe('lenient card values', () => {
+  it('clamps out-of-range illustration numbers instead of rejecting the card', () => {
+    const { compileIssues, events } = run([
+      { t: 'card', kind: 'illustration', body: { shape: 'none' }, parts: [{ id: 'shell', glyph: 'rings', text: 'Shells', at: [1.2, 0.5], size: 0.85 }] },
+    ]);
+    expect(compileIssues).toEqual([]);
+    expect(events.some((e) => e.t === 'object.add')).toBe(true);
+  });
+
+  it('gives an untitled reaction card a title from its content', () => {
+    const { events } = run([
+      { t: 'card', kind: 'reaction', reactants: [{ id: 'p', name: 'Phenol' }], products: [{ id: 's', name: 'Salicylaldehyde' }] },
+    ]);
+    expect(events[0]).toMatchObject({ t: 'scene.begin', title: 'Phenol → Salicylaldehyde' });
   });
 });

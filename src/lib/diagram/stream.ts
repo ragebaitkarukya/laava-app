@@ -46,6 +46,12 @@ export class DiagramStream {
   private handle(raw: string): void {
     const line = raw.trim();
     if (!line || FENCE.test(line) || line === 'NONE') return;
+    const objects = splitObjects(line);
+    if (objects.length > 1 || objects[0] !== line) {
+      // Two lines run together (`{...}{...}`) or a line with trailing chatter: handle each object.
+      for (const obj of objects) this.handle(obj);
+      return;
+    }
     let parsed: unknown;
     try {
       parsed = parseLenient(line);
@@ -57,6 +63,29 @@ export class DiagramStream {
     if (typeof t === 'string' && DIAGRAM_LINES.has(t)) this.compiler.line(parsed, line);
     else this.emitLine(line);
   }
+}
+
+/**
+ * The top-level `{...}` objects in a line (braces inside strings ignored).
+ * Text outside objects is dropped once a complete object was found; a line
+ * with no complete object comes back whole so its parse error is reported.
+ */
+export function splitObjects(line: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inString) {
+      if (ch === '\\') i++;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === '{') {
+      if (depth++ === 0) start = i;
+    } else if (ch === '}' && depth > 0 && --depth === 0) out.push(line.slice(start, i + 1));
+  }
+  return out.length ? out : [line];
 }
 
 /**

@@ -19,6 +19,8 @@ const tone = z.enum(['main', 'input', 'output', 'warn', 'muted', 'accent', 'alt'
 export type Tone = z.infer<typeof tone>;
 
 const point = z.tuple([z.number().finite(), z.number().finite()]);
+/** A number clamped into range rather than rejected: one out-of-range value must not cost the whole card. */
+const clamped = (min: number, max: number) => z.number().finite().transform((v) => Math.min(max, Math.max(min, v)));
 
 export const FlowSchema = z.object({
   kind: z.literal('flow'),
@@ -127,9 +129,9 @@ export const IllustrationSchema = z.object({
         glyph: z.enum(GLYPHS).catch('blob'),
         text: z.string().max(40).optional(),
         /** Position inside the body, as fractions of its width and height (0..1). */
-        at: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
+        at: z.tuple([clamped(0, 1), clamped(0, 1)]),
         /** Width as a fraction of the body's width. */
-        size: z.number().min(0.03).max(0.6).optional(),
+        size: clamped(0.03, 0.9).optional(),
         tone: tone.optional(),
       })
     )

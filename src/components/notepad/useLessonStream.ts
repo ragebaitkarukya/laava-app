@@ -45,6 +45,7 @@ export function useLessonStream() {
             drew: result.drew,
             events: result.events,
             rejectedLines: result.issues.length,
+            attempts: result.attempts.map((a) => `${a.model}:${a.outcome}:${Math.round(a.ms)}ms`).join(' -> '),
             ...result.timings,
           });
           if (result.issues.length > 0) console.warn('[SlipPad] rejected lesson lines', result.issues);

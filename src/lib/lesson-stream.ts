@@ -51,74 +51,155 @@ export interface LessonTurn {
   content: string;
 }
 
+export type AttemptOutcome = 'drew' | 'declined' | 'empty' | 'no-first-event' | 'failed' | 'partial';
+
+export interface LessonAttempt {
+  model: string;
+  outcome: AttemptOutcome;
+  ms: number;
+  error?: string;
+}
+
 export interface LessonResult {
   /** True when at least one group was committed (the card has something to show). */
   drew: boolean;
   events: number;
   issues: StreamIssue[];
+  /** Every model tried, in order, and how each attempt ended. */
+  attempts: LessonAttempt[];
   /** performance.now() deltas from request start, in ms; null when the milestone never happened. */
   timings: { firstEventMs: number | null; firstCommitMs: number | null; totalMs: number };
 }
 
 /**
- * Measured 2026-11-10 through the local proxy, same lesson prompt: "auto" was
- * routed to dots-3-note-preview and returned 0 chars after 36.2 s;
- * qwen3.8-27b gave its first token at 321 ms and finished in 3.05 s.
+ * Tried in order. Measured 2026-11-10 through the local proxy with this
+ * prompt: qwen3.8-27b streamed its first token at 321 ms (but the free Groq
+ * tier allows ~1,000 output tokens/min and the proxy's OVH route sometimes
+ * returns empty completions); "auto" produced a good lesson in 2.8 s once,
+ * and once was routed to a provider that returned nothing for 36.2 s.
  */
-const LESSON_MODEL = 'qwen3.8-27b';
+export const LESSON_MODELS = ['qwen3.8-27b', 'auto'] as const;
+
+/**
+ * An attempt that has produced no valid event by this point is abandoned for
+ * the next model. Good attempts produced their first event in 363-524 ms;
+ * failing ones ran 17-37 s before ending empty.
+ */
+export const FIRST_EVENT_DEADLINE_MS = 6000;
 
 /** How many prior turns give the drawer enough context for follow-ups like "draw that". */
 const CONTEXT_TURNS = 4;
 
+type Complete = (request: Parameters<typeof brainService.streamCompletion>[0]) => Promise<string>;
+
+class DeadlineExceeded extends Error {
+  name = 'DeadlineExceeded';
+}
+
 export async function streamLesson(
   history: readonly LessonTurn[],
-  options: { signal?: AbortSignal; onEvent: (event: SlipPadEvent) => void }
+  options: {
+    signal?: AbortSignal;
+    onEvent: (event: SlipPadEvent) => void;
+    /** The completion transport; defaults to the quota-gated brain service. */
+    complete?: Complete;
+  }
 ): Promise<LessonResult> {
+  const complete: Complete = options.complete ?? ((request) => brainService.streamCompletion(request));
   const t0 = performance.now();
   const issues: StreamIssue[] = [];
+  const attempts: LessonAttempt[] = [];
   let events = 0;
   let firstEventMs: number | null = null;
   let firstCommitMs: number | null = null;
 
-  const stream = new SlipPadEventStream({
-    onEvent: (event) => {
-      events++;
-      firstEventMs ??= performance.now() - t0;
-      if (event.t === 'group.commit') firstCommitMs ??= performance.now() - t0;
-      options.onEvent(event);
-    },
-    onIssue: (issue) => {
-      if (issue.line !== 'NONE') issues.push(issue); // NONE is the model declining to draw
-    },
-  });
+  const messages = lessonMessages(history);
 
+  for (const model of LESSON_MODELS) {
+    const attemptStart = performance.now();
+    const controller = new AbortController();
+    const abortOnOuter = () => controller.abort();
+    options.signal?.addEventListener('abort', abortOnOuter);
+    let attemptEvents = 0;
+    let text = '';
+
+    const stream = new SlipPadEventStream({
+      onEvent: (event) => {
+        attemptEvents++;
+        events++;
+        firstEventMs ??= performance.now() - t0;
+        if (event.t === 'group.commit') firstCommitMs ??= performance.now() - t0;
+        options.onEvent(event);
+      },
+      onIssue: (issue) => {
+        if (issue.line !== 'NONE') issues.push(issue);
+      },
+    });
+
+    const deadline = setTimeout(() => {
+      if (attemptEvents === 0) controller.abort(new DeadlineExceeded());
+    }, FIRST_EVENT_DEADLINE_MS);
+
+    const record = (outcome: AttemptOutcome, error?: string) =>
+      attempts.push({ model, outcome, ms: performance.now() - attemptStart, ...(error ? { error } : {}) });
+
+    try {
+      await complete({
+        model,
+        temperature: 0.2,
+        maxTokens: 3000,
+        signal: controller.signal,
+        messages,
+        onDelta: (delta) => {
+          text += delta;
+          stream.push(delta);
+        },
+      });
+      stream.end();
+      if (attemptEvents > 0) {
+        record(firstCommitMs !== null ? 'drew' : 'partial');
+        break;
+      }
+      if (text.trim().startsWith('NONE')) {
+        record('declined'); // the model chose not to draw: that is an answer, not a failure
+        break;
+      }
+      record('empty');
+    } catch (err) {
+      if (options.signal?.aborted) throw err;
+      if (controller.signal.reason instanceof DeadlineExceeded) {
+        record('no-first-event');
+      } else {
+        record(attemptEvents > 0 ? 'partial' : 'failed', (err as Error).message);
+        if (attemptEvents > 0) break; // never splice a second model's scene onto a partial one
+      }
+    } finally {
+      clearTimeout(deadline);
+      options.signal?.removeEventListener('abort', abortOnOuter);
+    }
+  }
+
+  return {
+    drew: firstCommitMs !== null,
+    events,
+    issues,
+    attempts,
+    timings: { firstEventMs, firstCommitMs, totalMs: performance.now() - t0 },
+  };
+}
+
+function lessonMessages(history: readonly LessonTurn[]) {
   const recent = history.slice(-CONTEXT_TURNS);
   const latest = recent[recent.length - 1];
   const context = recent
     .slice(0, -1)
     .map((turn) => `${turn.role}: ${turn.content}`)
     .join('\n');
-
-  await brainService.streamCompletion({
-    model: LESSON_MODEL,
-    temperature: 0.2,
-    maxTokens: 3000,
-    signal: options.signal,
-    messages: [
-      { role: 'system', content: LESSON_SYSTEM_PROMPT },
-      {
-        role: 'user',
-        content: context ? `Conversation so far:\n${context}\n\nLatest message: ${latest?.content ?? ''}` : latest?.content ?? '',
-      },
-    ],
-    onDelta: (delta) => stream.push(delta),
-  });
-  stream.end();
-
-  return {
-    drew: firstCommitMs !== null,
-    events,
-    issues,
-    timings: { firstEventMs, firstCommitMs, totalMs: performance.now() - t0 },
-  };
+  return [
+    { role: 'system' as const, content: LESSON_SYSTEM_PROMPT },
+    {
+      role: 'user' as const,
+      content: context ? `Conversation so far:\n${context}\n\nLatest message: ${latest?.content ?? ''}` : latest?.content ?? '',
+    },
+  ];
 }

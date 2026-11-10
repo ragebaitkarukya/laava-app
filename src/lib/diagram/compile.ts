@@ -20,7 +20,7 @@ import { layoutFlow } from './layouts/flow';
 import { layoutCycle, layoutSequence, layoutNetwork, layoutCompare, layoutSteps, layoutTimeline } from './layouts/basic';
 import { layoutPlot } from './layouts/plot';
 import { layoutGeometry } from './layouts/geometry';
-import { layoutReaction } from './layouts/chem';
+import { layoutReaction, layoutMolecules } from './layouts/chem';
 import { layoutIllustration } from './layouts/illustration';
 import { SLIPPAD_CONFIG } from '../drawing-engine/config';
 
@@ -57,6 +57,7 @@ function draw(card: Card): Sketch {
     case 'timeline': layoutTimeline(card, sketch); break;
     case 'geometry': layoutGeometry(card, sketch); break;
     case 'reaction': layoutReaction(card, sketch); break;
+    case 'molecule': layoutMolecules(card, sketch); break;
     case 'illustration': layoutIllustration(card, sketch); break;
   }
   return sketch;
@@ -90,6 +91,8 @@ function defaultTitle(card: Card): string {
       return `${card.reactants.map((r) => r.name).join(' + ')} → ${card.products.map((p) => p.name).join(' + ')}`;
     case 'illustration':
       return card.body.text ?? '';
+    case 'molecule':
+      return card.molecules.map((m) => m.name).join(', ');
     case 'compare':
       return card.columns.map((c) => c.title).join(' vs ');
     case 'flow':

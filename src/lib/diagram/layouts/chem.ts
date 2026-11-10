@@ -1,5 +1,5 @@
 /**
- * Chemistry: molecules from SMILES and reaction schemes.
+ * Chemistry: molecules from SMILES, on their own or in reaction schemes.
  *
  * smiles-drawer computes textbook 2D coordinates (it renders nothing here);
  * this module turns them into pen strokes in the card's style: the ring
@@ -10,7 +10,7 @@
 
 import SmilesDrawer from 'smiles-drawer';
 import type { z } from 'zod';
-import type { ReactionSchema } from '../spec';
+import type { ReactionSchema, MoleculeSchema } from '../spec';
 import { Sketch, INK, type Pt, polyline } from '../sketch';
 import { FONT, formatScience, textWidth, lineHeight } from '../text';
 
@@ -46,8 +46,8 @@ interface SdEdge {
   isPartOfAromaticRing: boolean;
 }
 
-/** 2D structure for a SMILES string, or null if it does not parse. */
-export function moleculeGeometry(smiles: string): MoleculeGeometry | null {
+/** 2D structure for a SMILES string (bond length 30 x `scale`), or null if it does not parse. */
+export function moleculeGeometry(smiles: string, scale = SCALE): MoleculeGeometry | null {
   let tree: unknown = null;
   try {
     SmilesDrawer.parse(smiles, (t: unknown) => (tree = t), () => (tree = null));
@@ -82,7 +82,7 @@ export function moleculeGeometry(smiles: string): MoleculeGeometry | null {
 
   const atoms = vertices.map((v) => {
     const el = v.value.element;
-    const p: Pt = [v.position.x * SCALE, v.position.y * SCALE];
+    const p: Pt = [v.position.x * scale, v.position.y * scale];
     if (el === 'C') return { p, label: null, leftH: false, el };
     const used = bonds.filter((b) => b.a === v.id || b.b === v.id).reduce((s, b) => s + b.order, 0);
     const h = v.value.bracket?.hcount ?? (v.value.isPartOfAromaticRing ? 0 : Math.max(0, (VALENCE[el] ?? 0) - used));
@@ -276,6 +276,49 @@ export function layoutReaction(card: Reaction, sketch: Sketch): void {
   const notesY = nameY + lineHeight(FONT.label) + 18;
   card.notes.forEach((note, i) => {
     sketch.text(note.id, [formatScience(note.text)], (total / Math.max(1, card.notes.length)) * i, notesY, {
+      role: note.tone === 'muted' ? 'context' : 'primary',
+    });
+  });
+}
+
+type Molecules = z.infer<typeof MoleculeSchema>;
+
+/** Bond scale by how many structures share the card: one molecule is drawn large. */
+const MOLECULE_SCALE = [1.6, 1.4, 1.15];
+
+/**
+ * One to three structures side by side, each with its name underneath (the
+ * structure of glucose; cis and trans; an acid and its conjugate base).
+ * A SMILES string that does not parse falls back to the name written large.
+ */
+export function layoutMolecules(card: Molecules, sketch: Sketch): void {
+  const scale = MOLECULE_SCALE[card.molecules.length - 1] ?? SCALE;
+  const items = card.molecules.map((m) => {
+    const mol = m.smiles ? moleculeGeometry(m.smiles, scale) : null;
+    const name = formatScience(m.name);
+    const [w, h] = mol ? [mol.box.maxX - mol.box.minX, mol.box.maxY - mol.box.minY] : [textWidth(name, FONT.heading, true), FONT.heading];
+    return { ...m, mol, name, w, h, slot: Math.max(w, textWidth(name, FONT.label, true), m.note ? textWidth(formatScience(m.note), FONT.note) : 0) };
+  });
+  const tallest = Math.max(...items.map((i) => i.h));
+  const nameY = tallest / 2 + 32;
+  let x = 0;
+  for (const item of items) {
+    sketch.part(item.id);
+    const cx = x + item.slot / 2;
+    if (item.mol) {
+      drawMolecule(sketch, item.id, item.mol, cx - item.w / 2, -item.h / 2);
+      sketch.text(item.id, [item.name], cx, nameY, { anchor: 'middle', bold: true });
+    } else {
+      sketch.text(item.id, [item.name], cx, 7, { px: FONT.heading, bold: true, anchor: 'middle' });
+    }
+    if (item.note) sketch.text(item.id, [formatScience(item.note)], cx, nameY + lineHeight(FONT.label), { px: FONT.note, anchor: 'middle', role: 'context' });
+    x += item.slot + 56;
+  }
+  const total = x - 56;
+  const notesY = nameY + lineHeight(FONT.label) * (items.some((i) => i.note) ? 2 : 1) + 14;
+  card.notes.forEach((note, i) => {
+    sketch.text(note.id, [formatScience(note.text)], (total / card.notes.length) * (i + 0.5), notesY, {
+      anchor: 'middle',
       role: note.tone === 'muted' ? 'context' : 'primary',
     });
   });

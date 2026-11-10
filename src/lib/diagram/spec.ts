@@ -113,6 +113,13 @@ export const ReactionSchema = z.object({
   notes: z.array(z.object({ id, text: z.string().max(50), tone: tone.default('main') })).max(3).default([]),
 });
 
+/** One to three molecular structures on their own (no reaction). */
+export const MoleculeSchema = z.object({
+  kind: z.literal('molecule'),
+  molecules: z.array(z.object({ id, smiles: z.string().max(160).optional(), name: z.string().max(40), note: z.string().max(40).optional() })).min(1).max(3),
+  notes: z.array(z.object({ id, text: z.string().max(50), tone: tone.default('main') })).max(3).default([]),
+});
+
 export const GLYPHS = ['nucleus', 'mitochondrion', 'er', 'golgi', 'ribosomes', 'vacuole', 'chloroplast', 'vesicle', 'oval', 'circle', 'blob', 'rings', 'stack', 'wave', 'coil'] as const;
 
 /** A labelled figure: parts drawn as recognisable glyphs inside a body, with callout labels. */
@@ -155,6 +162,7 @@ export const CardSchema = z.discriminatedUnion('kind', [
   TimelineSchema,
   GeometrySchema,
   ReactionSchema,
+  MoleculeSchema,
 ]);
 export type Card = z.infer<typeof CardSchema>;
 export type CardKind = Card['kind'];

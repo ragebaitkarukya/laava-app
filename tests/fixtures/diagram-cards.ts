@@ -200,4 +200,10 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'step', show: ['obj', 'r1', 'r1b'], say: 'A ray parallel to the axis bends through the focus.' },
     { t: 'step', show: ['r2', 'img'], say: 'A ray through the centre goes straight; where they meet is the image.' },
   ],
+  molecule: [
+    { t: 'title', text: 'Glucose' },
+    { t: 'card', kind: 'molecule', molecules: [{ id: 'glc', smiles: 'OCC1OC(O)C(O)C(O)C1O', name: 'Glucose (C6H12O6)', note: 'ring form' }], notes: [{ id: 'n', text: '5 OH groups make it water-soluble' }] },
+    { t: 'step', show: ['glc'], say: 'Glucose is a six-membered ring with one oxygen in it.' },
+    { t: 'step', show: ['n'], say: 'Its five hydroxyl groups make it dissolve in water.' },
+  ],
 };

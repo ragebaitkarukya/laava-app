@@ -6,28 +6,6 @@ import {
 } from '../../src/lib/drawing-engine/pipeline-validator.ts';
 
 describe('SlipPad 2D: Streaming Protocol Verification (Stage A & Stage B)', () => {
-  it('re-assembles fragmented NDJSON chunks correctly', () => {
-    let buffer = '';
-    const chunk1 = '{"v":1,"scene":"s1","seq":0,"t":"scene.begin","title":"Test"}\n{"v":1,"scene":"s1","seq":1,"t":"group.be';
-    const chunk2 = 'gin","group":"g1","beat":1}\n';
-    
-    const lines: string[] = [];
-    for (const chunk of [chunk1, chunk2]) {
-      buffer += chunk;
-      let newlineIdx = buffer.indexOf('\n');
-      while (newlineIdx !== -1) {
-        const line = buffer.slice(0, newlineIdx).trim();
-        buffer = buffer.slice(newlineIdx + 1);
-        if (line) lines.push(line);
-        newlineIdx = buffer.indexOf('\n');
-      }
-    }
-
-    expect(lines).toHaveLength(2);
-    expect(JSON.parse(lines[0]).t).toBe('scene.begin');
-    expect(JSON.parse(lines[1]).t).toBe('group.begin');
-  });
-
   it('rejects duplicate object IDs in Stage B', () => {
     const ctx = new ValidationContext();
     validateStageB({ v: 1, scene: 's1', seq: 0, t: 'scene.begin', title: 'T', canvas: { w: 640, h: 400 }, mode: 'card' }, ctx);

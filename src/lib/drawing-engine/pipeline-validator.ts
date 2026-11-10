@@ -17,6 +17,8 @@ export interface ValidationStageResult {
   stage: 'A' | 'B' | 'C' | 'D';
   errors: string[];
   repairable: boolean;
+  /** Stage A only: the schema-parsed event, with protocol defaults applied. */
+  event?: SlipPadEvent;
   repairError?: {
     groupId: string;
     objectId?: string;
@@ -119,7 +121,7 @@ export function validateStageA(rawLine: string): ValidationStageResult {
     }
   }
 
-  return { stage: 'A', valid: true, errors: [], repairable: true };
+  return { stage: 'A', valid: true, errors: [], repairable: true, event };
 }
 
 /**

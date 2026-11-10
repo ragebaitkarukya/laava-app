@@ -10,6 +10,7 @@ import { parse, type MathNode } from 'mathjs';
 import type { z } from 'zod';
 import type { PlotSchema } from '../spec';
 import { Sketch, ROLE, INK, type Pt, type Seg, polyline } from '../sketch';
+import type { Role } from '../../drawing-engine/protocol';
 import { FONT, formatScience, textWidth } from '../text';
 
 type Plot = z.infer<typeof PlotSchema>;
@@ -73,6 +74,37 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
   return ticks;
 }
 
+type Rect = [number, number, number, number];
+type Anchor = 'start' | 'middle' | 'end';
+
+/**
+ * Places plot labels so they clear the axes' labels, tick labels and each
+ * other: tries each candidate position in order and takes the first free one.
+ */
+class LabelPlacer {
+  readonly taken: Rect[] = [];
+  box(text: string, x: number, y: number, px: number, anchor: Anchor, bold = false): Rect {
+    const w = textWidth(text, px, bold);
+    const x0 = anchor === 'start' ? x : anchor === 'middle' ? x - w / 2 : x - w;
+    return [x0 - 2, y - px * 0.85, x0 + w + 2, y + px * 0.3];
+  }
+  reserve(r: Rect): void {
+    this.taken.push(r);
+  }
+  place(sketch: Sketch, part: string, text: string, px: number, candidates: { x: number; y: number; anchor: Anchor }[], role: Role = 'primary'): void {
+    const free = (c: (typeof candidates)[number]) => {
+      const b = this.box(text, c.x, c.y, px, c.anchor);
+      return !this.taken.some((t) => b[0] < t[2] && t[0] < b[2] && b[1] < t[3] && t[1] < b[3]);
+    };
+    const pick = candidates.find(free) ?? candidates[0];
+    this.taken.push(this.box(text, pick.x, pick.y, px, pick.anchor));
+    sketch.text(part, [text], pick.x, pick.y, { px, anchor: pick.anchor, role });
+  }
+}
+
+/** Distinct colours when the model left every series on the same tone. */
+const SERIES_TONES = ['main', 'output', 'accent', 'alt'] as const;
+
 const fmt = (v: number) => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(0) : String(+v.toPrecision(4)));
 
 export function layoutPlot(card: Plot, sketch: Sketch): void {
@@ -93,8 +125,13 @@ export function layoutPlot(card: Plot, sketch: Sketch): void {
       }));
     }
   }
-  const series = card.series.filter((s) => samples.has(s.id));
+  const sameTone = new Set(card.series.map((s) => s.tone)).size === 1 && card.series.length > 1;
+  const series = card.series
+    .filter((s) => samples.has(s.id))
+    .map((s, i) => (sameTone ? { ...s, tone: SERIES_TONES[i % SERIES_TONES.length] } : s));
   if (!series.length) return;
+  const toneOf = new Map(series.map((s) => [s.id, s.tone]));
+  const labels = new LabelPlacer();
 
   // y-range: given, or from the finite samples with a 10% margin (ignoring asymptote spikes beyond the 2-98% range).
   const ys = [...samples.values()].flat().map((p) => p[1]).filter(Number.isFinite).sort((a, b) => a - b);
@@ -119,14 +156,20 @@ export function layoutPlot(card: Plot, sketch: Sketch): void {
     if (Math.abs(X(t) - axisX) < 4) continue;
     sketch.add('axes', { kind: 'path', segs: polyline([[X(t), axisY - 3], [X(t), axisY + 3]]), role: 'context', width: 1, arrow: 'none', dash: 'solid', fill: false });
     sketch.text('axes', [fmt(t)], X(t), axisY + 16, { px: FONT.note - 1, anchor: 'middle', role: 'context' });
+    labels.reserve(labels.box(fmt(t), X(t), axisY + 16, FONT.note - 1, 'middle'));
   }
   for (const t of niceTicks(y0, y1, 4)) {
     if (Math.abs(Y(t) - axisY) < 4) continue;
     sketch.add('axes', { kind: 'path', segs: polyline([[axisX - 3, Y(t)], [axisX + 3, Y(t)]]), role: 'context', width: 1, arrow: 'none', dash: 'solid', fill: false });
     sketch.text('axes', [fmt(t)], axisX - 7, Y(t) + 4, { px: FONT.note - 1, anchor: 'end', role: 'context' });
+    labels.reserve(labels.box(fmt(t), axisX - 7, Y(t) + 4, FONT.note - 1, 'end'));
   }
-  sketch.text('axes', [formatScience(card.x.label)], W + 14, axisY + 4, { px: FONT.label, anchor: 'start', bold: true });
-  sketch.text('axes', [formatScience(card.y.label)], axisX + 8, -14, { px: FONT.label, anchor: 'start', bold: true });
+  const xLabel = formatScience(card.x.label);
+  const yLabel = formatScience(card.y.label);
+  sketch.text('axes', [xLabel], W + 14, axisY + 4, { px: FONT.label, anchor: 'start', bold: true });
+  sketch.text('axes', [yLabel], axisX + 8, -14, { px: FONT.label, anchor: 'start', bold: true });
+  labels.reserve(labels.box(xLabel, W + 14, axisY + 4, FONT.label, 'start', true));
+  labels.reserve(labels.box(yLabel, axisX + 8, -14, FONT.label, 'start', true));
 
   // Curves: split wherever the curve leaves the visible range (asymptotes, gaps).
   for (const s of series) {
@@ -149,9 +192,15 @@ export function layoutPlot(card: Plot, sketch: Sketch): void {
     sketch.part(s.id, [], ['axes']);
     sketch.add(s.id, { kind: 'path', segs, role: ROLE[s.tone], width: 2.2, arrow: 'none', dash: 'solid', fill: false });
     if (s.text && last) {
-      const label = formatScience(s.text);
-      const fits = last[0] + 8 + textWidth(label, FONT.label) <= W + 60;
-      sketch.text(s.id, [label], fits ? last[0] + 8 : last[0] - 6, last[1] - 8, { anchor: fits ? 'start' : 'end', role: ROLE[s.tone] === 'context' ? 'context' : 'primary' });
+      const [lx, ly] = last;
+      labels.place(sketch, s.id, formatScience(s.text), FONT.label, [
+        { x: lx + 8, y: ly - 8, anchor: 'start' },
+        { x: lx - 6, y: ly - 10, anchor: 'end' },
+        { x: lx + 8, y: ly + 18, anchor: 'start' },
+        { x: lx - 6, y: ly + 20, anchor: 'end' },
+        { x: lx, y: ly - 26, anchor: 'end' },
+        { x: lx, y: ly + 34, anchor: 'end' },
+      ]);
     }
   }
 
@@ -162,7 +211,7 @@ export function layoutPlot(card: Plot, sketch: Sketch): void {
     const under = samples.get(card.area.series)!.filter(([x, y]) => x >= Math.min(from, to) && x <= Math.max(from, to) && Number.isFinite(y));
     if (under.length > 1) {
       const pts: Pt[] = [[X(under[0][0]), Y(base)], ...under.map(([x, y]) => [X(x), Y(Math.min(y1, Math.max(y0, y)))] as Pt), [X(under[under.length - 1][0]), Y(base)]];
-      const tone = card.series.find((s) => s.id === card.area!.series)?.tone ?? 'main';
+      const tone = toneOf.get(card.area.series) ?? 'main';
       sketch.part(card.area.id, [], [card.area.series]);
       // A filled path, not a polygon: the outline follows every sample of the curve.
       sketch.add(card.area.id, { kind: 'path', segs: [...polyline(pts), { c: 'Z' }], role: ROLE[tone], width: 1, arrow: 'none', dash: 'solid', fill: true });
@@ -178,10 +227,10 @@ export function layoutPlot(card: Plot, sketch: Sketch): void {
     sketch.part(g.id, [], ['axes']);
     if (g.x !== undefined && g.x >= x0 && g.x <= x1) {
       sketch.add(g.id, { kind: 'path', segs: polyline([[X(g.x), H], [X(g.x), 0]]), role: 'context', width: 1.2, arrow: 'none', dash: 'dashed', fill: false });
-      if (g.text) sketch.text(g.id, [formatScience(g.text)], X(g.x) + 5, 12, { px: FONT.note, role: 'context' });
+      if (g.text) labels.place(sketch, g.id, formatScience(g.text), FONT.note, [{ x: X(g.x) + 5, y: 12, anchor: 'start' }, { x: X(g.x) - 5, y: 12, anchor: 'end' }, { x: X(g.x) + 5, y: H - 6, anchor: 'start' }], 'context');
     } else if (g.y !== undefined && g.y >= y0 && g.y <= y1) {
       sketch.add(g.id, { kind: 'path', segs: polyline([[0, Y(g.y)], [W, Y(g.y)]]), role: 'context', width: 1.2, arrow: 'none', dash: 'dashed', fill: false });
-      if (g.text) sketch.text(g.id, [formatScience(g.text)], W - 2, Y(g.y) - 6, { px: FONT.note, anchor: 'end', role: 'context' });
+      if (g.text) labels.place(sketch, g.id, formatScience(g.text), FONT.note, [{ x: W - 2, y: Y(g.y) - 6, anchor: 'end' }, { x: W - 2, y: Y(g.y) + 16, anchor: 'end' }, { x: 8, y: Y(g.y) - 6, anchor: 'start' }], 'context');
     }
   }
 
@@ -197,8 +246,13 @@ export function layoutPlot(card: Plot, sketch: Sketch): void {
     const [px, py] = [X(m.x), Y(y)];
     sketch.part(m.id, [], ['axes', ...(m.series ? [m.series] : [])]);
     sketch.add(m.id, { kind: 'ellipse', cx: px, cy: py, rx: 4, ry: 4, role: INK, fill: true });
-    const label = formatScience(m.text);
-    const right = px + 10 + textWidth(label, FONT.note) <= W + 40;
-    sketch.text(m.id, [label], right ? px + 9 : px - 9, py - 9, { px: FONT.note, anchor: right ? 'start' : 'end' });
+    labels.place(sketch, m.id, formatScience(m.text), FONT.note, [
+      { x: px + 9, y: py - 9, anchor: 'start' },
+      { x: px - 9, y: py - 9, anchor: 'end' },
+      { x: px + 9, y: py + 19, anchor: 'start' },
+      { x: px - 9, y: py + 19, anchor: 'end' },
+      { x: px, y: py - 16, anchor: 'middle' },
+      { x: px, y: py + 26, anchor: 'middle' },
+    ]);
   }
 }

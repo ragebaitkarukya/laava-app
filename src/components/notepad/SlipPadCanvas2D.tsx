@@ -584,7 +584,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
 
               return (
                 <g key={obj.id}>
-                  {obj.fill && (
+                  {(obj as any).fill && (
                     <ellipse
                       id={`fill-${obj.id}`}
                       cx={cx}
@@ -609,7 +609,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     data-fill-id={`fill-${obj.id}`}
-                    className={`anim-stroke ${obj.fill ? 'has-fill' : ''}`}
+                    className={`anim-stroke ${(obj as any).fill ? 'has-fill' : ''}`}
                   />
                   {isEmphasized && (
                     <ellipse

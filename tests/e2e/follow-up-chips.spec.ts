@@ -46,6 +46,8 @@ test('the conversation keeps its dotted background once there are messages, and 
   const conversation = page.getByRole('region', { name: 'Conversation' });
   await expect(conversation.locator('.laava-bubble-in')).toHaveCount(1, { timeout: 15_000 });
   expect(await conversation.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('radial-gradient');
+  // The composer names the assistant, without a doubled "Ask".
+  await expect(page.getByRole('textbox', { name: 'Prompt' }).filter({ visible: true })).toHaveAttribute('placeholder', 'AskLaava…');
 
   const bubble = await conversation.locator('.laava-bubble-out').first().evaluate((el) => {
     const s = getComputedStyle(el);

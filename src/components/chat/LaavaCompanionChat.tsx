@@ -358,7 +358,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           onSubmit={handleSubmit}
           isStreaming={isStreaming}
           onStop={handleStopStream}
-          placeholder={`Ask ${companionName}…`}
+          placeholder={`${companionName}…`}
           onListeningChange={setListening}
         />
         <p className="pt-1.5 text-center text-[11px] text-[var(--laava-muted)]">{companionName} is AI and can make mistakes.</p>

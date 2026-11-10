@@ -75,10 +75,10 @@ export function beside(p: Pt, u: Pt, dist: number, px: number): Candidate {
   return { x: p[0] + u[0] * dist, y: p[1] + u[1] * dist + dy, anchor };
 }
 
-/** Positions around `p`, starting in direction `u` and fanning out to either side, near then far. */
+/** Positions around `p`, starting in direction `u` and fanning out to either side, nearest ring first. */
 export function around(p: Pt, u: Pt, dist: number, px: number): Candidate[] {
   const out: Candidate[] = [];
-  for (const d of [dist, dist + px]) {
+  for (const d of [dist, dist + px, dist + px * 2.2]) {
     for (const deg of [0, 45, -45, 90, -90, 135, -135, 180]) {
       const a = (deg * Math.PI) / 180;
       out.push(beside(p, [u[0] * Math.cos(a) - u[1] * Math.sin(a), u[0] * Math.sin(a) + u[1] * Math.cos(a)], d, px));

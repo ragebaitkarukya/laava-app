@@ -286,6 +286,25 @@ describe('geometry labels', () => {
     expect(objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text).sort()).toEqual(['g', 'v0']);
   });
 
+  it('names the points of a figure, but not the construction points of a physical diagram', () => {
+    const texts = (lines: object[]) => run(lines).objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text);
+    expect(texts(DIAGRAM_CARDS.geometry)).toEqual(expect.arrayContaining(['A', 'B', 'C']));
+    const rays = texts(DIAGRAM_CARDS.lens);
+    for (const name of ['A', 'B', 'T', 'M']) expect(rays).not.toContain(name);
+    expect(rays.filter((t) => t === 'F')).toHaveLength(2); // both focal points keep their symbol
+  });
+
+  it('labels a trajectory away from its apex, clear of what is marked there', () => {
+    const { objects } = run([
+      { t: 'card', kind: 'geometry', points: { O: [0, 0], H: [5, 2.5], L: [10, 0], G: [5, 1.2] }, shapes: [
+        { id: 'path', type: 'curve', pts: ['O', 'H', 'L'], text: 'parabolic trajectory', dashed: true },
+        { id: 'g', type: 'arrow', pts: ['H', 'G'], text: 'g (downward)' },
+        { id: 'peak', type: 'circle', pts: ['H'], r: 0.08, fill: true, text: 'peak (vy = 0)' },
+      ] },
+    ]);
+    expectCleanLayout(objects);
+  });
+
   it('draws a curve through three points as the parabola through them', () => {
     const { objects } = run([
       { t: 'card', kind: 'geometry', points: { O: [0, 0], H: [5, 2.5], L: [10, 0] }, shapes: [{ id: 'path', type: 'curve', pts: ['O', 'H', 'L'], dashed: true }] },

@@ -87,6 +87,7 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
     return t < 1 ? [from[0] + dx * t, from[1] + dy * t] : from;
   };
 
+  const physical = card.shapes.some((s) => s.type === 'arrow' || s.type === 'curve' || s.type === 'lens' || s.type === 'box');
   const placer = new LabelPlacer();
   const pointNames: LabelRequest[] = [];
   const labels: LabelRequest[] = [];
@@ -140,8 +141,15 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
         sketch.add(shape.id, { kind: 'path', segs: polyline(line), role, width: 2.2, arrow: 'none', dash, fill: false });
         strokeLine(line);
         if (shape.text) {
-          const mid = line[Math.floor(line.length / 2)];
-          label(shape.id, shape.text, mid, around(mid, unit(mid, centroid[1] === mid[1] && centroid[0] === mid[0] ? [mid[0], mid[1] + 1] : centroid), 10, FONT.label));
+          // Beside the curve, on its outer side; a quarter of the way along first, so the apex stays free for what happens there.
+          const spots = [0.28, 0.72, 0.5, 0.12, 0.88].map((t) => {
+            const i = Math.min(line.length - 2, Math.max(1, Math.round(t * (line.length - 1))));
+            const tangent = unit(line[i + 1], line[i - 1]);
+            let n: Pt = [-tangent[1], tangent[0]];
+            if ((line[i][0] - centroid[0]) * n[0] + (line[i][1] - centroid[1]) * n[1] < 0) n = [-n[0], -n[1]];
+            return { p: line[i], n };
+          });
+          label(shape.id, shape.text, spots[0].p, [...spots.map((s) => beside(s.p, s.n, 9, FONT.label)), ...spots.flatMap((s) => around(s.p, s.n, 9, FONT.label))]);
         }
         break;
       }
@@ -237,8 +245,9 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
         break;
       }
     }
-    // Point names belong to figures (triangles, angles), not to forces, bodies, circles or curves.
-    if (shape.type === 'segment' || shape.type === 'polygon' || shape.type === 'angle' || shape.type === 'right') namePoints(shape.id, shape.pts);
+    // Point names belong to figures (triangles, angles). In a physical diagram (forces, a trajectory,
+    // rays through a lens) the points are construction points, and their names would only be clutter.
+    if (shape.type === 'polygon' || shape.type === 'angle' || shape.type === 'right' || (shape.type === 'segment' && !physical)) namePoints(shape.id, shape.pts);
   }
 
   // 2. Labels: point names first (they are tied to their vertex), then the rest in drawing order.

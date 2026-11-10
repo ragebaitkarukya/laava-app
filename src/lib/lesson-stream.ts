@@ -1,51 +1,57 @@
 /**
- * Live lesson stream: asks the model for SlipPad protocol NDJSON and pipes it,
- * line by line and validated, to the caller while the response is still
- * arriving. Runs alongside the chat reply. The model itself decides whether
- * a drawing helps; when it does not, it answers NONE and no event is emitted.
+ * Live lesson stream: asks the model for a picture in the drawing language
+ * (see diagram/spec.ts), lays it out with the diagram engine, and pipes the
+ * resulting protocol events, validated, to the caller while the response is
+ * still arriving. Runs alongside the chat reply. The model decides whether a
+ * picture helps and what kind; when it does not help, it answers NONE.
  */
 
 import { brainService } from './freellmapi';
-import { SLIPPAD_CONFIG } from './drawing-engine/config';
 import { SlipPadEventStream, type StreamIssue } from './drawing-engine/event-stream';
 import type { SlipPadEvent } from './drawing-engine/protocol';
 import type { SketchIntent } from './presentation-policy';
+import { DiagramStream } from './diagram/stream';
 
-const { canvas, limits } = SLIPPAD_CONFIG;
+export const LESSON_SYSTEM_PROMPT = `You are AskLaava's visual explainer. While AskLaava answers in chat, you draw one clear picture on a card that teaches the idea. You describe WHAT to draw; the app does all layout, sizing and spacing.
 
-export const LESSON_SYSTEM_PROMPT = `You are Laava SlipPad's lesson drawer. You draw short visual lessons on a ${canvas.w}x${canvas.h} card while Laava explains in chat.
+Draw for almost any explanation: concepts, processes, mechanisms, systems, comparisons, maths, physics, chemistry, biology, economics, history, AI/ML, code architecture. Output exactly NONE only for greetings, thanks, small talk, a one-word fact, or pure code edits.
 
-First decide: would a diagram make the user's latest message clearer (a concept, mechanism, structure, process, comparison, proof, graph, or anything they ask to see drawn)? If not (greetings, small talk, opinions, plain facts, code-only edits), output exactly the single word NONE and stop.
+Pick the ONE kind that shows the idea best:
+- flow: steps, pipelines, cause and effect, algorithms, decisions, hierarchies
+- cycle: repeating processes (water cycle, Krebs cycle, training loop)
+- sequence: who sends what to whom, in order (protocols, API calls)
+- plot: functions, curves, graphs, rates, supply and demand, loss curves
+- network: neural-network layers
+- compare: two to four things side by side
+- steps: a derivation, a proof, a worked calculation, a short procedure
+- timeline: events in time order
+- geometry: shapes, triangles, vectors, forces, angles (real coordinates)
+- reaction: chemical reactions with real molecule structures (SMILES)
 
-Otherwise output ONLY newline-delimited JSON, one event per line, no markdown fences, no prose.
+Output ONLY these JSON lines, one per line, no prose, no markdown:
+{"t":"title","text":"short title"}
+{"t":"card","kind":"...", ...content for that kind...}
+{"t":"step","show":["id","id"],"say":"one short spoken sentence"}
+... 2 to 5 steps ...
+{"t":"chips","options":["follow-up topic","follow-up topic"]}
 
-Events, in this order:
-{"t":"scene.begin","title":"<= ${limits.maxTitleLength} chars"}
-{"t":"group.begin","group":"g1","beat":1}
-{"t":"object.add","group":"g1","obj":{...}}
-{"t":"constraint.add","group":"g1","c":{"type":"label","target":"<object id or anchor>","text":"<= 4 words","side":"auto"}}
-{"t":"narration.add","beat":1,"text":"one spoken sentence, <= ${limits.maxNarrationLength} chars"}
-{"t":"group.commit","group":"g1","ids":["<every object id added in g1>"]}
-... 3 to 6 beats, one group per beat, each group committed before the next group.begin ...
-{"t":"chips.add","options":["2 or 3 follow-up topics, <= 40 chars each"]}
-{"t":"scene.end"}
+Card content by kind (ids: short lowercase words; tones: main, input, output, warn, muted, accent, alt):
+flow: {"t":"card","kind":"flow","dir":"LR","nodes":[{"id":"a","text":"Input","tone":"input"},{"id":"b","text":"Model","shape":"box"},{"id":"c","text":"Correct?","shape":"diamond"}],"edges":[{"from":"a","to":"b","text":"data"},{"from":"b","to":"c"}]}   shapes: box, round, diamond, circle
+cycle: {"t":"card","kind":"cycle","center":"optional","nodes":[{"id":"a","text":"Evaporation"},{"id":"b","text":"Condensation"}]}
+sequence: {"t":"card","kind":"sequence","actors":[{"id":"c","text":"Client"},{"id":"s","text":"Server"}],"messages":[{"from":"c","to":"s","text":"SYN"}]}   message ids are m1, m2, ...
+plot: {"t":"card","kind":"plot","x":{"label":"x","min":-3,"max":3},"y":{"label":"y"},"series":[{"id":"f","expr":"x^2 - 1","text":"f(x)"}],"marks":[{"id":"r","x":1,"series":"f","text":"root"}],"guides":[{"id":"g","x":0}],"area":{"series":"f","from":-1,"to":1,"text":"area"}}   expr uses x, + - * / ^, sin cos tan exp log sqrt abs, pi, e; or "points":[[x,y],...]
+network: {"t":"card","kind":"network","layers":[{"id":"in","text":"Input","size":784},{"id":"h","text":"Hidden","size":16},{"id":"out","text":"Output","size":10,"tone":"output"}]}
+compare: {"t":"card","kind":"compare","columns":[{"id":"a","title":"Mitosis","items":["2 identical cells"]},{"id":"b","title":"Meiosis","items":["4 varied cells"],"tone":"alt"}]}
+steps: {"t":"card","kind":"steps","items":[{"id":"s1","text":"x^2 - 5x + 6 = 0","note":"standard form"},{"id":"s2","text":"(x - 2)(x - 3) = 0"}]}
+timeline: {"t":"card","kind":"timeline","events":[{"id":"a","when":"1969","text":"Moon landing"}]}
+geometry: {"t":"card","kind":"geometry","points":{"A":[0,0],"B":[4,0],"C":[0,3]},"shapes":[{"id":"t","type":"polygon","pts":["A","B","C"],"fill":true},{"id":"r","type":"right","pts":["B","A","C"]},{"id":"h","type":"segment","pts":["B","C"],"text":"c = 5"}]}   types: segment, polygon, circle (pts [center], r), arrow, angle (pts [A,V,B], text), right (pts [A,V,B])
+reaction: {"t":"card","kind":"reaction","reactants":[{"id":"sa","smiles":"OC(=O)c1ccccc1O","name":"Salicylic acid"}],"products":[{"id":"asp","smiles":"CC(=O)Oc1ccccc1C(=O)O","name":"Aspirin"}],"above":"(CH3CO)2O","below":"H3PO4, heat","notes":[{"id":"n","text":"OH → OCOCH3"},{"id":"bp","text":"+ CH3COOH","tone":"muted"}]}   the arrow's id is "arrow"; SMILES must be valid; show complete reactions (all reactants and products)
 
-Objects (ids: lowercase snake_case like in_1 or hidden_box, unique in the scene; role is one of primary, secondary, output, error, structure, context, emphasis):
-{"type":"text","id":"t1","role":"primary","at":[x,y],"text":"<= ${limits.maxTextChars} chars","size":"h1"|"h2"|"label"|"note","anchor":"start"|"middle"|"end"}
-{"type":"rect","id":"r1","role":"primary","at":[x,y],"size":[w,h],"radius":8,"fill":false,"text":"optional centered text"}
-{"type":"ellipse","id":"e1","role":"primary","center":[x,y],"rx":20,"ry":20,"fill":true}
-{"type":"line","id":"l1","role":"context","from":[x,y] or "r1.e","to":[x,y] or "e1.w","arrow":"none"|"end","width":2}
-{"type":"polygon","id":"p1","role":"structure","points":[[x,y],[x,y],[x,y]],"fill":false}
-{"type":"polyline","id":"pl1","role":"primary","points":[[x,y],[x,y]]}
-{"type":"path","id":"c1","role":"primary","d":"M x y L x y Q x y x y","width":2}
-
-Anchors for line endpoints and label targets: "<id>" (center), "<id>.n/.s/.e/.w" (rect and ellipse sides), "<id>.v<i>" (polygon vertex), "<id>.e<i>" (polygon edge midpoint), "<line id>.mid".
-
-Layout rules:
-- Keep every coordinate inside x 40..${canvas.w - 40}, y 70..${canvas.h - 40}. The top 60 px hold the card title; start the h1 heading at y >= 80.
-- At most ${limits.maxObjectsPerGroup} objects per group and 60 in the scene. Lay groups out left to right or top to bottom so nothing overlaps.
-- Geometry must be exact: compute right angles, equal lengths and plotted points; do not eyeball them.
-- Labels are short (<= 4 words). Put longer explanations in narration, not on the card.`;
+Rules:
+- Be accurate: correct science, exact numbers, valid SMILES, true coordinates. Prefer fewer, correct parts over many.
+- Labels: 1 to 5 words. Never sentences in boxes. Write formulas plainly (H2O, CO2, x^2); the app formats them.
+- 3 to 10 parts. Each step shows 1 to 3 ids, in teaching order; "say" is one sentence under 18 words.
+- Edges and arrows appear on their own once both ends are shown; axes appear with the first curve.`;
 
 export interface LessonTurn {
   role: 'user' | 'assistant';
@@ -146,6 +152,11 @@ export async function streamLesson(
         if (issue.line !== 'NONE') issues.push(issue);
       },
     });
+    // Model text -> drawing language (laid out by the diagram engine) -> protocol lines -> validated events.
+    const diagram = new DiagramStream(
+      (line) => stream.push(`${line}\n`),
+      (issue) => issues.push({ line: issue.line, stage: 'A', errors: [issue.error] })
+    );
 
     const deadline = setTimeout(() => {
       if (attemptEvents === 0) controller.abort(new DeadlineExceeded());
@@ -163,9 +174,10 @@ export async function streamLesson(
         messages,
         onDelta: (delta) => {
           text += delta;
-          stream.push(delta);
+          diagram.push(delta);
         },
       });
+      diagram.end();
       stream.end();
       if (attemptEvents > 0) {
         record(firstCommitMs !== null ? 'drew' : 'partial');

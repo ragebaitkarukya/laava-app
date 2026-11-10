@@ -26,7 +26,7 @@ export async function installModelReplay(page: Page, replay: ModelReplay): Promi
     window.fetch = async (input, init) => {
       const url = String(input instanceof Request ? input.url : input);
       if (!url.includes('/chat/completions')) return realFetch(input, init);
-      const isLesson = typeof init?.body === 'string' && init.body.includes('lesson drawer');
+      const isLesson = typeof init?.body === 'string' && init.body.includes("AskLaava's visual explainer");
       const signal = init?.signal ?? undefined;
 
       const body = new ReadableStream<Uint8Array>({

@@ -79,12 +79,15 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
   for (const s of card.shapes) {
     if (s.type === 'box' && points[s.pts[0]]) bodies.set(s.pts[0], { hw: ((s.w ?? s.r ?? 1) / 2) * k, hh: ((s.h ?? s.r ?? 0.7) / 2) * k });
   }
-  const leaveBody = (name: string, from: Pt, to: Pt): Pt => {
+  /** An arrow leaving a body's centre: it starts at the body's edge; one too short to reach the edge is moved out whole. */
+  const leaveBody = (name: string, from: Pt, to: Pt): [Pt, Pt] => {
     const body = bodies.get(name);
-    if (!body) return from;
+    if (!body) return [from, to];
     const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    if (!dx && !dy) return [from, to];
     const t = Math.min(dx ? body.hw / Math.abs(dx) : Infinity, dy ? body.hh / Math.abs(dy) : Infinity);
-    return t < 1 ? [from[0] + dx * t, from[1] + dy * t] : from;
+    const edge: Pt = [from[0] + dx * t, from[1] + dy * t];
+    return t < 1 ? [edge, to] : [edge, [edge[0] + dx, edge[1] + dy]];
   };
 
   const physical = card.shapes.some((s) => s.type === 'arrow' || s.type === 'curve' || s.type === 'lens' || s.type === 'box');
@@ -118,8 +121,7 @@ export function layoutGeometry(card: Geometry, sketch: Sketch): void {
       case 'arrow': {
         if (ps.length < 2) break;
         const isArrow = shape.type === 'arrow';
-        const start = isArrow ? leaveBody(shape.pts[0], ps[0], ps[1]) : ps[0];
-        const end = ps[1];
+        const [start, end] = isArrow ? leaveBody(shape.pts[0], ps[0], ps[1]) : [ps[0], ps[1]];
         sketch.add(shape.id, { kind: 'path', segs: polyline([start, end]), role, width: isArrow ? 2.4 : 2, arrow: isArrow ? 'end' : 'none', dash, fill: false });
         strokeLine([start, end]);
         if (shape.text) {

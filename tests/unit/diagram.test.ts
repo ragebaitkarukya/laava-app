@@ -322,6 +322,23 @@ describe('geometry labels', () => {
     expectCleanLayout(objects);
   });
 
+  it('moves a force arrow shorter than its body out to the body edge', () => {
+    const { objects } = run([
+      { t: 'card', kind: 'geometry', points: { C: [0, 0], F: [-0.5, 0], R: [4, 0] }, shapes: [
+        { id: 'block', type: 'box', pts: ['C'], w: 2, h: 1.2, text: 'm' },
+        { id: 'fr', type: 'arrow', pts: ['C', 'F'], text: 'friction', tone: 'warn' },
+        { id: 'f', type: 'arrow', pts: ['C', 'R'], text: 'F' },
+      ] },
+    ]);
+    const box = objects.find((o) => o.type === 'rect') as Extract<SceneObject, { type: 'rect' }>;
+    const friction = objects.filter((o) => o.type === 'path')[0] as Extract<SceneObject, { type: 'path' }>;
+    const xs = [...friction.d.matchAll(/[ML] ([\d.-]+) /g)].map((m) => +m[1]);
+    // Starts on the left edge and points away from the block; none of it is inside.
+    expect(xs[0]).toBeCloseTo(box.at[0], 0);
+    expect(xs[1]).toBeLessThan(xs[0]);
+    expectCleanLayout(objects);
+  });
+
   it('draws a curve through three points as the parabola through them', () => {
     const { objects } = run([
       { t: 'card', kind: 'geometry', points: { O: [0, 0], H: [5, 2.5], L: [10, 0] }, shapes: [{ id: 'path', type: 'curve', pts: ['O', 'H', 'L'], dashed: true }] },

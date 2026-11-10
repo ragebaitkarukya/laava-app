@@ -121,3 +121,42 @@ describe('SlipPad 2D: incremental NDJSON event stream', () => {
     expect(events).toHaveLength(3);
   });
 });
+
+describe('SlipPad 2D: meaning-preserving repairs of model lines', () => {
+  it('keeps a shape with an unknown role, recoloured as primary, and reports the repair', () => {
+    const { events, issues } = collect([
+      '{"t":"scene.begin","title":"T"}\n',
+      '{"t":"group.begin","group":"g1","beat":1}\n',
+      '{"t":"object.add","group":"g1","obj":{"type":"rect","id":"box","role":"highlight","at":[100,100],"size":[80,40]}}\n',
+    ]);
+    expect(events).toHaveLength(3);
+    expect(events[2]).toMatchObject({ obj: { role: 'primary' } });
+    expect(issues).toEqual([expect.objectContaining({ stage: 'repair', errors: ['role "highlight" -> "primary"'] })]);
+  });
+
+  it('lower-cases camelCase ids consistently so references still resolve', () => {
+    const { events, issues } = collect([
+      '{"t":"scene.begin","title":"T"}\n',
+      '{"t":"group.begin","group":"g1","beat":1}\n',
+      '{"t":"object.add","group":"g1","obj":{"type":"rect","id":"inputBox","role":"primary","at":[100,100],"size":[80,40]}}\n',
+      '{"t":"object.add","group":"g1","obj":{"type":"line","id":"toOut","role":"context","from":"inputBox.e","to":[400,120]}}\n',
+      '{"t":"group.commit","group":"g1","ids":["inputBox","toOut"]}\n',
+      '{"t":"constraint.add","group":"g1","c":{"type":"label","target":"inputBox.n","text":"input"}}\n',
+    ]);
+    expect(issues.every((i) => i.stage === 'repair')).toBe(true);
+    expect(events.map((e) => e.t)).toEqual(['scene.begin', 'group.begin', 'object.add', 'object.add', 'group.commit', 'constraint.add']);
+    expect(events[3]).toMatchObject({ obj: { id: 'toout', from: 'inputbox.e' } });
+    expect(events[4]).toMatchObject({ ids: ['inputbox', 'toout'] });
+    expect(events[5]).toMatchObject({ c: { target: 'inputbox.n' } });
+  });
+
+  it('still drops lines whose problem would change the drawing', () => {
+    const { events, issues } = collect([
+      '{"t":"scene.begin","title":"T"}\n',
+      '{"t":"group.begin","group":"g1","beat":1}\n',
+      '{"t":"object.add","group":"g1","obj":{"type":"rect","id":"box","role":"primary","at":[100,100]}}\n', // no size
+    ]);
+    expect(events).toHaveLength(2);
+    expect(issues.map((i) => i.stage)).toEqual(['A']);
+  });
+});

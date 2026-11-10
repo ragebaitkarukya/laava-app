@@ -44,11 +44,12 @@ export function useLessonStream() {
           console.info('[SlipPad] lesson stream finished', {
             drew: result.drew,
             events: result.events,
-            rejectedLines: result.issues.length,
+            rejectedLines: result.issues.filter((i) => i.stage !== 'repair').length,
+            repairedLines: result.issues.filter((i) => i.stage === 'repair').length,
             attempts: result.attempts.map((a) => `${a.model}:${a.outcome}:${Math.round(a.ms)}ms`).join(' -> '),
             ...result.timings,
           });
-          if (result.issues.length > 0) console.warn('[SlipPad] rejected lesson lines', result.issues);
+          if (result.issues.length > 0) console.warn('[SlipPad] lesson line issues', result.issues);
           if (result.drew && buffer.length > 0) setEvents([...buffer]);
         })
         .catch((err: Error) => {

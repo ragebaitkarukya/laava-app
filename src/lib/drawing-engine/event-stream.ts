@@ -2,17 +2,19 @@
  * Laava SlipPad 2D: incremental NDJSON event stream.
  *
  * Turns arbitrarily fragmented model output into validated protocol events.
- * The stream stamps each line's envelope (`v`, `seq`, default `scene`), then
- * runs it through Stage A (schema/bounds) and Stage B (ids, references,
+ * The stream stamps each line's envelope (`v`, `seq`, default `scene`),
+ * applies meaning-preserving repairs (see model-line-repair.ts), then runs it through Stage A (schema/bounds) and Stage B (ids, references,
  * lifecycle). Rejected lines are reported and dropped; the stream keeps going.
  */
 
 import type { SlipPadEvent } from './protocol.ts';
 import { ValidationContext, validateStageA, validateStageB } from './pipeline-validator.ts';
+import { repairModelLine } from './model-line-repair.ts';
 
 export interface StreamIssue {
   line: string;
-  stage: 'A' | 'B';
+  /** 'repair': the line was kept after a meaning-preserving fix; 'A'/'B': the line was dropped. */
+  stage: 'A' | 'B' | 'repair';
   errors: string[];
 }
 
@@ -53,12 +55,13 @@ export class SlipPadEventStream {
     if (!line || FENCE_LINE.test(line)) return;
 
     const stamped = this.stampEnvelope(line);
-    if (typeof stamped !== 'string') {
+    if ('error' in stamped) {
       this.handlers.onIssue?.({ line, stage: 'A', errors: [stamped.error] });
       return;
     }
+    if (stamped.repairs.length > 0) this.handlers.onIssue?.({ line, stage: 'repair', errors: stamped.repairs });
 
-    const { valid, errors, event } = validateStageA(stamped);
+    const { valid, errors, event } = validateStageA(stamped.json);
     if (!valid || !event) {
       this.handlers.onIssue?.({ line, stage: 'A', errors });
       return;
@@ -79,7 +82,7 @@ export class SlipPadEventStream {
    * owns them: each line gets the next sequence number, and a rejected line
    * leaves no gap behind it.
    */
-  private stampEnvelope(line: string): string | { error: string } {
+  private stampEnvelope(line: string): { json: string; repairs: string[] } | { error: string } {
     let parsed: unknown;
     try {
       parsed = JSON.parse(line);
@@ -89,12 +92,13 @@ export class SlipPadEventStream {
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       return { error: 'Event line is not a JSON object' };
     }
-    const fields = parsed as Record<string, unknown>;
-    return JSON.stringify({
+    const { fields, repairs } = repairModelLine(parsed as Record<string, unknown>);
+    const json = JSON.stringify({
       ...fields,
       v: 1,
       scene: typeof fields.scene === 'string' ? fields.scene : DEFAULT_SCENE,
       seq: this.ctx.lastSeq + 1,
     });
+    return { json, repairs };
   }
 }

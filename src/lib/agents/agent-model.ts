@@ -41,26 +41,51 @@ export interface ModelTurn {
 
 export type CompleteTurn = (messages: readonly AgentMessage[], tools: readonly AgentTool[], signal: AbortSignal) => Promise<ModelTurn>;
 
+/**
+ * When every model is busy the whole list is tried again after these pauses.
+ * The free tiers limit tokens per minute, and a job with many steps can run
+ * into that; it works in the background, so waiting half a minute beats failing.
+ */
+const BUSY_RETRY_PAUSES_MS = [4000, 10000, 20000];
+
 export const completeTurn: CompleteTurn = async (messages, tools, signal) => {
-  const failures: string[] = [];
-  for (const [i, route] of AGENT_ROUTES.entries()) {
-    const last = i === AGENT_ROUTES.length - 1;
-    const attempt = AbortSignal.any([signal, AbortSignal.timeout(AGENT_STEP_DEADLINE_MS * (last ? 3 : 1))]);
-    const started = performance.now();
-    try {
-      const message = await request(route, messages, tools, attempt);
-      const calls = (message.tool_calls ?? []).map(toToolCall);
-      const text = (message.content ?? '').trim();
-      if (!calls.length && !text) throw new Error('empty answer');
-      return { message: { role: 'assistant', content: message.content ?? null, ...(calls.length ? { tool_calls: message.tool_calls } : {}) }, text, calls, model: route.model, ms: performance.now() - started };
-    } catch (err) {
-      if (signal.aborted) throw err;
-      failures.push(`${route.model}: ${(err as Error).message}`);
+  for (let round = 0; ; round++) {
+    const failures: string[] = [];
+    for (const [i, route] of AGENT_ROUTES.entries()) {
+      const last = i === AGENT_ROUTES.length - 1;
+      const attempt = AbortSignal.any([signal, AbortSignal.timeout(AGENT_STEP_DEADLINE_MS * (last ? 3 : 1))]);
+      const started = performance.now();
+      try {
+        const message = await request(route, messages, tools, attempt);
+        const calls = (message.tool_calls ?? []).map(toToolCall);
+        const text = (message.content ?? '').trim();
+        if (!calls.length && !text) throw new Error('empty answer');
+        return { message: { role: 'assistant', content: message.content ?? null, ...(calls.length ? { tool_calls: message.tool_calls } : {}) }, text, calls, model: route.model, ms: performance.now() - started };
+      } catch (err) {
+        if (signal.aborted) throw err;
+        failures.push(`${route.model}: ${(err as Error).message}`);
+      }
     }
+    console.warn('[Agent] no model answered:', failures);
+    if (round >= BUSY_RETRY_PAUSES_MS.length) throw new Error("The model service didn't answer. Try again in a minute.");
+    await pause(BUSY_RETRY_PAUSES_MS[round], signal);
   }
-  console.warn('[Agent] no model answered:', failures);
-  throw new Error("The model service didn't answer. Try again in a minute.");
 };
+
+/** Waits, unless the signal aborts first (then it rejects, as a request would). */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(new Error('aborted'));
+      },
+      { once: true }
+    );
+  });
+}
 
 async function request(route: ModelRoute, messages: readonly AgentMessage[], tools: readonly AgentTool[], signal: AbortSignal): Promise<{ content?: string | null; tool_calls?: RawToolCall[] }> {
   const res = await fetch(`${FREELLMAPI_CONFIG.baseUrl}/chat/completions`, {

@@ -111,6 +111,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingDelta, setStreamingDelta] = useState('');
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  /** Agents could not be asked about the last message (their model was busy), so it was answered as chat. */
+  const [agentsBusy, setAgentsBusy] = useState(false);
   const [draft, setDraft] = useState('');
   const [listening, setListening] = useState(false);
 
@@ -171,6 +173,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   const sendMessage = async (text: string, base: ConversationEntry[] = messages) => {
     if (!text.trim()) return;
     setErrorNotice(null);
+    setAgentsBusy(false);
     stickToBottomRef.current = true;
 
     const userMsg: ChatMessage = {
@@ -192,14 +195,16 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
     // A task goes to a background agent, which answers with its card; the chat is free again at once.
     if (mayBeTask(text)) {
-      const jobId = await agents.tryStart(text, { history: historyPayload.slice(0, -1), signal: abortController.signal });
+      const check = await agents.tryStart(text, { history: historyPayload.slice(0, -1), signal: abortController.signal });
       if (abortController.signal.aborted) return;
-      if (jobId !== null) {
+      if (check.job !== null) {
+        const jobId = check.job;
         abortControllerRef.current = null;
         setIsStreaming(false);
         setMessages((prev) => [...prev, { id: `agent-${jobId}`, agentJobId: jobId }]);
         return;
       }
+      setAgentsBusy(check.because === 'unavailable');
     }
 
     // Only send the screen when the user is asking about something on it.
@@ -372,6 +377,12 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         )}
 
         {jobCard}
+
+        {agentsBusy && (
+          <p role="status" className="rounded-[var(--laava-radius-card)] border border-[var(--laava-border)] px-3 py-2 text-[12px] leading-[1.45] text-[var(--laava-status-warning)]">
+            Agents are busy right now (the free model service hit its limit), so this was answered as a normal message. If you wanted something done, ask again in a minute.
+          </p>
+        )}
 
         {errorNotice && (
           <div role="alert" className="flex items-start gap-2 rounded-[var(--laava-radius-card)] border border-[var(--laava-status-error)]/40 px-3 py-2 text-[13px] text-[var(--laava-status-error)]">

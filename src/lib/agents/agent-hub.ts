@@ -42,6 +42,13 @@ export interface AgentJob {
   durationMs: number | null;
 }
 
+/**
+ * What came of asking whether a message is a task: a job was started, or it
+ * is conversation, or the agent model could not be asked just now (busy or
+ * down), in which case nobody knows whether it was a task.
+ */
+export type TaskCheck = { job: number } | { job: null; because: 'conversation' | 'unavailable' };
+
 export interface ChatTurn {
   role: 'user' | 'assistant';
   content: string;
@@ -102,9 +109,9 @@ export class AgentHub {
   /**
    * Asks the agent model whether this message is a task it can carry out. If
    * so, a job starts (it keeps running after this returns) and its id comes
-   * back; otherwise null, and the message is ordinary conversation. Never throws.
+   * back; otherwise the reason there is none. Never throws.
    */
-  async tryStart(request: string, options: { history?: readonly ChatTurn[]; signal?: AbortSignal } = {}): Promise<number | null> {
+  async tryStart(request: string, options: { history?: readonly ChatTurn[]; signal?: AbortSignal } = {}): Promise<TaskCheck> {
     const controller = new AbortController();
     const abortWithCaller = () => controller.abort();
     options.signal?.addEventListener('abort', abortWithCaller);
@@ -112,13 +119,13 @@ export class AgentHub {
     const asked = { at: Date.now(), clock: performance.now() };
     try {
       const turn = await this.complete(messages, this.tools, AbortSignal.any([controller.signal, AbortSignal.timeout(TASK_CHECK_DEADLINE_MS)]));
-      if (!turn.calls.length) return null;
+      if (!turn.calls.length) return { job: null, because: 'conversation' };
       const job = this.addJob(request, controller, asked);
       void this.run(job.id, messages, turn, controller.signal);
-      return job.id;
+      return { job: job.id };
     } catch (err) {
       if (!controller.signal.aborted) console.warn('[Agent] could not check the request:', (err as Error).message);
-      return null;
+      return { job: null, because: 'unavailable' };
     } finally {
       // From here on only the job's own stop button ends it, not the chat's.
       options.signal?.removeEventListener('abort', abortWithCaller);

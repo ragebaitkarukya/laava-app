@@ -47,8 +47,7 @@ describe('AgentHub', () => {
     hub.on('shownElsewhere', (job) => events.push(`shown elsewhere after ${job.steps.length} steps`));
     hub.on('finished', (job) => events.push(`finished ${job.status}`));
 
-    const id = await hub.tryStart('play the latest video');
-    expect(id).toBe(1);
+    expect(await hub.tryStart('play the latest video')).toEqual({ job: 1 });
     expect(hub.getJob(1)).toMatchObject({ status: 'running', request: 'play the latest video' });
     await settle();
 
@@ -69,15 +68,15 @@ describe('AgentHub', () => {
 
   it('starts no job for a message the model does not treat as a task', async () => {
     const hub = new AgentHub(scripted(says('NOT_A_TASK')).complete, [find]);
-    expect(await hub.tryStart('how do I open a jar?')).toBeNull();
+    expect(await hub.tryStart('how do I open a jar?')).toEqual({ job: null, because: 'conversation' });
     expect(hub.getSnapshot()).toEqual([]);
   });
 
-  it('starts no job, and does not throw, when the model service is down', async () => {
+  it('starts no job, does not throw, and says the model could not be asked when the service is down', async () => {
     const hub = new AgentHub(async () => {
       throw new Error('HTTP 429');
     }, [find]);
-    expect(await hub.tryStart('open youtube')).toBeNull();
+    expect(await hub.tryStart('open youtube')).toEqual({ job: null, because: 'unavailable' });
     expect(hub.getSnapshot()).toEqual([]);
   });
 
@@ -150,7 +149,7 @@ describe('AgentHub', () => {
       const hub = new AgentHub((_m, _t, signal) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('timed out')))), [find]);
       const pending = hub.tryStart('open youtube');
       await vi.advanceTimersByTimeAsync(5000);
-      expect(await pending).toBeNull();
+      expect(await pending).toEqual({ job: null, because: 'unavailable' });
       expect(hub.getSnapshot()).toEqual([]);
     } finally {
       vi.useRealTimers();
@@ -170,7 +169,7 @@ describe('AgentHub', () => {
     );
     const pending = hub.tryStart('open youtube', { signal: chat.signal });
     chat.abort();
-    expect(await pending).toBeNull();
+    expect((await pending).job).toBeNull();
     void release;
 
     const hub2 = new AgentHub(scripted(calls(['find', {}]), says('Done.')).complete, [find]);

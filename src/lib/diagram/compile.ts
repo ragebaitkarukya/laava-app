@@ -12,7 +12,7 @@
  */
 
 import { CardSchema, LineSchema, type Card } from './spec';
-import { Sketch, toSceneObject, type Part, type Pt } from './sketch';
+import { Sketch, toSceneObject, CONTENT_AREA, type Part, type Pt } from './sketch';
 import { FONT, formatScience } from './text';
 import { layoutFlow } from './layouts/flow';
 import { layoutCycle, layoutSequence, layoutNetwork, layoutCompare, layoutSteps, layoutTimeline } from './layouts/basic';
@@ -25,7 +25,7 @@ export const CANVAS = { w: 640, h: 380 } as const;
 const MARGIN = 20;
 const TITLE_BASELINE = 34;
 const CONTENT_TOP = 56;
-const AREA = { x: MARGIN, y: CONTENT_TOP, w: CANVAS.w - 2 * MARGIN, h: CANVAS.h - CONTENT_TOP - MARGIN };
+const AREA = { x: MARGIN, y: CONTENT_TOP, ...CONTENT_AREA };
 const MAX_GROUP = SLIPPAD_CONFIG.limits.maxObjectsPerGroup;
 const MAX_NARRATION = SLIPPAD_CONFIG.limits.maxNarrationLength;
 /** Small pictures may grow this much to use the card; text stays proportionate to the title. */

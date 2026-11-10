@@ -105,5 +105,17 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'step', show: ['arrow'], say: 'Acetic anhydride with an acid catalyst.' },
     { t: 'step', show: ['asp', 'n1', 'n2'], say: 'The hydroxyl becomes an ester: aspirin.' },
   ],
+  chain: [
+    { t: 'title', text: 'CPU instruction cycle' },
+    { t: 'card', kind: 'flow', dir: 'LR', nodes: [
+      { id: 'pc', text: 'Program counter', tone: 'input' }, { id: 'fetch', text: 'Fetch' }, { id: 'decode', text: 'Decode' },
+      { id: 'exec', text: 'Execute (ALU)' }, { id: 'mem', text: 'Memory access' }, { id: 'wb', text: 'Write back', tone: 'output' }, { id: 'next', text: 'PC + 1', tone: 'muted' },
+    ], edges: [
+      { from: 'pc', to: 'fetch', text: 'address' }, { from: 'fetch', to: 'decode', text: 'instruction' }, { from: 'decode', to: 'exec', text: 'opcode' },
+      { from: 'exec', to: 'mem' }, { from: 'mem', to: 'wb', text: 'result' }, { from: 'wb', to: 'next' },
+    ] },
+    { t: 'step', show: ['pc', 'fetch'], say: 'The program counter points at the next instruction.' },
+    { t: 'step', show: ['decode', 'exec'], say: 'It is decoded and executed.' },
+    { t: 'step', show: ['mem', 'wb', 'next'], say: 'Results are written back and the counter moves on.' },
+  ],
 };
-

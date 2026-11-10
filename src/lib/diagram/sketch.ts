@@ -24,6 +24,9 @@ export const INK: Role = 'ink';
 
 export type Pt = [number, number];
 
+/** Size of the card's drawing area below the title, in canvas units (see compile.ts). */
+export const CONTENT_AREA = { w: 600, h: 304 } as const;
+
 export type Seg =
   | { c: 'M' | 'L'; p: Pt }
   | { c: 'Q'; ctrl: Pt; p: Pt }

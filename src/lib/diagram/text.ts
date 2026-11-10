@@ -33,7 +33,9 @@ export function formatScience(input: string): string {
     const mapped = [...exp].map((c) => SUP[c]);
     return mapped.every(Boolean) ? mapped.join('') : whole;
   });
-  return withSup
+  // Multiplication between operands reads as a dot: 2*x -> 2·x, n * x -> n · x.
+  const withDot = withSup.replace(/([\w)²³⁾])\s*\*\s*(?=[\w(])/g, '$1·');
+  return withDot
     .split(/(\s+|[·,;:→=])/)
     .map((token) => {
       if (!/\d/.test(token) || !FORMULA.test(token) || !/[A-Z]/.test(token)) return token;

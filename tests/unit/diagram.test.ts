@@ -111,6 +111,15 @@ describe('diagram engine: reveal order', () => {
     expect(events.filter((e) => e.t === 'group.commit').length).toBe(2);
   });
 
+  it('wraps a long chain into rows so its text stays full size', async () => {
+    const { layoutCard } = await import('../../src/lib/diagram/compile.ts');
+    const { CardSchema } = await import('../../src/lib/diagram/spec.ts');
+    const laid = layoutCard(CardSchema.parse((DIAGRAM_CARDS.chain as any[])[1]));
+    expect(laid.k).toBeGreaterThan(0.95);
+    const rects = laid.sketch.parts.flatMap((p) => p.shapes).filter((s) => s.kind === 'rect') as { y: number }[];
+    expect(new Set(rects.map((r) => Math.round(r.y / 10))).size).toBeGreaterThanOrEqual(2); // more than one row
+  });
+
   it('reports an invalid card instead of drawing garbage', () => {
     const { compileIssues } = run([{ t: 'title', text: 'T' }, { t: 'card', kind: 'flow', nodes: [] }]);
     expect(compileIssues[0]).toMatch(/card: nodes/);
@@ -126,6 +135,8 @@ describe('diagram text', () => {
     ['e^-x', 'e⁻ˣ'],
     ['Step 2: add 3 apples', 'Step 2: add 3 apples'],
     ['CO2 and O2', 'CO₂ and O₂'],
+    ['F = m*a', 'F = m·a'],
+    ['2*x^(2-1)', '2·x⁽²⁻¹⁾'],
   ])('formatScience(%s) = %s', (input, output) => {
     expect(formatScience(input)).toBe(output);
   });

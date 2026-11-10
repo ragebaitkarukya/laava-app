@@ -4,8 +4,7 @@ import { toCanvas } from 'html-to-image';
 import { DesktopFloatingMascot } from '../mascot/DesktopFloatingMascot';
 import { LaavaCompanionChat } from '../chat/LaavaCompanionChat';
 import { LaavaSlipPad } from '../notepad/LaavaSlipPad';
-import { useLessonStream } from '../notepad/useLessonStream';
-import type { SlipPadEvent } from '../../lib/drawing-engine/protocol';
+import { LessonController } from '../../lib/lesson-controller';
 import { renderGenie, Point, GenieDirection } from '../../lib/genie';
 import { scanScreenContext, ScreenScanResult } from '../../lib/screen-scanner';
 
@@ -241,16 +240,21 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
     });
   }, [scannedContext]);
 
-  // Live lesson stream: the card opens when a new lesson commits its first group.
-  const lesson = useLessonStream();
-  const openedLessonRef = useRef<SlipPadEvent | undefined>(undefined);
+  // Live lesson stream. Lesson updates re-render only the card (it subscribes to
+  // the controller); the host re-renders once per lesson, to open the card when
+  // a new lesson commits its first group.
+  const [lesson] = useState(() => new LessonController());
   useEffect(() => {
-    const first = lesson.events?.[0];
-    if (first && first !== openedLessonRef.current) {
-      openedLessonRef.current = first;
-      setSlipPadOpen(true);
-    }
-  }, [lesson.events]);
+    let openedFor = 0;
+    return lesson.subscribe(() => {
+      const { id, status } = lesson.getSnapshot();
+      if (status === 'drawing' && id !== openedFor) {
+        openedFor = id;
+        setSlipPadOpen(true);
+      }
+    });
+  }, [lesson]);
+  const startLesson = useCallback((history: Parameters<LessonController['start']>[0]) => lesson.start(history), [lesson]);
 
   // Global keybind listener: Alt + Space toggles chat, Esc minimizes
   useEffect(() => {
@@ -313,7 +317,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
       <LaavaSlipPad
         visible={slipPadOpen}
         dockPosition={mascotCenter}
-        events={lesson.events ?? undefined}
+        lesson={lesson}
         onClose={() => setSlipPadOpen(false)}
       />
 
@@ -334,7 +338,7 @@ export const DesktopGenieCompanion: React.FC<DesktopGenieCompanionProps> = ({
             userProfile={{ name: userName || 'GC', context: userContext }}
             domRef={liveChatRef}
             onCaptureScreen={handleCaptureScreen}
-            onUserMessage={lesson.start}
+            onUserMessage={startLesson}
             onClose={handleMinimize}
             onMinimize={handleMinimize}
           />

@@ -4,7 +4,8 @@ import { ScreenScanResult } from '../../lib/screen-scanner';
 import { HandwritingCanvas } from './HandwritingCanvas';
 import { SlipPadCanvas2D } from './SlipPadCanvas2D';
 import { GlassRevealLaava } from '../ui/liquid-glass-logo-reveal';
-import type { SlipPadEvent } from '../../lib/drawing-engine/protocol';
+import type { LessonController } from '../../lib/lesson-controller';
+import { useLesson } from './useLesson';
 import { RotateCcw, Copy, Check, Pin, X } from 'lucide-react';
 
 export interface LaavaSlipPadProps {
@@ -12,7 +13,8 @@ export interface LaavaSlipPadProps {
   dockPosition?: { x: number; y: number };
   prompt?: string;
   screenContext?: Partial<ScreenScanResult>;
-  events?: readonly SlipPadEvent[];
+  /** The live lesson; when it has drawn something, the card shows it. */
+  lesson: LessonController;
   title?: string;
   onClose: () => void;
   onPinChange?: (pinned: boolean) => void;
@@ -23,11 +25,12 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
   dockPosition = { x: 800, y: 400 },
   prompt,
   screenContext,
-  events,
+  lesson,
   title,
   onClose,
   onPinChange,
 }) => {
+  const events = useLesson(lesson).events ?? undefined;
   const [content, setContent] = useState<SlipPadContent | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isPinned, setIsPinned] = useState(false);

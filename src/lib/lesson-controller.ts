@@ -1,0 +1,109 @@
+/**
+ * Owns the live lesson for the SlipPad card as an external store, so a lesson
+ * update re-renders only the components that read it (the card and its job
+ * status) instead of the whole companion.
+ *
+ * Events are published at visible boundaries (group.commit, chips.add,
+ * scene.end), once per beat rather than once per streamed line. Starting a new
+ * lesson aborts the previous one; the previous drawing stays on screen until
+ * the new lesson's first group commits, and stays if the model declines.
+ */
+
+import { streamLesson, type LessonResult, type LessonTurn } from './lesson-stream';
+import type { SlipPadEvent } from './drawing-engine/protocol';
+
+/** running: request in flight, nothing drawn yet; drawing: groups arriving. */
+export type LessonStatus = 'idle' | 'running' | 'drawing' | 'done' | 'declined' | 'failed' | 'cancelled';
+
+export interface LessonSnapshot {
+  /** Increments per lesson; a job card is keyed by it. */
+  id: number;
+  status: LessonStatus;
+  question: string;
+  /** The scene title once the model has sent one. */
+  title: string | null;
+  /** Events on the card (the latest lesson that drew anything). */
+  events: readonly SlipPadEvent[] | null;
+  /** Safe, user-facing message when status is 'failed'. */
+  error: string | null;
+}
+
+const PUBLISH_ON = new Set<SlipPadEvent['t']>(['group.commit', 'chips.add', 'scene.end']);
+
+const INITIAL: LessonSnapshot = { id: 0, status: 'idle', question: '', title: null, events: null, error: null };
+
+export class LessonController {
+  private snapshot: LessonSnapshot = INITIAL;
+  private readonly listeners = new Set<() => void>();
+  private abort: AbortController | null = null;
+
+  constructor(private readonly stream: typeof streamLesson = streamLesson) {}
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): LessonSnapshot => this.snapshot;
+
+  start(history: readonly LessonTurn[]): void {
+    this.cancel();
+    const controller = new AbortController();
+    this.abort = controller;
+    const id = this.snapshot.id + 1;
+    const question = history[history.length - 1]?.content ?? '';
+    this.update({ id, status: 'running', question, title: null, error: null });
+
+    const buffer: SlipPadEvent[] = [];
+    const current = () => this.snapshot.id === id && !controller.signal.aborted;
+
+    this.stream(history, {
+      signal: controller.signal,
+      onEvent: (event) => {
+        if (!current()) return;
+        buffer.push(event);
+        if (event.t === 'scene.begin') this.update({ title: event.title });
+        if (PUBLISH_ON.has(event.t)) this.update({ status: 'drawing', events: [...buffer] });
+      },
+    })
+      .then((result: LessonResult) => {
+        if (!current()) return;
+        logResult(result);
+        const declined = result.attempts[result.attempts.length - 1]?.outcome === 'declined';
+        if (result.drew) this.update({ status: 'done' });
+        else if (declined) this.update({ status: 'declined' });
+        else this.update({ status: 'failed', error: "Couldn't draw this one. The model service didn't return a usable sketch." });
+      })
+      .catch((err: Error) => {
+        if (!current()) return;
+        console.warn('[SlipPad] lesson stream failed:', err.message);
+        this.update({ status: 'failed', error: "Couldn't draw this one. The model service didn't respond." });
+      });
+  }
+
+  /** Stops the running lesson; whatever was already drawn stays on the card. */
+  cancel(): void {
+    if (!this.abort) return;
+    this.abort.abort();
+    this.abort = null;
+    if (this.snapshot.status === 'running' || this.snapshot.status === 'drawing') this.update({ status: 'cancelled' });
+  }
+
+  private update(patch: Partial<LessonSnapshot>): void {
+    this.snapshot = { ...this.snapshot, ...patch };
+    for (const listener of this.listeners) listener();
+  }
+}
+
+function logResult(result: LessonResult): void {
+  (globalThis as { __lastLessonResult?: LessonResult }).__lastLessonResult = result;
+  console.info('[SlipPad] lesson stream finished', {
+    drew: result.drew,
+    events: result.events,
+    rejectedLines: result.issues.filter((i) => i.stage !== 'repair').length,
+    repairedLines: result.issues.filter((i) => i.stage === 'repair').length,
+    attempts: result.attempts.map((a) => `${a.model}:${a.outcome}:${Math.round(a.ms)}ms`).join(' -> '),
+    ...result.timings,
+  });
+  if (result.issues.length > 0) console.warn('[SlipPad] lesson line issues', result.issues);
+}

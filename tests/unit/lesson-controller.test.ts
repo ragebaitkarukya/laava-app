@@ -1,0 +1,102 @@
+import { describe, it, expect } from 'vitest';
+import { LessonController } from '../../src/lib/lesson-controller.ts';
+import type { LessonResult } from '../../src/lib/lesson-stream.ts';
+import type { SlipPadEvent } from '../../src/lib/drawing-engine/protocol.ts';
+
+const ev = (seq: number, body: object) => ({ v: 1, scene: 'lesson', seq, ...body }) as SlipPadEvent;
+const SCENE = [
+  ev(0, { t: 'scene.begin', title: 'Box', canvas: { w: 1000, h: 600 }, mode: 'card' }),
+  ev(1, { t: 'group.begin', group: 'g1', beat: 1 }),
+  ev(2, { t: 'group.commit', group: 'g1', ids: [] }),
+];
+const result = (outcome: 'drew' | 'declined' | 'empty'): LessonResult => ({
+  drew: outcome === 'drew',
+  events: outcome === 'drew' ? SCENE.length : 0,
+  issues: [],
+  attempts: [{ model: 'm', outcome, ms: 1 }],
+  timings: { firstEventMs: null, firstCommitMs: null, totalMs: 1 },
+});
+
+/** A fake stream the test drives by hand. */
+function fakeStream() {
+  const runs: { onEvent: (e: SlipPadEvent) => void; signal?: AbortSignal; finish: (r: LessonResult) => void; fail: (e: Error) => void }[] = [];
+  const stream = ((_h: unknown, opts: { onEvent: (e: SlipPadEvent) => void; signal?: AbortSignal }) =>
+    new Promise<LessonResult>((finish, fail) => runs.push({ ...opts, finish, fail }))) as never;
+  return { stream, runs };
+}
+
+const ask = (c: LessonController, q: string) => c.start([{ role: 'user', content: q }]);
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+describe('LessonController', () => {
+  it('goes running -> drawing (publishing per committed group) -> done', async () => {
+    const { stream, runs } = fakeStream();
+    const c = new LessonController(stream);
+    const seen: string[] = [];
+    c.subscribe(() => seen.push(`${c.getSnapshot().status}:${c.getSnapshot().events?.length ?? 0}`));
+
+    ask(c, 'draw a box');
+    expect(c.getSnapshot()).toMatchObject({ id: 1, status: 'running', question: 'draw a box', events: null });
+    SCENE.forEach((e) => runs[0].onEvent(e));
+    expect(c.getSnapshot()).toMatchObject({ status: 'drawing', title: 'Box' });
+    expect(c.getSnapshot().events).toHaveLength(3);
+    runs[0].finish(result('drew'));
+    await tick();
+    expect(c.getSnapshot().status).toBe('done');
+    expect(seen).toEqual(['running:0', 'running:0', 'drawing:3', 'done:3']);
+  });
+
+  it('keeps the previous drawing when the next question is declined', async () => {
+    const { stream, runs } = fakeStream();
+    const c = new LessonController(stream);
+    ask(c, 'draw a box');
+    SCENE.forEach((e) => runs[0].onEvent(e));
+    runs[0].finish(result('drew'));
+    await tick();
+
+    ask(c, 'thanks!');
+    runs[1].finish(result('declined'));
+    await tick();
+    expect(c.getSnapshot()).toMatchObject({ id: 2, status: 'declined', error: null });
+    expect(c.getSnapshot().events).toHaveLength(3);
+  });
+
+  it('reports a safe failure message when no model produced a sketch', async () => {
+    const { stream, runs } = fakeStream();
+    const c = new LessonController(stream);
+    ask(c, 'draw a box');
+    runs[0].finish(result('empty'));
+    await tick();
+    expect(c.getSnapshot().status).toBe('failed');
+    expect(c.getSnapshot().error).toMatch(/Couldn't draw/);
+
+    ask(c, 'again');
+    runs[1].fail(new Error('AI Gateway HTTP 502: {"secret":"internal"}'));
+    await tick();
+    expect(c.getSnapshot().status).toBe('failed');
+    expect(c.getSnapshot().error).not.toMatch(/502|secret/);
+  });
+
+  it('ignores late events from a superseded lesson and aborts it', async () => {
+    const { stream, runs } = fakeStream();
+    const c = new LessonController(stream);
+    ask(c, 'first');
+    ask(c, 'second');
+    expect(runs[0].signal?.aborted).toBe(true);
+    SCENE.forEach((e) => runs[0].onEvent(e));
+    runs[0].finish(result('drew'));
+    await tick();
+    expect(c.getSnapshot()).toMatchObject({ id: 2, status: 'running', events: null });
+  });
+
+  it('cancel stops the lesson but keeps what was drawn', () => {
+    const { stream, runs } = fakeStream();
+    const c = new LessonController(stream);
+    ask(c, 'draw a box');
+    SCENE.forEach((e) => runs[0].onEvent(e));
+    c.cancel();
+    expect(runs[0].signal?.aborted).toBe(true);
+    expect(c.getSnapshot().status).toBe('cancelled');
+    expect(c.getSnapshot().events).toHaveLength(3);
+  });
+});

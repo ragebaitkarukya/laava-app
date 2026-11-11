@@ -187,7 +187,16 @@ pub fn run() {
 
       // Cover the primary monitor. One pixel short of its height, so Windows does not treat
       // the overlay as a full-screen app (which would push the taskbar behind it).
-      let window = app.get_webview_window(WINDOW).ok_or("main window missing")?;
+      // The window is made here rather than from the config alone so that the page's request for the
+      // microphone (dictation) is answered by the shell. The webview's own prompt would sit in a window
+      // that passes clicks through, where it could never be answered.
+      let config = app.config().app.windows.iter().find(|w| w.label == WINDOW).ok_or("main window missing from the config")?.clone();
+      let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+        .on_permission_request(|_, kind| match kind {
+          tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
+          _ => tauri::webview::PermissionResponse::Default,
+        })
+        .build()?;
       if let Some(monitor) = window.primary_monitor()? {
         let size = monitor.size();
         let origin = monitor.position();

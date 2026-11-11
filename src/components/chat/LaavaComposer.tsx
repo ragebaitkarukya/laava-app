@@ -29,6 +29,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
   const localRef = useRef<HTMLTextAreaElement | null>(null);
   const dictation = useDictation(onDraftChange);
   const listening = dictation.state === 'listening';
+  const writing = dictation.state === 'writing';
   const canSend = draft.trim() !== '' && !isStreaming;
 
   useEffect(() => onListeningChange?.(listening), [listening, onListeningChange]);
@@ -58,11 +59,13 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
 
   return (
     <div className="flex flex-col gap-2">
-      {(dictation.state === 'denied' || dictation.state === 'unsupported') && (
+      {(dictation.state === 'denied' || dictation.state === 'unsupported' || dictation.state === 'failed') && (
         <p role="alert" className="px-2 text-xs text-[var(--laava-status-warning)]">
           {dictation.state === 'denied'
-            ? 'Microphone access is blocked. Allow it in Windows settings to dictate.'
-            : 'Dictation is not available in this window.'}{' '}
+            ? "I can't hear you: the microphone is blocked. Turn it on in Windows Settings, under Privacy & security, Microphone."
+            : dictation.state === 'unsupported'
+              ? 'No microphone was found on this computer.'
+              : "I couldn't write that down. Say it once more."}{' '}
           <button type="button" className="underline" onClick={dictation.clearError}>
             Dismiss
           </button>
@@ -73,17 +76,21 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
       {/* Voice: its own round button beside the field (the primary way to talk to AskLaava). */}
       <button
         type="button"
-        onClick={() => (listening ? dictation.stop() : dictation.start(draft))}
+        onClick={() => (listening ? dictation.stop() : void dictation.start(draft))}
+        disabled={writing}
         aria-pressed={listening}
-        aria-label={listening ? 'Stop dictation' : 'Dictate'}
+        aria-label={listening ? 'Stop dictation' : writing ? 'Writing down what you said' : 'Dictate'}
         title={listening ? 'Stop dictation' : 'Dictate'}
-        className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-[transform,background-color] duration-150 active:scale-95 ${
+        data-dictation={dictation.state}
+        // While listening, a ring around the button follows how loud the microphone really is.
+        style={listening ? { boxShadow: `0 0 0 ${Math.round(3 + dictation.level * 13)}px color-mix(in srgb, var(--laava-status-error) 30%, transparent)` } : undefined}
+        className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-[transform,background-color,box-shadow] duration-100 active:scale-95 ${
           listening
             ? 'bg-[var(--laava-status-error)] text-[var(--laava-accent-ink)]'
             : 'bg-[var(--laava-accent)] text-[var(--laava-accent-ink)]'
         }`}
       >
-        {listening ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}
+        {listening ? <Square className="size-4 fill-current" /> : <Mic className={`size-5 ${writing ? 'animate-pulse' : ''}`} />}
       </button>
       <div className="flex min-w-0 flex-1 items-end gap-1 rounded-[24px] border border-[var(--laava-border-strong)] bg-[var(--laava-panel-raised)] p-1.5 transition-[border-color] duration-150 focus-within:border-[var(--laava-muted)]">
         <textarea
@@ -97,7 +104,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
               send();
             }
           }}
-          placeholder={listening ? 'Listening…' : placeholder}
+          placeholder={listening ? 'Listening…' : writing ? 'Writing it down…' : placeholder}
           aria-label="Prompt"
           className="min-h-8 flex-1 resize-none bg-transparent px-2.5 py-[7px] text-[14px] leading-[18px] text-[var(--laava-text)] outline-none placeholder:text-[var(--laava-muted)] focus-visible:outline-none"
           style={{ maxHeight: MAX_TEXT_HEIGHT }}
@@ -130,7 +137,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
       {listening && (
         <p className="flex items-center gap-1.5 px-2 text-xs text-[var(--laava-text)]" aria-live="polite">
           <span className="size-2 rounded-full bg-[var(--laava-status-error)]" aria-hidden />
-          Listening. Press stop when you're done.
+          Listening. I'll stop when you pause, or press stop.
         </p>
       )}
     </div>

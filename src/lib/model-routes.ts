@@ -72,7 +72,7 @@
  *   on the rerun. Earlier the same evening "who sings apocalypse?" had started the song
  *   and "what's playing?" was looked up and then declined; both are fixed in the
  *   instructions and the hub and covered by scenarios. Jobs took 0.8-4.8 s.
- *   Without the pause, about a quarter of the scenarios find the models busy.
+ *   Without the pause, 8 of the 40 found every model busy (run earlier the same evening).
  *
  * Reading the screen (tests/measure_screen_reading.mjs, 2026-11-11): a made-up 20 px video
  * title in a 1920 x 1080 page, sent as a JPEG. At 1600 px wide, quality 75 (what the app

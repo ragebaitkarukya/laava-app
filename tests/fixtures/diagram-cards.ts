@@ -222,6 +222,6 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'step', show: ['ray1', 'ray2'], say: 'The refracted rays spread apart, so they never meet on the far side.' },
     { t: 'step', show: ['image'], say: 'Traced backward they meet at an upright, magnified, virtual image.' },
   ],
-  // Drawings, exactly as gemini-3.5-flash wrote them on 2026-11-12 (tests/live/drawing.live.ts): nothing here was drawn by hand.
+  // Drawings, exactly as gemini-3.6-flash wrote them on 2026-11-12 with the instructions as they are now (tests/live/drawing.live.ts): nothing here was drawn by hand.
   ...Object.fromEntries(['nephron', 'guard-cells', 'neuron', 'heart', 'cell', 'chlorophyll'].map((name) => [name, drawing(name)])),
 };

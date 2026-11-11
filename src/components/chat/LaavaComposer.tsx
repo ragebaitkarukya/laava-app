@@ -8,7 +8,7 @@
 
 import { forwardRef, useCallback, useEffect, useRef } from 'react';
 import { ArrowUp, Mic, Square } from 'lucide-react';
-import { useDictation } from './useDictation';
+import { useDictation, type DictationState } from './useDictation';
 
 interface LaavaComposerProps {
   draft: string;
@@ -21,6 +21,15 @@ interface LaavaComposerProps {
 }
 
 const MAX_TEXT_HEIGHT = 132;
+
+/** What is said when dictation cannot do its job, by what went wrong (given the microphone's name). */
+const DICTATION_TROUBLE: Partial<Record<DictationState, (microphone: string) => string>> = {
+  denied: () => "I can't hear you: the microphone is blocked. Turn it on in Windows Settings, under Privacy & security, Microphone.",
+  unsupported: () => 'No microphone was found on this computer.',
+  failed: () => "I couldn't write that down. Say it once more.",
+  silent: (microphone) => `No sound at all is coming from ${microphone ? `“${microphone}”` : 'the microphone'}. Check that it is connected and not muted, or choose another one in Windows sound settings.`,
+  unheard: () => "I didn't hear anything. Press the mic and speak.",
+};
 
 export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>(function LaavaComposer(
   { draft, onDraftChange, onSubmit, isStreaming, onStop, placeholder, onListeningChange },
@@ -59,13 +68,9 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
 
   return (
     <div className="flex flex-col gap-2">
-      {(dictation.state === 'denied' || dictation.state === 'unsupported' || dictation.state === 'failed') && (
+      {DICTATION_TROUBLE[dictation.state] && (
         <p role="alert" className="px-2 text-xs text-[var(--laava-status-warning)]">
-          {dictation.state === 'denied'
-            ? "I can't hear you: the microphone is blocked. Turn it on in Windows Settings, under Privacy & security, Microphone."
-            : dictation.state === 'unsupported'
-              ? 'No microphone was found on this computer.'
-              : "I couldn't write that down. Say it once more."}{' '}
+          {DICTATION_TROUBLE[dictation.state]!(dictation.microphone)}{' '}
           <button type="button" className="underline" onClick={dictation.clearError}>
             Dismiss
           </button>

@@ -9,7 +9,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { speechToText } from '../../lib/dictation';
 
-export type DictationState = 'off' | 'listening' | 'writing' | 'denied' | 'unsupported' | 'failed';
+/**
+ * `silent`: the microphone is open but gives no signal at all (unplugged, muted, or a virtual device with
+ * nothing feeding it). `unheard`: it works, but nobody spoke.
+ */
+export type DictationState = 'off' | 'listening' | 'writing' | 'denied' | 'unsupported' | 'failed' | 'silent' | 'unheard';
 
 /** After the speaker has said something, this much quiet ends the recording. */
 export const QUIET_ENDS_AFTER_MS = 2200;
@@ -17,6 +21,15 @@ export const QUIET_ENDS_AFTER_MS = 2200;
 export const LONGEST_MS = 90_000;
 /** Loudness (0..1) above which someone is speaking; a quiet room measures well under it. */
 const SPEAKING = 0.045;
+/** A microphone whose loudest sample stays under this for this long is giving nothing at all: even a quiet room has noise. */
+const DEAD_BELOW = 0.0005;
+const DEAD_AFTER_MS = 1500;
+
+/**
+ * Whether a microphone is dead rather than merely quiet. (Found on the owner's PC, 2026-11-12: its only
+ * microphone is a virtual one that delivers exact silence while nothing is connected to it.)
+ */
+export const isDeadMicrophone = (loudestSample: number, listenedMs: number) => listenedMs >= DEAD_AFTER_MS && loudestSample < DEAD_BELOW;
 
 interface Recording {
   recorder: MediaRecorder;
@@ -31,6 +44,8 @@ export function useDictation(onText: (text: string) => void) {
   const [state, setState] = useState<DictationState>('off');
   /** How loud the microphone is right now, 0..1 (only while listening). */
   const [level, setLevel] = useState(0);
+  /** The microphone in use, by the name Windows gives it (for saying which one gives no sound). */
+  const [microphone, setMicrophone] = useState('');
   const recording = useRef<Recording | null>(null);
   const transcription = useRef<AbortController | null>(null);
 
@@ -62,13 +77,16 @@ export function useDictation(onText: (text: string) => void) {
         return setState((err as DOMException).name === 'NotFoundError' ? 'unsupported' : 'denied');
       }
 
+      setMicrophone(stream.getAudioTracks()[0]?.label.replace(/^(?:Default|Communications) - /, '') ?? '');
       const chunks: Blob[] = [];
+      let spoke = false;
       const recorder = new MediaRecorder(stream);
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       recorder.onstop = async () => {
         release();
+        // Nothing said is never sent to be transcribed: a transcriber given silence makes words up.
+        if (!spoke) return setState('unheard');
         const audio = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-        if (audio.size < 1200) return setState('off'); // a tap on the button, nothing said
         setState('writing');
         transcription.current = new AbortController();
         try {
@@ -89,12 +107,20 @@ export function useDictation(onText: (text: string) => void) {
       analyser.fftSize = 1024;
       audio.createMediaStreamSource(stream).connect(analyser);
       const samples = new Float32Array(analyser.fftSize);
-      let spoke = false;
-      let quietSince = performance.now();
+      const began = performance.now();
+      let quietSince = began;
       let shown = 0;
+      let loudest = 0;
       const listen = (now: number) => {
         analyser.getFloatTimeDomainData(samples);
         const loudness = Math.min(1, Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) * 6);
+        for (const v of samples) loudest = Math.max(loudest, Math.abs(v));
+        if (isDeadMicrophone(loudest, now - began)) {
+          recorder.onstop = null;
+          recorder.stop();
+          release();
+          return setState('silent');
+        }
         if (loudness > SPEAKING) {
           spoke = true;
           quietSince = now;
@@ -123,5 +149,5 @@ export function useDictation(onText: (text: string) => void) {
     [release]
   );
 
-  return { state, level, start, stop, clearError: () => setState('off') };
+  return { state, level, microphone, start, stop, clearError: () => setState('off') };
 }

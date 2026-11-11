@@ -590,6 +590,34 @@
   stroke-width: 1.9;
 }
 
+/*
+ * The corners of a part of the screen that has just been marked (FocusArea.tsx):
+ * they close in on it, hold a moment and fade, and after that the mark is unseen.
+ */
+@keyframes laava-focus-corners {
+  0% { opacity: 0; transform: scale(1.06); }
+  18% { opacity: 1; transform: scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.laava-focus-corners {
+  position: fixed;
+  z-index: 65;
+  pointer-events: none;
+  animation: laava-focus-corners 1300ms var(--laava-ease-out) forwards;
+}
+.laava-focus-corners i {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 0 solid var(--laava-accent);
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 55%));
+}
+.laava-focus-corners i:nth-child(1) { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 7px; }
+.laava-focus-corners i:nth-child(2) { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 7px; }
+.laava-focus-corners i:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 7px; }
+.laava-focus-corners i:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 7px; }
+
 @media (prefers-reduced-motion: reduce) {
   .laava-surface *,
   .laava-surface *::before,

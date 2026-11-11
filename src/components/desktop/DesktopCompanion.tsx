@@ -28,6 +28,8 @@ import { IslandSettings } from '../island/IslandSettings';
 import { settingsStore, useSettings } from '../../lib/settings';
 import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surface';
 import { playSound, tapOnPress } from '../../lib/sounds';
+import type { Area } from '../../lib/focus-area';
+import { FocusArea } from './FocusArea';
 import { isDesktopShell, captureScreen, keyboardWishChanged, onSummon, trackKeyboardWish } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
@@ -85,7 +87,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
     };
   }, []);
   // On the desktop this is a real screenshot, taken when the question is asked; in the browser preview, the stand-in image.
-  const handleCaptureScreen = useCallback(async () => (isDesktopShell ? captureScreen() : screenSnapshotRef.current), []);
+  // With a part of the screen marked, only that part is captured.
+  const handleCaptureScreen = useCallback(async (area: Area | null = null) => (isDesktopShell ? captureScreen(area) : screenSnapshotRef.current), []);
 
   // Live lesson: lesson updates re-render only the card and the job status;
   // this host listens just to open the card when a new lesson starts drawing.
@@ -203,6 +206,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
           </div>
         ))}
       </div>
+
+      <FocusArea />
 
       <Island
         surface={surface}

@@ -5,6 +5,7 @@ import { CHAT_ROUTES } from '../../lib/model-routes';
 import { isDesktopShell, readScreenFacts } from '../../lib/desktop-shell';
 import { asksAboutScreen, describeScreen } from '../../lib/screen-facts';
 import { claimsAction, NO_ACTION_NOTE, NOTHING_DONE } from '../../lib/agents/action-claims';
+import { focusArea, FOCUS_NOTE, useFocusArea, type Area } from '../../lib/focus-area';
 import type { ConversationMode } from '../../lib/assistant-surface';
 import type { AgentHub } from '../../lib/agents/agent-hub';
 import { mayBeTask } from '../../lib/agents/integrations';
@@ -26,7 +27,8 @@ type ConversationEntry = ChatMessage | { id: string; agentJobId: number };
 interface LaavaCompanionChatProps {
   companionName?: string;
   userProfile?: { name?: string; context?: string };
-  onCaptureScreen?: () => Promise<string | null>;
+  /** A picture of the screen, or of the part of it the user marked. */
+  onCaptureScreen?: (area: Area | null) => Promise<string | null>;
   /** Called with the conversation (ending in the new user message) each time the user sends. */
   onUserMessage?: (history: { role: 'user' | 'assistant'; content: string }[]) => void;
   onConversationModeChange?: (mode: ConversationMode) => void;
@@ -173,7 +175,9 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     let claimed = false;
 
     // The picture of the screen goes only with a question about what is on it; the window titles (below) go always.
-    const isVisualQuery = asksAboutScreen(text);
+    // A part of the screen the user marked is always looked at: that is what marking it is for.
+    const marked = focusArea.get();
+    const isVisualQuery = marked !== null || asksAboutScreen(text);
 
     // The sketch request runs alongside this reply.
     onUserMessage?.(historyPayload);
@@ -181,7 +185,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     let ambientScreen: string | undefined;
     if (onCaptureScreen && isVisualQuery) {
       try {
-        ambientScreen = (await onCaptureScreen()) ?? undefined;
+        ambientScreen = (await onCaptureScreen(marked)) ?? undefined;
       } catch (err) {
         console.warn('Ambient screen capture skipped:', err);
       }
@@ -200,7 +204,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       screenContext: isVisualQuery && !isDesktopShell ? 'User requested visual feedback on active workspace.' : undefined,
       screenSnapshot: ambientScreen,
       screenFacts: screenFacts || undefined,
-      turnNote: held ? NO_ACTION_NOTE : undefined,
+      turnNote: [held ? NO_ACTION_NOTE : '', marked && ambientScreen ? FOCUS_NOTE : ''].filter(Boolean).join(' ') || undefined,
       signal: abortController.signal,
       callbacks: {
         onToken: (delta) => {
@@ -276,6 +280,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   }, [askRequest]);
 
   const hasMessages = messages.length > 0 || isStreaming;
+  const markedArea = useFocusArea();
 
   return (
     <section
@@ -347,6 +352,14 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       </p>
 
       <div className="shrink-0 px-3 pb-2 pt-1">
+        {markedArea && (
+          <p role="status" className="laava-enter mb-1.5 ml-[52px] inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--laava-accent)_22%,transparent)] py-1 pl-2.5 pr-1 text-[11.5px] font-medium text-[var(--laava-accent)]">
+            Looking only at the part you marked
+            <button type="button" onClick={() => focusArea.set(null)} aria-label="Look at the whole screen again" title="Look at the whole screen again" className="flex size-4 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--laava-accent)_30%,transparent)] text-[10px] leading-none transition-transform duration-150 active:scale-90">
+              ✕
+            </button>
+          </p>
+        )}
         <LaavaComposer
           ref={textareaRef}
           draft={draft}

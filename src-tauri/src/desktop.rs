@@ -121,6 +121,7 @@ mod win {
   use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WPARAM};
   use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
   use windows::Win32::System::Threading::{OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
+  use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_MENU};
   use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SetForegroundWindow, WM_CLOSE, WS_EX_TOOLWINDOW,
   };
@@ -217,6 +218,11 @@ mod win {
     unsafe { IsIconic(handle(hwnd)).as_bool() }
   }
 
+  /// Whether Alt is held down right now, whichever app has the keyboard.
+  pub fn alt_down() -> bool {
+    (unsafe { GetAsyncKeyState(VK_MENU.0 as i32) } as u16) & 0x8000 != 0
+  }
+
   /// Whatever has the keyboard, as a bare handle (0 for nothing): cheap enough to look at many times a second.
   pub fn foreground_handle() -> isize {
     unsafe { GetForegroundWindow() }.0 as isize
@@ -260,6 +266,9 @@ mod win {
   pub fn is_minimised(_: isize) -> bool {
     false
   }
+  pub fn alt_down() -> bool {
+    false
+  }
   pub fn foreground_handle() -> isize {
     0
   }
@@ -275,7 +284,7 @@ mod win {
   pub fn ask_to_close(_: isize) {}
 }
 
-pub use win::{foreground, foreground_handle, give_keyboard_to, is_open, open_windows, own_window_is_foreground};
+pub use win::{alt_down, foreground, foreground_handle, give_keyboard_to, is_open, open_windows, own_window_is_foreground};
 
 /// The app window the user was last in (AskLaava's own window does not count), kept by the shell's loop.
 #[derive(Default)]

@@ -34,6 +34,9 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 const WINDOW: &str = "main";
+/// Sent to the page when Alt goes down or up, with which: while it is down the user can mark a part
+/// of the screen by brushing over it (see FocusArea.tsx), and the window takes the mouse everywhere.
+const FOCUS_KEY_EVENT: &str = "laava://focus-key";
 /// Sent to the page when the user summons AskLaava from outside it (shortcut or tray).
 const SUMMON_EVENT: &str = "laava://summon";
 /// Screenshots are scaled down to this width: enough for a model to read a screen, small enough to send.
@@ -66,15 +69,16 @@ fn set_hit_regions(regions: Vec<[f64; 4]>, state: tauri::State<HitRegions>) {
   *state.0.lock().unwrap() = PageReport { regions, at: Some(Instant::now()) };
 }
 
-/// A JPEG of the primary monitor as a data URL.
+/// A JPEG of the primary monitor as a data URL, or of one part of it: `region` is
+/// `[x, y, width, height]` in the screen's own pixels (the part the user marked).
 #[tauri::command]
-async fn capture_screen() -> Result<String, String> {
-  tauri::async_runtime::spawn_blocking(capture_primary_monitor)
+async fn capture_screen(region: Option<[f64; 4]>) -> Result<String, String> {
+  tauri::async_runtime::spawn_blocking(move || capture_primary_monitor(region))
     .await
     .map_err(|e| e.to_string())?
 }
 
-fn capture_primary_monitor() -> Result<String, String> {
+fn capture_primary_monitor(region: Option<[f64; 4]>) -> Result<String, String> {
   use xcap::image::{self, imageops::FilterType};
 
   let monitors = xcap::Monitor::all().map_err(|e| e.to_string())?;
@@ -83,7 +87,16 @@ fn capture_primary_monitor() -> Result<String, String> {
     .find(|m| m.is_primary().unwrap_or(false))
     .or_else(|| monitors.first())
     .ok_or("no monitor found")?;
-  let shot = monitor.capture_image().map_err(|e| e.to_string())?;
+  let mut shot = monitor.capture_image().map_err(|e| e.to_string())?;
+  // A marked part is cut out before any scaling, so it reaches the model as sharp as it is on screen.
+  if let Some([x, y, width, height]) = region {
+    let (full_w, full_h) = shot.dimensions();
+    let x = (x.max(0.0) as u32).min(full_w.saturating_sub(1));
+    let y = (y.max(0.0) as u32).min(full_h.saturating_sub(1));
+    let width = (width.max(1.0) as u32).min(full_w - x);
+    let height = (height.max(1.0) as u32).min(full_h - y);
+    shot = image::imageops::crop_imm(&shot, x, y, width, height).to_image();
+  }
 
   let (w, h) = shot.dimensions();
   let scale = (SCREENSHOT_MAX_WIDTH as f32 / w as f32).min(1.0);
@@ -212,6 +225,7 @@ pub fn run() {
         let mut foreground = 0isize;
         // Since when AskLaava's window has held the keyboard without the page wanting it.
         let mut unwanted_since: Option<Instant> = None;
+        let mut alt = false;
         loop {
           std::thread::sleep(POINTER_CHECK_EVERY);
           let Some(window) = handle.get_webview_window(WINDOW) else { break };
@@ -257,6 +271,13 @@ pub fn run() {
             unwanted_since = None;
           }
 
+          // Alt held: the page is told (it does not have the keyboard), and the mouse is AskLaava's everywhere.
+          let alt_now = desktop::alt_down();
+          if alt_now != alt {
+            alt = alt_now;
+            let _ = handle.emit(FOCUS_KEY_EVENT, alt);
+          }
+
           let (Ok(cursor), Ok(origin), Ok(scale)) = (window.cursor_position(), window.outer_position(), window.scale_factor()) else { continue };
           let x = (cursor.x - origin.x as f64) / scale;
           let y = (cursor.y - origin.y as f64) / scale;
@@ -267,7 +288,8 @@ pub fn run() {
             .unwrap()
             .regions
             .iter()
-            .any(|r| x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]);
+            .any(|r| x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3])
+            || alt;
           if over_ui == ignoring {
             ignoring = !over_ui;
             let _ = window.set_ignore_cursor_events(ignoring);

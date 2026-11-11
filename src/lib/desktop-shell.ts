@@ -15,11 +15,15 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 
 export const isDesktopShell = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-/** A screenshot of the primary monitor as a JPEG data URL, or null when not on the desktop or it failed. */
-export async function captureScreen(): Promise<string | null> {
+/**
+ * A screenshot of the primary monitor as a JPEG data URL, or of one part of it (`area`, in the
+ * page's pixels: the part the user marked). Null when not on the desktop or it failed.
+ */
+export async function captureScreen(area: { x: number; y: number; w: number; h: number } | null = null): Promise<string | null> {
   if (!isDesktopShell) return null;
   try {
-    return await invoke<string>('capture_screen');
+    const scale = window.devicePixelRatio;
+    return await invoke<string>('capture_screen', { region: area ? [area.x * scale, area.y * scale, area.w * scale, area.h * scale] : null });
   } catch (err) {
     console.warn('Screen capture failed:', err);
     return null;
@@ -95,6 +99,16 @@ export function trackKeyboardWish(isOpen: () => boolean): () => void {
 /** The island opened or closed: tell the shell at once whether the keyboard is still wanted. */
 export function keyboardWishChanged(): void {
   reportKeyboardWish();
+}
+
+/**
+ * Calls `handler` when Alt goes down (true) or up (false), wherever the keyboard is: the page
+ * cannot see the key itself while another app has the keyboard. Nothing in a browser.
+ */
+export function onFocusKey(handler: (down: boolean) => void): () => void {
+  if (!isDesktopShell) return () => {};
+  const unlisten = listen<boolean>('laava://focus-key', (event) => handler(event.payload === true));
+  return () => void unlisten.then((off) => off());
 }
 
 /**

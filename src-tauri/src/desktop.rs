@@ -123,7 +123,7 @@ mod win {
   use windows::Win32::System::Threading::{OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
   use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_MENU};
   use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SetForegroundWindow, WM_CLOSE, WS_EX_TOOLWINDOW,
+    EnumWindows, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow, GetShellWindow, GetWindowLongW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SetForegroundWindow, WM_CLOSE, WS_EX_TOOLWINDOW,
   };
   use windows::core::{BOOL, PWSTR};
 
@@ -218,6 +218,12 @@ mod win {
     unsafe { IsIconic(handle(hwnd)).as_bool() }
   }
 
+  /// The desktop itself: where the keyboard goes when no app's window is open to take it.
+  pub fn desktop_window() -> Option<isize> {
+    let hwnd = unsafe { GetShellWindow() };
+    (!hwnd.0.is_null()).then_some(hwnd.0 as isize)
+  }
+
   /// Whether Alt is held down right now, whichever app has the keyboard.
   pub fn alt_down() -> bool {
     (unsafe { GetAsyncKeyState(VK_MENU.0 as i32) } as u16) & 0x8000 != 0
@@ -266,6 +272,9 @@ mod win {
   pub fn is_minimised(_: isize) -> bool {
     false
   }
+  pub fn desktop_window() -> Option<isize> {
+    None
+  }
   pub fn alt_down() -> bool {
     false
   }
@@ -290,9 +299,11 @@ pub use win::{alt_down, foreground, foreground_handle, give_keyboard_to, is_open
 #[derive(Default)]
 pub struct LastForeground(pub std::sync::Mutex<Option<isize>>);
 
-/// The handle of the window the user is working in (see `front`), for giving the keyboard back to.
+/// Where the keyboard goes back to: the window the user is working in (see `front`), or the desktop
+/// when every window is minimised (found 2026-11-12: with nothing to hand it to, the invisible
+/// overlay simply kept the keyboard).
 pub fn users_window(last: &LastForeground) -> Option<isize> {
-  front(last).map(|window| window.hwnd)
+  front(last).map(|window| window.hwnd).or_else(win::desktop_window)
 }
 
 /// The window the user is working in: the one that last had the keyboard, else the one on top

@@ -63,12 +63,18 @@ const DRAWINGS: Record<IconKind, React.ReactNode> = {
       <Ink d="M14.1 12l-4.2 4.2" i={3} />
     </g>
   ),
-  // A magnifier that wanders as it looks.
+  // Lines of what was found, and a glass going over them.
   search: (
-    <g className="part loop-wander">
-      <Ink d="M16.1 10.5a5.6 5.6 0 1 1-11.2 0a5.6 5.6 0 0 1 11.2 0z" />
-      <Ink d="M14.7 14.7l4.8 4.8" i={1} />
-    </g>
+    <>
+      <Ink d="M3.5 6.2h9" />
+      <Ink d="M3.5 10.6h4.2" i={1} />
+      <Ink d="M3.5 15h3" i={2} />
+      <g className="part loop-wander">
+        <Ink d="M18.9 13.4a4.7 4.7 0 1 1-9.4 0a4.7 4.7 0 0 1 9.4 0z" i={2} />
+        <Ink d="M17.6 16.8l3.1 3.1" i={3} />
+        <path d="M12.3 12.6a2.1 2.1 0 0 1 1.5-1.5" className="glint" />
+      </g>
+    </>
   ),
   // A folder whose contents are counted off, one by one.
   look: (

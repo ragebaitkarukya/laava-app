@@ -7,7 +7,7 @@
 
 import { DiagramCompiler } from './compile';
 
-const DIAGRAM_LINES = new Set(['title', 'card', 'step', 'chips']);
+const DIAGRAM_LINES = new Set(['title', 'plan', 'card', 'part', 'step', 'chips']);
 const FENCE = /^```/;
 
 export interface DiagramStreamIssue {
@@ -34,6 +34,11 @@ export class DiagramStream {
       this.buffer = this.buffer.slice(newline + 1);
       newline = this.buffer.indexOf('\n');
     }
+  }
+
+  /** Forgets a line that was cut off before its end (the model is about to be asked for it again). */
+  dropPartialLine(): void {
+    this.buffer = '';
   }
 
   end(): void {

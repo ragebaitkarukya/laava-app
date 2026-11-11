@@ -6,7 +6,9 @@
  *
  * One NDJSON line each:
  *   {"t":"title","text":"..."}                      first, so drawing starts at once
+ *   {"t":"plan","text":"..."}                       the model thinking aloud; not shown
  *   {"t":"card","kind":"flow", ...content}           one picture
+ *   {"t":"part","id":"...","shapes":[...]}           one part of a drawing, drawn as it arrives
  *   {"t":"step","show":["id",...],"say":"..."}       reveal parts, with narration
  *   {"t":"chips","options":["...","..."]}            follow-up topics
  */
@@ -21,8 +23,6 @@ const tone = z.enum(['main', 'input', 'output', 'warn', 'muted', 'accent', 'alt'
 export type Tone = z.infer<typeof tone>;
 
 const point = z.tuple([z.number().finite(), z.number().finite()]);
-/** A number clamped into range rather than rejected: one out-of-range value must not cost the whole card. */
-const clamped = (min: number, max: number) => z.number().finite().transform((v) => Math.min(max, Math.max(min, v)));
 
 export const FlowSchema = z.object({
   kind: z.literal('flow'),
@@ -160,45 +160,38 @@ export const OpticsSchema = z.object({
   object: z.object({ distance: z.number().positive().max(1e7), height: z.number().positive().max(1e6).optional() }),
 });
 
-/** A ready-made anatomical figure; `labels` overrides a part's label text by part id. */
-export const FigureSchema = z.object({
-  kind: z.literal('figure'),
-  subject: z.enum(['neuron', 'heart']),
-  labels: z.record(z.string().max(24), label(28)).default({}),
+/**
+ * A picture of a real thing, drawn by the model itself: each part is a few
+ * shapes (curves, tubes, circles, lines, dots) on a canvas about 600 by 380.
+ * The shapes are read one by one in layouts/drawing.ts, so one the model got
+ * wrong costs that shape and not the card.
+ */
+export const DrawingPartSchema = z.object({
+  id,
+  text: label(40).optional(),
+  tone: tone.optional(),
+  /** A point on the part its label's leader should end at (a hint: the leader is brought onto the part itself). */
+  at: point.optional(),
+  /** One spoken sentence for the moment this part is drawn. */
+  say: label(240).optional(),
+  shapes: z.array(z.unknown()).min(1).max(16),
 });
+export type DrawingPart = z.infer<typeof DrawingPartSchema>;
 
-export const GLYPHS = ['nucleus', 'mitochondrion', 'er', 'golgi', 'ribosomes', 'vacuole', 'chloroplast', 'vesicle', 'oval', 'circle', 'blob', 'rings', 'stack', 'wave', 'coil'] as const;
-
-/** A labelled figure: parts drawn as recognisable glyphs inside a body, with callout labels. */
-export const IllustrationSchema = z.object({
-  kind: z.literal('illustration'),
-  body: z
-    .object({
-      shape: z.enum(['oval', 'circle', 'rect', 'blob', 'none']).default('oval'),
-      text: label(40).optional(),
-      tone: tone.default('accent'),
-      double: z.boolean().default(false),
-    })
-    .default({ shape: 'oval', tone: 'accent', double: false }),
-  parts: z
-    .array(
-      z.object({
-        id,
-        glyph: z.enum(GLYPHS).catch('blob'),
-        text: label(40).optional(),
-        /** Position inside the body, as fractions of its width and height (0..1). */
-        at: z.tuple([clamped(0, 1), clamped(0, 1)]),
-        /** Width as a fraction of the body's width. */
-        size: clamped(0.03, 0.9).optional(),
-        tone: tone.optional(),
-      })
-    )
-    .min(1)
-    .max(12),
+/**
+ * The card line of a drawing only opens it: its parts follow, one line each
+ * ({"t":"part", ...}), and each is drawn as it arrives. Parts written inside
+ * the card line are accepted too.
+ */
+export const DrawingSchema = z.object({
+  kind: z.literal('drawing'),
+  /** [left, top, right, bottom] of what the model is about to draw, so the picture can fill the card from its first stroke. */
+  box: z.array(z.number().finite()).length(4).optional().catch(undefined),
+  parts: z.array(z.unknown()).max(16).default([]),
 });
 
 export const CardSchema = z.discriminatedUnion('kind', [
-  IllustrationSchema,
+  DrawingSchema,
   FlowSchema,
   CycleSchema,
   SequenceSchema,
@@ -213,14 +206,16 @@ export const CardSchema = z.discriminatedUnion('kind', [
   CircuitSchema,
   AtomSchema,
   OpticsSchema,
-  FigureSchema,
 ]);
 export type Card = z.infer<typeof CardSchema>;
 export type CardKind = Card['kind'];
 
 export const LineSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('title'), text: z.string().min(1).pipe(label(80)) }),
+  // The model's own note on what it is about to draw (it draws better for having said it); never shown.
+  z.object({ t: z.literal('plan') }).passthrough(),
   z.object({ t: z.literal('card') }).passthrough(),
+  z.object({ t: z.literal('part') }).passthrough(),
   z.object({ t: z.literal('step'), show: z.array(z.string()).default([]), say: label(240).default('') }),
   z.object({ t: z.literal('chips'), options: z.array(label(60)).min(1).max(8) }), // the first three are shown
 ]);

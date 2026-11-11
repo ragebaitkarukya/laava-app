@@ -13,19 +13,18 @@
  * - At the end, anything no step showed is drawn, so nothing is lost.
  */
 
-import { CardSchema, LineSchema, type Card } from './spec';
-import { Sketch, toSceneObject, CONTENT_AREA, type Part, type Pt } from './sketch';
+import { CardSchema, DrawingPartSchema, LineSchema, type Card } from './spec';
+import { Sketch, toSceneObject, CONTENT_AREA, type Box, type Part, type Pt } from './sketch';
 import { FONT, formatScience } from './text';
 import { layoutFlow } from './layouts/flow';
 import { layoutCycle, layoutSequence, layoutNetwork, layoutCompare, layoutSteps, layoutTimeline } from './layouts/basic';
 import { layoutPlot } from './layouts/plot';
 import { layoutGeometry } from './layouts/geometry';
 import { layoutReaction, layoutMolecules } from './layouts/chem';
-import { layoutIllustration } from './layouts/illustration';
+import { drawPart, drawingFrame, drawingView, noLabels, type DrawingLabels, type DrawingView } from './layouts/drawing';
 import { layoutCircuit } from './layouts/circuit';
 import { layoutAtom } from './layouts/atom';
 import { layoutOptics } from './layouts/optics';
-import { layoutFigure } from './layouts/figure';
 import { SLIPPAD_CONFIG } from '../drawing-engine/config';
 
 export const CANVAS = { w: 640, h: 380 } as const;
@@ -65,14 +64,11 @@ function draw(card: Card, compact = false): Sketch {
     case 'circuit': layoutCircuit(card, sketch); break;
     case 'atom': layoutAtom(card, sketch); break;
     case 'optics': layoutOptics(card, sketch); break;
-    case 'figure': layoutFigure(card, sketch); break;
-    case 'illustration': layoutIllustration(card, sketch); break;
   }
   return sketch;
 }
 
-function fit(sketch: Sketch): Laid {
-  const b = sketch.bounds();
+function fit(sketch: Sketch, b: Box = sketch.bounds()): Laid {
   const w = Math.max(1, b.maxX - b.minX);
   const h = Math.max(1, b.maxY - b.minY);
   const k = Math.min(MAX_UPSCALE, AREA.w / w, AREA.h / h);
@@ -88,6 +84,8 @@ function fit(sketch: Sketch): Laid {
  * text is shrunk as little as possible.
  */
 export function layoutCard(card: Card): Laid {
+  // A drawing's parts arrive one at a time, so it is fitted to its whole canvas (labels included) before any is there.
+  if (card.kind === 'drawing') return fit(new Sketch(), drawingFrame(drawingView(card.box)));
   if (card.kind === 'flow') {
     const other = { ...card, dir: card.dir === 'LR' ? ('TB' as const) : ('LR' as const) };
     let best = fit(draw(card));
@@ -106,16 +104,12 @@ function defaultTitle(card: Card): string {
   switch (card.kind) {
     case 'reaction':
       return `${card.reactants.map((r) => r.name).join(' + ')} → ${card.products.map((p) => p.name).join(' + ')}`;
-    case 'illustration':
-      return card.body.text ?? '';
     case 'molecule':
       return card.molecules.map((m) => m.name).join(', ');
     case 'atom':
       return `${card.name ?? card.symbol} atom`;
     case 'optics':
       return `Image formed by a ${card.element.replace('-', ' ')}`;
-    case 'figure':
-      return card.subject === 'neuron' ? 'Structure of a neuron' : 'The human heart';
     case 'compare':
       return card.columns.map((c) => c.title).join(' vs ');
     case 'flow':
@@ -149,6 +143,12 @@ interface CardState {
   shown: Set<string>;
   byKey: Map<string, Part>;
   beat: number;
+  title: string;
+  /** False until something of the card is on the page: a drawing begins with its first part that can be drawn. */
+  begun: boolean;
+  /** A drawing in progress: where its labels stand so far, and the part of the model's canvas it occupies. */
+  labels?: DrawingLabels;
+  view?: DrawingView;
 }
 
 /**
@@ -187,8 +187,13 @@ export class DiagramCompiler {
       case 'title':
         this.pendingTitle = line.text;
         break;
+      case 'plan':
+        break;
       case 'card':
         this.card(raw, source);
+        break;
+      case 'part':
+        this.part(raw, source);
         break;
       case 'step':
         this.step(line.show, line.say);
@@ -208,6 +213,7 @@ export class DiagramCompiler {
   }
 
   private finish(card: CardState): void {
+    if (!card.begun) return; // a drawing none of whose parts could be drawn: nothing was shown, nothing to end
     const rest = card.laid.sketch.parts.filter((p) => !card.shown.has(p.id)).map((p) => p.id);
     this.reveal(card, rest, '');
     this.emit(card, { t: 'scene.end' });
@@ -226,13 +232,51 @@ export class DiagramCompiler {
     this.pendingTitle = '';
 
     const laid = layoutCard(parsed.data);
-    const card: CardState = { scene: `card-${this.cards.length + 1}`, laid, shown: new Set(), byKey: new Map(), beat: 0 };
+    const card: CardState = { scene: `card-${this.cards.length + 1}`, laid, shown: new Set(), byKey: new Map(), beat: 0, title, begun: false };
+    if (parsed.data.kind === 'drawing') {
+      card.labels = noLabels();
+      card.view = drawingView(parsed.data.box);
+      this.cards.push(card);
+      for (const part of parsed.data.parts) this.part(part, source);
+      return;
+    }
+    if (!laid.sketch.parts.length) {
+      // Nothing of the card could be drawn: as with a card that fails its schema, emit nothing so the next model is tried.
+      this.onIssue({ line: source, error: 'card: nothing in it could be drawn' });
+      return;
+    }
     for (const part of laid.sketch.parts) card.byKey.set(normalise(part.id), part);
     this.cards.push(card);
     this.begin(card, title);
   }
 
+  /** One part of the drawing in progress: drawn at once, with its label and what is said about it. */
+  private part(raw: unknown, source: string): void {
+    // A model that goes straight to its parts has opened a drawing without saying so.
+    if (!this.current?.labels) this.card({ t: 'card', kind: 'drawing' }, source);
+    const card = this.current;
+    if (!card?.labels || !card.view) return;
+    const parsed = DrawingPartSchema.safeParse(raw);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      this.onIssue({ line: source, error: `part: ${issue?.path.join('.')} ${issue?.message}` });
+      return;
+    }
+    const shapes = drawPart(parsed.data, card.laid.sketch.parts.length, card.labels, card.view);
+    if (!shapes.length) {
+      this.onIssue({ line: source, error: `part ${parsed.data.id}: none of its shapes could be drawn` });
+      return;
+    }
+    if (!card.begun) this.begin(card, card.title);
+    const id = card.laid.sketch.has(parsed.data.id) ? `${parsed.data.id}-${card.laid.sketch.parts.length + 1}` : parsed.data.id;
+    const part = card.laid.sketch.part(id);
+    part.shapes.push(...shapes);
+    card.byKey.set(normalise(id), part);
+    this.reveal(card, [id], parsed.data.say ?? '');
+  }
+
   private begin(card: CardState, title: string): void {
+    card.begun = true;
     const text = clip(formatScience(title || 'Sketch'), SLIPPAD_CONFIG.limits.maxTitleLength);
     this.emit(card, { t: 'scene.begin', title: text, canvas: { ...CANVAS }, mode: 'card' });
     if (title) {

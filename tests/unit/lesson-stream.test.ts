@@ -167,3 +167,63 @@ describe('streamLesson model fallback', () => {
     expect(prompt).toMatch(/explicitly asked for a drawing/);
   });
 });
+
+/**
+ * Seen with real models on 2026-11-12: a provider ended two of three drawings
+ * in the middle of a line, leaving a nephron with one part. What was drawn
+ * stays, and the same model is asked for the rest.
+ */
+describe('a drawing that is cut off', () => {
+  const part = (id: string) => `{"t":"part","id":"${id}","text":"${id}","shapes":[{"circle":[300,190,40]}]}`;
+  const START = `{"t":"title","text":"Thing"}\n{"t":"plan","text":"p"}\n{"t":"card","kind":"drawing"}\n${part('one')}\n{"t":"part","id":"two","text":"tw`;
+  const REST = `${part('two')}\n${part('three')}\n{"t":"chips","options":["a","b"]}\n`;
+  const labels = (events: SlipPadEvent[]) => events.flatMap((e) => (e.t === 'object.add' && e.obj.type === 'text' ? [e.obj.text] : []));
+
+  it('is asked to go on, and the missing parts are drawn after the ones already there', async () => {
+    const asked: { role: string; content: string }[][] = [];
+    const script: Script = async (req) => {
+      asked.push((req as unknown as { messages: { role: string; content: string }[] }).messages);
+      const text = asked.length === 1 ? START : REST;
+      req.onDelta(text);
+      return text;
+    };
+    const { result, events, calls } = await run({ [FIRST]: script });
+    expect(calls).toEqual([FIRST, FIRST]);
+    expect(result.drew).toBe(true);
+    expect(labels(events)).toEqual(['Thing', 'one', 'two', 'three']);
+    // The second request carries what was written (whole lines only) and says to go on without repeating.
+    const [, second] = asked;
+    expect(second.at(-2)).toMatchObject({ role: 'assistant' });
+    expect(second.at(-2)!.content).toContain('"id":"one"');
+    expect(second.at(-2)!.content).not.toContain('"id":"two"');
+    expect(second.at(-1)!.content).toMatch(/cut off/);
+    expect(events.filter((e) => e.t === 'scene.end')).toHaveLength(1);
+  });
+
+  it('is also asked to go on when the stream breaks with an error after something was drawn', async () => {
+    let n = 0;
+    const script: Script = async (req) => {
+      if (n++ === 0) {
+        req.onDelta(START);
+        throw new Error('stream interrupted');
+      }
+      req.onDelta(REST);
+      return REST;
+    };
+    const { events, calls } = await run({ [FIRST]: script });
+    expect(calls).toEqual([FIRST, FIRST]);
+    expect(labels(events)).toEqual(['Thing', 'one', 'two', 'three']);
+  });
+
+  it('gives up after two tries and keeps what was drawn', async () => {
+    const { result, events, calls } = await run({ [FIRST]: emits(START) });
+    expect(calls).toEqual([FIRST, FIRST, FIRST]);
+    expect(result.drew).toBe(true);
+    expect(labels(events)).toContain('one');
+  });
+
+  it('a complete drawing, and any other kind of card, is not asked again', async () => {
+    expect((await run({ [FIRST]: emits(`{"t":"card","kind":"drawing"}\n${REST}`) })).calls).toEqual([FIRST]);
+    expect((await run({ [FIRST]: emits(LESSON) })).calls).toEqual([FIRST]);
+  });
+});

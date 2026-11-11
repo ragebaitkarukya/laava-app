@@ -1,0 +1,8 @@
+{"t":"title","text":"Structure of Chlorophyll a"}
+{"t":"plan","text":"Chlorophyll a molecule schematised into its main features. A large square porphyrin (chlorin) ring is centered at (240, 190) with a central Magnesium ion. Surrounding the Mg are four pyrrole rings (labeled A, B, C, D). A long hydrophobic phytol tail extends downwards and to the right from pyrrole D, zig-zagging to the bottom right."}
+{"t":"card","kind":"drawing","box":[80,40,560,340]}
+{"t":"part","id":"mg","text":"Magnesium core","tone":"accent","at":[240,190],"say":"A central magnesium ion holds the ring structure together.","shapes":[{"circle":[240,190,18],"fill":true}]}
+{"t":"part","id":"chlorin","text":"Porphyrin ring","tone":"input","at":[240,60],"say":"The flat porphyrin head absorbs red and blue light.","shapes":[{"d":"M 170 120 L 310 120 L 310 260 L 170 260 Z","thick":true}]}
+{"t":"part","id":"pyrroles","text":"Pyrrole rings","tone":"alt","at":[140,120],"say":"Four nitrogen-containing pyrrole rings form the ligand network.","shapes":[{"circle":[190,140,22]},{"circle":[290,140,22]},{"circle":[290,240,22]},{"circle":[190,240,22]}]}
+{"t":"part","id":"phytol","text":"Phytol tail","tone":"warn","at":[440,300],"say":"The long hydrocarbon phytol tail anchors the chlorophyll into the thylakoid membrane.","shapes":[{"d":"M 300 260 L 330 300 L 360 280 L 390 320 L 420 300 L 450 330 L 480 310 L 510 340","thick":true}]}
+{"t":"chips","options":["Photosynthesis light reaction","Chloroplast structure"]}

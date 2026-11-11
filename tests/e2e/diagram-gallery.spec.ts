@@ -57,6 +57,6 @@ test('a lesson with two cards opens two cards side by side and draws both', asyn
   expect(Math.abs(a.y - b.y)).toBeLessThan(2); // same row
   expect(b.x).toBeGreaterThanOrEqual(a.x + a.width); // not overlapping
   await expect(bars.nth(0)).toContainText('Salicylic acid');
-  await expect(bars.nth(1)).toContainText('Inside a human cell');
+  await expect(bars.nth(1)).toContainText('plant cell');
   await page.screenshot({ path: 'test-results/gallery/two-cards.png' });
 });

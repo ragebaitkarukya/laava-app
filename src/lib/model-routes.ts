@@ -84,6 +84,18 @@
  * median 2 px from the centre, about 2.6 s; gemini-3.5-flash 14 of 14, median 4 px, about
  * 1.9 s. On a screenshot of the real Blender the first found 7 of 8 (all the text menus; it
  * missed an icon-only button by one icon).
+ *
+ * Drawings made by the model itself (kind "drawing", tests/live/drawing.live.ts, 2026-11-12):
+ * a nephron, guard cells, chlorophyll, a neuron, the heart and a plant cell, one request each,
+ * reasoning off. gemini-3.5-flash drew all six: first word 1.4-2.6 s, first stroke 2.5-4.9 s
+ * (parts are drawn as their lines arrive), finished 4.1-8.4 s, 4 to 11 labelled parts each.
+ * gemini-3.6-flash was as fast when it answered but was rate-limited on five of six that run,
+ * and its stream was cut mid-line on two of three earlier (the lesson now asks for the rest).
+ * With reasoning "low", gemini-3.5-flash took 2.1-11 s to its first word for drawings that
+ * looked no better, so reasoning stays off. gpt-oss-120b is quick but draws tubes as straight
+ * sticks; gemini-3-flash-preview drew guard cells small and muddled: both stay as fallbacks.
+ * Only these and qwen3.8-27b answer on the proxy; the "claude-*" names there are aliases of
+ * a small model (all three returned the same text in about 0.2 s).
  */
 
 export interface ModelRoute {
@@ -95,8 +107,8 @@ export interface ModelRoute {
 }
 
 export const DRAWING_ROUTES: readonly ModelRoute[] = [
-  { model: 'gemini-3.6-flash', maxTokens: 2500, reasoningEffort: 'none' },
-  { model: 'gemini-3.5-flash', maxTokens: 2500, reasoningEffort: 'none' },
+  { model: 'gemini-3.6-flash', maxTokens: 5000, reasoningEffort: 'none' },
+  { model: 'gemini-3.5-flash', maxTokens: 5000, reasoningEffort: 'none' },
   { model: 'gemini-3-flash-preview', maxTokens: 2500, reasoningEffort: 'none' },
   { model: 'gemini-robotics-er-2-preview', maxTokens: 2500, reasoningEffort: 'none' },
   { model: 'gpt-oss-120b', maxTokens: 2500 },

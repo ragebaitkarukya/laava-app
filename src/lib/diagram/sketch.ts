@@ -30,6 +30,7 @@ export const CONTENT_AREA = { w: 600, h: 304 } as const;
 export type Seg =
   | { c: 'M' | 'L'; p: Pt }
   | { c: 'Q'; ctrl: Pt; p: Pt }
+  | { c: 'C'; c1: Pt; c2: Pt; p: Pt }
   | { c: 'A'; r: number; large: boolean; sweep: boolean; p: Pt }
   | { c: 'Z' };
 
@@ -113,7 +114,7 @@ export function shapeBoxes(s: Shape): [number, number, number, number][] {
       return [[Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]];
     }
     case 'path': {
-      const pts = s.segs.flatMap((g) => (g.c === 'Z' ? [] : g.c === 'Q' ? [g.ctrl, g.p] : [g.p]));
+      const pts = s.segs.flatMap((g) => (g.c === 'Z' ? [] : g.c === 'Q' ? [g.ctrl, g.p] : g.c === 'C' ? [g.c1, g.c2, g.p] : [g.p]));
       const xs = pts.map((p) => p[0]);
       const ys = pts.map((p) => p[1]);
       return [[Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]];
@@ -151,6 +152,11 @@ export function toSceneObject(s: Shape, id: string, map: (p: Pt) => Pt, k: numbe
           if (g.c === 'Q') {
             const [cx, cy] = map(g.ctrl).map(r1);
             return `Q ${cx} ${cy} ${x} ${y}`;
+          }
+          if (g.c === 'C') {
+            const [ax, ay] = map(g.c1).map(r1);
+            const [bx, by] = map(g.c2).map(r1);
+            return `C ${ax} ${ay} ${bx} ${by} ${x} ${y}`;
           }
           if (g.c === 'A') return `A ${r1(g.r * k)} ${r1(g.r * k)} 0 ${g.large ? 1 : 0} ${g.sweep ? 1 : 0} ${x} ${y}`;
           return `${g.c} ${x} ${y}`;

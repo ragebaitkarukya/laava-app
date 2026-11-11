@@ -1,0 +1,11 @@
+{"t":"title","text":"Guard cells and stoma"}
+{"t":"plan","text":"A pair of curved, kidney-shaped guard cells facing each other, creating a central pore (stoma). Inner walls around the pore are thick; outer walls are thin. Chloroplasts inside the cytoplasm. Epidermal cells surrounding the guard cell pair."}
+{"t":"card","kind":"drawing","box":[50,40,550,340]}
+{"t":"part","id":"epi","text":"Epidermal cells","tone":"muted","at":[80,60],"say":"Surrounding epidermal cells anchor the guard cells in the leaf surface.","shapes":[{"d":"M 60 50 L 160 50 L 140 120 L 60 100 Z"},{"d":"M 60 280 L 140 260 L 160 330 L 60 330 Z"},{"d":"M 440 50 L 540 50 L 540 100 L 460 120 Z"},{"d":"M 460 260 L 540 280 L 540 330 L 440 330 Z"}]}
+{"t":"part","id":"gc_left","text":"Left guard cell","tone":"main","at":[180,110],"say":"Guard cells change shape to open and close the stomatal pore.","shapes":[{"d":"M 300 70 C 190 70 170 130 170 190 C 170 250 190 310 300 310 C 230 260 230 120 300 70 Z","fill":true}]}
+{"t":"part","id":"gc_right","text":"Right guard cell","tone":"main","at":[420,110],"say":"When turgid with water, they curve outward and open the pore.","shapes":[{"d":"M 300 70 C 410 70 430 130 430 190 C 430 250 410 310 300 310 C 370 260 370 120 300 70 Z","fill":true}]}
+{"t":"part","id":"thick_wall","text":"Thick inner wall","tone":"alt","at":[240,190],"say":"The inner wall facing the pore is thick and rigid.","shapes":[{"d":"M 300 78 C 240 122 240 258 300 302","thick":true},{"d":"M 300 78 C 360 122 360 258 300 302","thick":true}]}
+{"t":"part","id":"stoma","text":"Stoma (pore)","tone":"output","at":[300,190],"say":"Gases like carbon dioxide and oxygen diffuse through the open stoma.","shapes":[{"ellipse":[300,190,30,70,0]}]}
+{"t":"part","id":"chloroplasts","text":"Chloroplasts","tone":"accent","at":[420,240],"say":"Unlike other epidermal cells, guard cells contain chloroplasts for photosynthesis.","shapes":[{"dots":[[200,130],[190,190],[200,250],[400,130],[410,190],[400,250]],"r":8}]}
+{"t":"part","id":"vacuole","text":"Vacuole & nucleus","tone":"input","at":[180,240],"say":"Water uptake into the central vacuole builds turgor pressure.","shapes":[{"ellipse":[210,190,14,28,0]},{"circle":[390,190,16]}]}
+{"t":"chips","options":["Stomatal opening mechanism","Transpiration stream"]}

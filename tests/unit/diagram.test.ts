@@ -6,11 +6,10 @@ import { formatScience, textWidth } from '../../src/lib/diagram/text.ts';
 import { compileFormula, niceTicks, resolveMark } from '../../src/lib/diagram/layouts/plot.ts';
 import { moleculeGeometry } from '../../src/lib/diagram/layouts/chem.ts';
 import { parseLenient, splitObjects, DiagramStream } from '../../src/lib/diagram/stream.ts';
-import { layoutIllustration } from '../../src/lib/diagram/layouts/illustration.ts';
+import { parsePath, flatten, tubeOutline, drawingView } from '../../src/lib/diagram/layouts/drawing.ts';
 import { handPolyline, handPathD } from '../../src/lib/drawing-engine/hand.ts';
 import { solveImage } from '../../src/lib/diagram/layouts/optics.ts';
 import { Sketch, shapeBoxes } from '../../src/lib/diagram/sketch.ts';
-import { IllustrationSchema } from '../../src/lib/diagram/spec.ts';
 import { DIAGRAM_CARDS } from '../fixtures/diagram-cards.ts';
 import { LESSON_SYSTEM_PROMPT } from '../../src/lib/lesson-stream.ts';
 import { CardSchema } from '../../src/lib/diagram/spec.ts';
@@ -69,7 +68,7 @@ describe('diagram engine: every card kind compiles to valid, clean drawings', ()
       expect(objects.length).toBeGreaterThan(3);
       expectCleanLayout(objects);
       // Every step that showed something has its narration.
-      const says = lines.filter((l: any) => l.t === 'step').length;
+      const says = lines.filter((l: any) => l.t === 'step' || (l.t === 'part' && l.say)).length;
       expect(events.filter((e) => e.t === 'narration.add').length).toBe(says);
     });
   }
@@ -374,63 +373,7 @@ describe('geometry labels', () => {
   });
 });
 
-describe('illustration regions', () => {
-  it('keeps concentric shells concentric and small parts on them, instead of pushing them apart', () => {
-    const card = DIAGRAM_CARDS.atom[1] as Parameters<typeof layoutIllustration>[0];
-    const sketch = new Sketch();
-    layoutIllustration(IllustrationSchema.parse(card), sketch);
-    const centre = (id: string) => {
-      const outline = sketch.parts.find((p) => p.id === id)!.shapes.find((s) => s.kind === 'path' && s.fill)!;
-      const boxes = shapeBoxes(outline);
-      const x0 = Math.min(...boxes.map((b) => b[0]));
-      const x1 = Math.max(...boxes.map((b) => b[2]));
-      const y0 = Math.min(...boxes.map((b) => b[1]));
-      const y1 = Math.max(...boxes.map((b) => b[3]));
-      return [(x0 + x1) / 2, (y0 + y1) / 2];
-    };
-    const [cx, cy] = centre('n3');
-    for (const id of ['n2', 'n1', 'nuc']) {
-      const [x, y] = centre(id);
-      // Outline boxes include the hand wobble and closing overshoot, so allow a few px.
-      expect(Math.hypot(x - cx, y - cy), `${id} off centre`).toBeLessThan(10);
-    }
-    // The electron sits where it was put (on the n = 1 ring), not shoved outside every shell.
-    const [ex] = centre('e1');
-    expect(Math.abs(ex - 0.63 * 400)).toBeLessThan(4);
-    // Untoned layers each get their own colour; the model's own tone (the nucleus) is kept.
-    const role = (id: string) => sketch.parts.find((p) => p.id === id)!.shapes[0].role;
-    expect(new Set(['n3', 'n2', 'n1'].map(role)).size).toBe(3);
-    expect(role('nuc')).toBe('error');
-  });
-
-  it('draws a rings part that is one of several layers as a single outline', () => {
-    const sketch = new Sketch();
-    layoutIllustration(
-      IllustrationSchema.parse({
-        t: 'card', kind: 'illustration', body: { shape: 'none' },
-        parts: [
-          { id: 'mantle', glyph: 'rings', text: 'Mantle', at: [0.5, 0.5], size: 0.6 },
-          { id: 'core', glyph: 'rings', text: 'Core', at: [0.5, 0.5], size: 0.3 },
-        ],
-      }),
-      sketch
-    );
-    for (const id of ['mantle', 'core']) {
-      const outlines = sketch.parts.find((p) => p.id === id)!.shapes.filter((s) => s.kind === 'path' && s.fill);
-      expect(outlines, id).toHaveLength(1);
-    }
-  });
-});
-
 describe('lenient card values', () => {
-  it('clamps out-of-range illustration numbers instead of rejecting the card', () => {
-    const { compileIssues, events } = run([
-      { t: 'card', kind: 'illustration', body: { shape: 'none' }, parts: [{ id: 'shell', glyph: 'rings', text: 'Shells', at: [1.2, 0.5], size: 0.85 }] },
-    ]);
-    expect(compileIssues).toEqual([]);
-    expect(events.some((e) => e.t === 'object.add')).toBe(true);
-  });
-
   it('shortens an over-long label instead of rejecting the card', () => {
     const long = 'Ray refracted through the principal focus F on the far side';
     const { compileIssues, objects } = run([
@@ -589,25 +532,156 @@ describe('ray diagrams worked out by the engine', () => {
   });
 });
 
-describe('ready-made figures', () => {
-  it('draws every named part of the neuron and the heart, each with its label', () => {
-    const neuron = run(DIAGRAM_CARDS.neuron);
-    const heart = run(DIAGRAM_CARDS.heart);
-    for (const r of [neuron, heart]) {
-      expect(r.compileIssues).toEqual([]);
-      expectCleanLayout(r.objects);
-    }
-    const texts = (r: typeof neuron) => r.objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text);
-    expect(texts(neuron)).toEqual(expect.arrayContaining(['Dendrites', 'Cell body (soma)', 'Nucleus', 'Axon', 'Myelin sheath', 'Node of Ranvier', 'Axon terminals']));
-    expect(texts(heart)).toEqual(
-      expect.arrayContaining(['Vena cava', 'Right atrium', 'Right ventricle', 'Pulmonary artery', 'Pulmonary veins', 'Left atrium', 'Left ventricle', 'Aorta', 'Tricuspid valve', 'Mitral valve'])
-    );
+/**
+ * The owner's report (2026-11-12): a nephron, guard cells and chlorophyll all
+ * came out as "the same oval within an oval", and the neuron and the heart
+ * were "exactly the same as last time": the first went through one template
+ * of blobs in a bubble, the other two were drawings stored in the app. Every
+ * picture of a thing is now drawn by the model itself, part by part.
+ */
+describe('drawings made by the model', () => {
+  const part = (id: string, shapes: object[], extra: object = {}) => ({ t: 'part', id, text: id, shapes, ...extra });
+  const open = [{ t: 'title', text: 'A thing' }, { t: 'plan', text: 'not shown' }, { t: 'card', kind: 'drawing', box: [40, 40, 560, 340] }];
+  const texts = (objects: SceneObject[]) => objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text);
+  const paths = (objects: SceneObject[]) => objects.filter((o): o is Extract<SceneObject, { type: 'path' }> => o.type === 'path');
+
+  it('no kind of card is a stored picture or a set of ready-made shapes any more', () => {
+    expect(CardSchema.safeParse({ kind: 'figure', subject: 'neuron' }).success).toBe(false);
+    expect(CardSchema.safeParse({ kind: 'illustration', parts: [{ id: 'a', glyph: 'nucleus', at: [0.5, 0.5] }] }).success).toBe(false);
+    expect(LESSON_SYSTEM_PROMPT).not.toMatch(/ready-made|glyph/);
+    expect(LESSON_SYSTEM_PROMPT).toContain('"kind":"drawing"');
   });
 
-  it('lets the lesson rename a part', () => {
-    const { objects } = run([{ t: 'card', kind: 'figure', subject: 'neuron', labels: { soma: 'Soma' } }]);
-    const texts = objects.filter((o) => o.type === 'text').map((o) => (o as { text: string }).text);
-    expect(texts).toContain('Soma');
-    expect(texts).not.toContain('Cell body (soma)');
+  it('draws what real models wrote for the subjects that used to break, each differently and all on the card', () => {
+    const drawn = Object.fromEntries(['nephron', 'guard-cells', 'chlorophyll', 'neuron', 'heart', 'cell'].map((name) => [name, run(DIAGRAM_CARDS[name])]));
+    for (const [name, r] of Object.entries(drawn)) {
+      expect(r.compileIssues, name).toEqual([]);
+      expect(r.issues, name).toEqual([]);
+      expect(texts(r.objects).length, `${name} labels`).toBeGreaterThanOrEqual(5);
+      for (const o of paths(r.objects)) {
+        const n = (o.d.match(/-?\d+\.?\d*/g) ?? []).map(Number);
+        expect(Math.min(...n), `${name} ${o.id}`).toBeGreaterThanOrEqual(-2);
+        expect(Math.max(...n), `${name} ${o.id}`).toBeLessThanOrEqual(CANVAS.w + 2);
+      }
+    }
+    // Different subjects are different drawings: no two share their outlines.
+    const outline = (name: string) => paths(drawn[name].objects).filter((o) => o.d.includes('C')).map((o) => o.d).join('|');
+    expect(new Set(Object.keys(drawn).map(outline)).size).toBe(6);
+    expect(texts(drawn.nephron.objects)).toEqual(expect.arrayContaining(['Glomerulus', 'Loop of Henle', 'Collecting duct']));
+    // The model's own plan is never shown.
+    expect(texts(drawn.nephron.objects).join(' ')).not.toMatch(/cross-section|flow running/);
+  });
+
+  it('draws each part the moment its line arrives, with what is said about it', () => {
+    const events: EventBody[] = [];
+    const compiler = new DiagramCompiler((e) => events.push(e));
+    for (const l of open) compiler.line(l);
+    expect(events).toEqual([]); // nothing is shown until there is something to draw
+    compiler.line(part('cup', [{ d: 'M 100 100 C 100 40 220 40 220 100 C 220 160 100 160 100 100 Z', fill: true }], { say: 'The cup comes first.' }));
+    expect(events.map((e) => e.t)).toEqual(expect.arrayContaining(['scene.begin', 'object.add', 'narration.add', 'group.commit']));
+    const before = events.length;
+    compiler.line(part('tube', [{ tube: 'M 220 100 C 300 60 380 140 460 100', w: 16 }]));
+    expect(events.length).toBeGreaterThan(before);
+    expect(events.at(-1)!.t).toBe('group.commit');
+  });
+
+  it('reads every form of shape, and turns a tube into two walls', () => {
+    const { objects, compileIssues } = run([
+      ...open,
+      part('all', [
+        { d: 'M 100 100 L 200 100 Q 250 150 200 200 Z', fill: true },
+        { tube: 'M 60 300 L 540 300', w: 20 },
+        { circle: [300, 190, 40], fill: true },
+        { ellipse: [300, 190, 60, 20, 30] },
+        { line: [50, 50, 550, 50], dashed: true, arrow: true },
+        { dots: [[100, 250], [120, 250], [140, 250]], r: 3 },
+      ]),
+    ]);
+    expect(compileIssues).toEqual([]);
+    expect(objects.filter((o) => o.type === 'ellipse')).toHaveLength(1);
+    const drawn = paths(objects);
+    expect(drawn.some((o) => o.dash === 'dashed' && o.arrow === 'end')).toBe(true);
+    // The tube: a closed outline twenty units across, around the centre line.
+    const walls = tubeOutline(flatten(parsePath('M 60 300 L 540 300')), 20);
+    expect(walls).toEqual([[60, 310], [540, 310], [540, 290], [60, 290]]);
+    expect(drawn.some((o) => o.fill && o.d.trim().endsWith('Z') && (o.d.match(/L/g) ?? []).length === 3)).toBe(true);
+  });
+
+  it('understands path data as models write it, and stops at what it cannot read', () => {
+    expect(parsePath('M 10 10 l 5 0 h 5 v 5 z').map((s) => s.c).join('')).toBe('MLLLZ');
+    expect(parsePath('M10,10C20,0 30,0 40,10S60,20 70,10')).toHaveLength(3);
+    const smooth = parsePath('M 0 0 C 0 10 10 10 10 0 S 20 -10 20 0')[2] as { c1: number[] };
+    expect(smooth.c1).toEqual([10, -10]); // the mirror of the curve before it
+    expect(parsePath('M 0 0 Q 5 5 10 0 T 20 0')[2]).toMatchObject({ c: 'Q', ctrl: [15, -5] });
+    expect(parsePath('M 0 0 A 5 5 0 0 1 10 0')[1]).toEqual({ c: 'L', p: [10, 0] });
+    expect(parsePath('M 0 0 L 10 10 X 5 5 L 20 20')).toHaveLength(2);
+    expect(parsePath('L 10 10')).toEqual([]);
+    expect(parsePath('hello')).toEqual([]);
+  });
+
+  it("ends each label's line on the part itself, wherever the model said it was", () => {
+    // The model's "at" is thirty units off the circle it drew (seen with real models: leaders ended in mid-air).
+    const { objects } = run([...open, part('ring', [{ circle: [300, 190, 60] }], { at: [420, 100] })]);
+    const leader = paths(objects).find((o) => o.role === 'ink')!;
+    const [x, y] = (leader.d.match(/-?\d+\.?\d*/g) ?? []).map(Number).slice(-2);
+    const ring = objects.find((o) => o.type === 'ellipse') as Extract<SceneObject, { type: 'ellipse' }>;
+    const distance = Math.hypot((x - ring.center[0]) / ring.rx, (y - ring.center[1]) / ring.ry);
+    expect(Math.abs(distance - 1)).toBeLessThan(0.08);
+  });
+
+  it('keeps labels apart as they arrive, and puts a part that lies across the middle on the emptier side', () => {
+    const { objects } = run([
+      ...open,
+      part('one', [{ circle: [120, 190, 30] }]),
+      part('two', [{ circle: [120, 200, 20] }]),
+      part('three', [{ circle: [130, 195, 10] }]),
+      part('pore', [{ ellipse: [300, 190, 40, 90, 0] }]),
+    ]);
+    const labels = objects.filter((o): o is Extract<SceneObject, { type: 'text' }> => o.type === 'text' && o.size !== 'h1');
+    for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) expect(overlap(textBox(labels[i]), textBox(labels[j])), `${labels[i].text} / ${labels[j].text}`).toBe(false);
+    expect(labels.find((l) => l.text === 'pore')!.anchor).toBe('start'); // the right-hand column: three labels already stand on the left
+  });
+
+  it('fits the picture to the box the model declares, and ignores a box that makes no sense', () => {
+    expect(drawingView([200, 150, 400, 260])).toMatchObject({ x0: 192, y0: 142, x1: 408, y1: 268 });
+    for (const box of [undefined, [0, 0, 10, 10], [0, 0, 5000, 5000], [1, 2, 3], [0, 0, NaN, 100]]) expect(drawingView(box)).toMatchObject({ x0: 0, y0: 0, x1: 600, y1: 380 });
+    // A drawing made small in the middle of the canvas is still large on the card, and its labels are the same size as any other's.
+    const drawn = (box: number[]) => {
+      const { objects } = run([{ t: 'card', kind: 'drawing', box }, part('a', [{ line: [box[0], box[1], box[2], box[1]] }])]);
+      const [x1, , x2] = (paths(objects)[0].d.match(/-?\d+\.?\d*/g) ?? []).map(Number);
+      const label = objects.find((o) => o.type === 'text') as Extract<SceneObject, { type: 'text' }>;
+      return { width: x2 - x1, px: label.px };
+    };
+    const small = drawn([200, 150, 400, 260]);
+    const full = drawn([40, 40, 560, 326]);
+    expect(small.width).toBeGreaterThan(220);
+    expect(full.width).toBeGreaterThan(300);
+    expect(small.px).toBe(15);
+    expect(full.px).toBe(15);
+  });
+
+  it('loses only the shape or the part that cannot be read, never the drawing', () => {
+    const { objects, compileIssues } = run([
+      ...open,
+      part('good', [{ circle: [300, 190, 50] }, { d: 'not a path' }, { circle: 'round' }, {}]),
+      part('bad', [{ d: 'nonsense' }]),
+      { t: 'part', id: 'worse' },
+      part('good', [{ circle: [200, 190, 20] }]), // the same id again is another part
+    ]);
+    expect(objects.filter((o) => o.type === 'ellipse')).toHaveLength(2);
+    expect(compileIssues).toHaveLength(2);
+    expect(compileIssues.join(' ')).toMatch(/part bad: none of its shapes could be drawn/);
+  });
+
+  it('shows nothing at all for a drawing none of whose parts could be drawn, so the next model is tried', () => {
+    const { events } = run([...open, part('bad', [{ d: 'nonsense' }])]);
+    expect(events).toEqual([]);
+  });
+
+  it('accepts parts written inside the card line, and parts with no card line before them', () => {
+    const inline = run([{ t: 'card', kind: 'drawing', parts: [part('a', [{ circle: [300, 190, 50] }]), part('b', [{ circle: [100, 190, 20] }])] }]);
+    expect(texts(inline.objects)).toEqual(expect.arrayContaining(['a', 'b']));
+    const bare = run([{ t: 'title', text: 'Bare' }, part('a', [{ circle: [300, 190, 50] }])]);
+    expect(texts(bare.objects)).toEqual(expect.arrayContaining(['Bare', 'a']));
   });
 });

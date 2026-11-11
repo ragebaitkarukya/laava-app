@@ -1,3 +1,13 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** The lines of a saved drawing (one JSON object per line, as the model streamed them). */
+function drawing(name: string): object[] {
+  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'drawings', `${name}.ndjson`);
+  return readFileSync(file, 'utf8').split('\n').filter((line) => line.trim()).map((line) => JSON.parse(line));
+}
+
 /** Realistic drawing-language lessons, one per card kind (shared by unit tests and the e2e gallery). */
 export const DIAGRAM_CARDS: Record<string, object[]> = {
   flow: [
@@ -139,36 +149,6 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'step', show: ['f'], say: 'The parabola f of x equals x squared.' },
     { t: 'step', show: ['p', 't'], say: 'At x equals 1 the tangent has slope 2, which is 2x.' },
   ],
-  cell: [
-    { t: 'title', text: 'Inside a human cell' },
-    { t: 'card', kind: 'illustration', body: { shape: 'oval', text: 'Cell membrane', tone: 'accent', double: true }, parts: [
-      { id: 'nuc', glyph: 'nucleus', text: 'Nucleus', at: [0.36, 0.5] },
-      { id: 'er', glyph: 'er', text: 'Rough ER', at: [0.3, 0.24] },
-      { id: 'mito', glyph: 'mitochondrion', text: 'Mitochondrion', at: [0.74, 0.34] },
-      { id: 'mito2', glyph: 'mitochondrion', at: [0.4, 0.82], size: 0.13 },
-      { id: 'golgi', glyph: 'golgi', text: 'Golgi apparatus', at: [0.68, 0.7] },
-      { id: 'lys', glyph: 'vesicle', text: 'Lysosome', at: [0.88, 0.55], tone: 'warn' },
-      { id: 'ribo', glyph: 'ribosomes', text: 'Ribosomes', at: [0.56, 0.2] },
-    ] },
-    { t: 'step', show: ['body', 'nuc'], say: 'The membrane encloses the cell; the nucleus holds the DNA.' },
-    { t: 'step', show: ['er', 'ribo'], say: 'Ribosomes on the rough ER build proteins.' },
-    { t: 'step', show: ['mito', 'mito2'], say: 'Mitochondria supply ATP, the cell’s energy.' },
-    { t: 'step', show: ['golgi', 'lys'], say: 'The Golgi packages proteins; lysosomes digest waste.' },
-  ],
-  atom: [
-    { t: 'title', text: 'Bohr model of an atom' },
-    { t: 'card', kind: 'illustration', body: { shape: 'none' }, parts: [
-      { id: 'n3', glyph: 'circle', text: 'n = 3 shell', at: [0.5, 0.5], size: 0.62 },
-      { id: 'n2', glyph: 'circle', text: 'n = 2 shell', at: [0.5, 0.5], size: 0.44 },
-      { id: 'n1', glyph: 'circle', text: 'n = 1 shell', at: [0.5, 0.5], size: 0.26 },
-      { id: 'nuc', glyph: 'circle', text: 'Nucleus (p+, n0)', at: [0.5, 0.5], size: 0.08, tone: 'warn' },
-      { id: 'e1', glyph: 'vesicle', text: 'Electron', at: [0.63, 0.5], size: 0.03 },
-      { id: 'e2', glyph: 'vesicle', at: [0.5, 0.13], size: 0.03 },
-    ] },
-    { t: 'step', show: ['nuc'], say: 'Protons and neutrons sit in the nucleus.' },
-    { t: 'step', show: ['n1', 'n2', 'n3'], say: 'Electrons occupy fixed energy shells.' },
-    { t: 'step', show: ['e1', 'e2'], say: 'An electron jumps outward when it absorbs energy.' },
-  ],
   projectile: [
     { t: 'title', text: 'Projectile motion' },
     { t: 'card', kind: 'geometry', points: { O: [0, 0], H: [5, 2.5], L: [10, 0], V: [2.4, 2.4], X: [2.4, 0], G: [5, 1] }, shapes: [
@@ -242,19 +222,6 @@ export const DIAGRAM_CARDS: Record<string, object[]> = {
     { t: 'step', show: ['ray1', 'ray2'], say: 'The refracted rays spread apart, so they never meet on the far side.' },
     { t: 'step', show: ['image'], say: 'Traced backward they meet at an upright, magnified, virtual image.' },
   ],
-  neuron: [
-    { t: 'title', text: 'Structure of a neuron' },
-    { t: 'card', kind: 'figure', subject: 'neuron' },
-    { t: 'step', show: ['dendrites', 'soma', 'nucleus'], say: 'Dendrites collect signals and pass them to the cell body, which holds the nucleus.' },
-    { t: 'step', show: ['axon', 'myelin', 'nodes'], say: 'The axon carries the impulse; myelin insulates it, and the signal jumps between the nodes.' },
-    { t: 'step', show: ['terminals'], say: 'Axon terminals release neurotransmitters to the next cell.' },
-  ],
-  heart: [
-    { t: 'title', text: 'Four chambers of the heart' },
-    { t: 'card', kind: 'figure', subject: 'heart' },
-    { t: 'step', show: ['outline', 'vena_cava', 'right_atrium'], say: 'Oxygen-poor blood returns through the vena cava to the right atrium.' },
-    { t: 'step', show: ['valves', 'right_ventricle', 'pulmonary_artery'], say: 'It passes the tricuspid valve; the right ventricle pumps it to the lungs.' },
-    { t: 'step', show: ['pulmonary_veins', 'left_atrium'], say: 'Oxygen-rich blood comes back through the pulmonary veins to the left atrium.' },
-    { t: 'step', show: ['left_ventricle', 'aorta'], say: 'The thick left ventricle pumps it out through the aorta to the body.' },
-  ],
+  // Drawings, exactly as gemini-3.5-flash wrote them on 2026-11-12 (tests/live/drawing.live.ts): nothing here was drawn by hand.
+  ...Object.fromEntries(['nephron', 'guard-cells', 'neuron', 'heart', 'cell', 'chlorophyll'].map((name) => [name, drawing(name)])),
 };

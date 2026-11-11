@@ -1,0 +1,10 @@
+{"t":"title","text":"Structure of a nephron"}
+{"t":"plan","text":"Nephron shown in cross-section/schematic, flow running from left to right. Renal corpuscle at top left: round Bowman's capsule enclosing a coiled glomerulus. Proximal convoluted tubule (PCT) loops down from the capsule. Loop of Henle descends deep and ascends back up. Distal convoluted tubule (DCT) coils at upper right. Collecting duct descends vertically on the right, receiving the DCT."}
+{"t":"card","kind":"drawing","box":[40,40,560,340]}
+{"t":"part","id":"glomerulus","text":"Glomerulus","tone":"warn","at":[100,100],"say":"Blood enters high-pressure capillary bed where fluid is filtered out.","shapes":[{"d":"M 60 100 C 75 75 95 125 110 100 C 125 75 140 125 155 100","thick":true}]}
+{"t":"part","id":"capsule","text":"Bowman's capsule","tone":"accent","at":[100,50],"say":"The cup-like capsule collects the filtered fluid from the glomerulus.","shapes":[{"d":"M 60 70 C 40 100 40 130 70 150 C 100 160 150 150 160 120 C 170 90 150 50 100 50 C 70 50 60 70 60 70","thick":true}]}
+{"t":"part","id":"pct","text":"Proximal tubule","tone":"input","at":[200,90],"say":"Reabsorbs most water, glucose, and essential ions back into blood.","shapes":[{"tube":"M 150 135 C 180 150 160 100 200 80 C 240 60 220 130 260 150","w":18}]}
+{"t":"part","id":"loop","text":"Loop of Henle","tone":"alt","at":[290,260],"say":"Creates a concentration gradient to concentrate urine in the medulla.","shapes":[{"tube":"M 260 150 C 270 230 270 310 290 320 C 310 310 310 230 320 130","w":14}]}
+{"t":"part","id":"dct","text":"Distal tubule","tone":"main","at":[370,80],"say":"Fine-tunes salt and pH balance under hormonal control.","shapes":[{"tube":"M 320 130 C 340 70 380 130 400 80 C 420 50 440 110 460 120","w":16}]}
+{"t":"part","id":"duct","text":"Collecting duct","tone":"output","at":[500,200],"say":"Carries urine away toward the renal pelvis, absorbing final water.","shapes":[{"tube":"M 460 120 L 490 120 C 500 120 500 340 500 340","w":22}]}
+{"t":"chips","options":["Glomerular filtration rate","Countercurrent multiplier","Aldosterone vs ADH"]}

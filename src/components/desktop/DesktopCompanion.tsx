@@ -21,12 +21,13 @@ import { LessonController } from '../../lib/lesson-controller';
 import { useLesson } from '../notepad/useLesson';
 import { AgentHub, type AgentJob } from '../../lib/agents/agent-hub';
 import { agentLine, useAgentJobs } from '../agents/useAgents';
+import { jobActivity } from '../agents/ActivityIcon';
 import { Island, type IslandProps, type IslandTab } from '../island/Island';
-import { homeJob, IslandHome, IslandJobNotes, IslandNotice } from '../island/IslandViews';
+import { HOME_ROWS_MAX, IslandHome, IslandNotice, useHomeJobs } from '../island/IslandViews';
 import { IslandSettings } from '../island/IslandSettings';
 import { settingsStore, useSettings } from '../../lib/settings';
 import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surface';
-import { isDesktopShell, captureScreen, onSummon } from '../../lib/desktop-shell';
+import { isDesktopShell, captureScreen, keyboardWishChanged, onSummon, trackKeyboardWish } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
   companionName?: string;
@@ -35,8 +36,6 @@ interface DesktopCompanionProps {
 export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionName = 'AskLaava' }) => {
   const [surface, dispatch] = useReducer(surfaceReducer, 'hidden');
   const [tab, setTab] = useState<IslandTab>('home');
-  /** The job Home's card shows, when the user picked one of the notes beside the island. */
-  const [pickedJob, setPickedJob] = useState<number | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   const settings = useSettings();
   const [conversation, setConversation] = useState<ConversationMode>('idle');
@@ -118,9 +117,14 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   // when one finishes while the island is not open, the island shows what it did for a few seconds.
   const [agents] = useState(() => new AgentHub());
   const agentJobs = useAgentJobs(agents);
+  const homeRows = Math.min(useHomeJobs(agents).length, HOME_ROWS_MAX);
   const [noticeJob, setNoticeJob] = useState<number | null>(null);
   const surfaceNow = useRef(surface);
   surfaceNow.current = surface;
+  // AskLaava wants the keyboard only while the island is open (or the user is in one of its controls);
+  // otherwise its window is invisible and the shell gives the keyboard back to the app the user was in.
+  useEffect(() => trackKeyboardWish(() => surfaceNow.current === 'expanded'), []);
+  useEffect(() => keyboardWishChanged(), [surface]);
   useEffect(() => agents.on('shownElsewhere', () => settingsStore.get().stepAside && dispatch({ type: 'collapse' })), [agents]);
   useEffect(
     () =>
@@ -203,10 +207,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         onClose={closeIsland}
         status={status}
         busy={status.tone === 'working'}
-        homeHasJob={homeJob(agentJobs, pickedJob) !== null}
+        homeRows={homeRows}
         notice={noticeJob === null ? null : <IslandNotice hub={agents} jobId={noticeJob} onOpen={openPanel} onGone={() => setNoticeJob(null)} />}
-        home={<IslandHome hub={agents} userName={settings.userName} pickedJob={pickedJob} onAsk={askInChat} />}
-        beside={<IslandJobNotes hub={agents} pickedJob={pickedJob} onPick={setPickedJob} />}
+        home={<IslandHome hub={agents} userName={settings.userName} onAsk={askInChat} />}
         settings={<IslandSettings />}
         chat={
           <LaavaCompanionChat
@@ -238,16 +241,17 @@ function islandStatus(
   if (conversation === 'thinking') return { label: 'Thinking…', tone: 'working' };
   if (conversation === 'streaming') return { label: 'Replying…', tone: 'working' };
   const working = agentJobs.filter((job) => job.status === 'running');
-  if (working.length > 1) return { label: `${working.length} agents working…`, tone: 'working' };
-  if (working.length === 1) return { label: agentLine(working[0]).text, tone: 'working' };
+  // Agents at work show as their own drawings on the status line, three at most.
+  if (working.length > 1) return { label: `${working.length} jobs running`, tone: 'working', glyphs: working.slice(-3).map(jobActivity) };
+  if (working.length === 1) return { label: agentLine(working[0]).text, tone: 'working', glyphs: [jobActivity(working[0])] };
   if (lessonStatus === 'running') return { label: 'Starting a sketch…', tone: 'working' };
   if (lessonStatus === 'drawing') return { label: `Sketching${lessonTitle ? `: ${lessonTitle}` : '…'}`, tone: 'working' };
   if (conversation === 'error') return { label: 'Reply failed. Open to see why.', tone: 'error' };
   if (lessonStatus === 'failed') return { label: "Couldn't sketch that", tone: 'error' };
   // The newest agent's outcome stays on the capsule until something newer replaces it.
   const lastAgent = agentJobs[agentJobs.length - 1];
-  if (lastAgent?.status === 'failed') return { label: "An agent couldn't finish", tone: 'error' };
-  if (lastAgent?.status === 'done') return { label: lastAgent.result ?? 'Agent finished', tone: 'done' };
+  if (lastAgent?.status === 'failed') return { label: "A job couldn't finish", tone: 'error', glyphs: ['failed'] };
+  if (lastAgent?.status === 'done') return { label: lastAgent.result ?? 'Job finished', tone: 'done', glyphs: ['done'] };
   if (lessonStatus === 'done') return { label: `Sketch ready${lessonTitle ? `: ${lessonTitle}` : ''}`, tone: 'done' };
   return { label: `Ask ${name}`, tone: 'idle' };
 }

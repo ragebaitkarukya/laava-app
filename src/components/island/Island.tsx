@@ -22,14 +22,17 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { ChevronDown, House, MessageCircle, Settings as SettingsIcon } from 'lucide-react';
 import type { SurfaceMode } from '../../lib/assistant-surface';
+import { reportHitRegionsNow } from '../../lib/desktop-shell';
 import { useSettings } from '../../lib/settings';
+import { ActivityIcon, type IconKind } from '../agents/ActivityIcon';
 import { IslandMotion, type IslandShape } from './islandMotion';
 
 export type IslandTab = 'home' | 'chat' | 'settings';
 export type IslandView = 'bead' | 'pill' | 'notice' | IslandTab;
 
-/** Home is short when it only greets, and taller when it shows a job. */
-export const HOME_HEIGHT = { idle: 184, withJob: 404 };
+/** Home is short when it only greets, and one row taller for each job it shows (IslandViews caps the rows). */
+export const HOME_HEIGHT = { idle: 184, row: 90 };
+export const homeHeight = (rows: number) => (rows <= 0 ? HOME_HEIGHT.idle : HOME_HEIGHT.idle + 4 + rows * HOME_HEIGHT.row);
 
 /** The size of each view. Top corners are always square: the island is part of the screen edge. */
 export const SHAPES: Record<IslandView, IslandShape> = {
@@ -69,19 +72,17 @@ export interface IslandProps {
   /** Open the island. `byPointer` is true when the pointer resting on it did so: nothing takes the keyboard then. */
   onOpen: (byPointer: boolean) => void;
   onClose: () => void;
-  /** One line for the pill: what is going on right now. */
-  status: { label: string; tone: 'idle' | 'working' | 'done' | 'error' };
+  /** One line for the pill: what is going on right now, and for agents' work, the drawings of the jobs concerned. */
+  status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; glyphs?: readonly IconKind[] };
   /** Something is at work: the bead becomes the pill even when the island was put away. */
   busy: boolean;
-  /** Home has a job to show, so it is taller. */
-  homeHasJob: boolean;
+  /** How many jobs Home shows; it is one row taller for each. */
+  homeRows: number;
   /** A finished job to show, when there is one and the island is not open. */
   notice: React.ReactNode | null;
   home: React.ReactNode;
   chat: React.ReactNode;
   settings: React.ReactNode;
-  /** Shown beside the island while Home is open: the other jobs, as notes. */
-  beside?: React.ReactNode;
 }
 
 const DOT: Record<IslandProps['status']['tone'], string> = {
@@ -91,12 +92,12 @@ const DOT: Record<IslandProps['status']['tone'], string> = {
   error: 'bg-[var(--laava-status-error)]',
 };
 
-export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onClose, status, busy, homeHasJob, notice, home, chat, settings, beside }) => {
+export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onClose, status, busy, homeRows, notice, home, chat, settings }) => {
   const { openOnHover } = useSettings();
   const view = islandView({ surface, tab, notice: notice !== null, busy });
   const open = surface === 'expanded';
-  const homeHeight = homeHasJob ? HOME_HEIGHT.withJob : HOME_HEIGHT.idle;
-  const shape = view === 'home' ? { ...SHAPES.home, h: homeHeight } : SHAPES[view];
+  const homeH = homeHeight(homeRows);
+  const shape = view === 'home' ? { ...SHAPES.home, h: homeH } : SHAPES[view];
 
   const rootRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -149,6 +150,8 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
   }, [open, closeIfLeft]);
 
   const reach = view === 'bead' ? BEAD_REACH : { w: shape.w + 12, h: shape.h + 8 };
+  // The shell is told of a new size at once, so a click on the part that has just opened is not passed to the app underneath.
+  useLayoutEffect(() => reportHitRegionsNow(), [reach.w, reach.h]);
 
   const layer = (name: IslandView, children: React.ReactNode, height = SHAPES[name].h, className = '') => (
     <div key={name} className={`laava-island-layer ${className}`} data-layer={name} data-active={view === name} inert={view !== name} style={{ width: SHAPES[name].w, height, marginLeft: -SHAPES[name].w / 2 }}>
@@ -193,8 +196,16 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
             {layer(
               'pill',
               <button type="button" onClick={() => onOpen(false)} aria-label={`Open AskLaava. ${status.label}`} className="flex size-full items-center gap-2.5 px-4 text-left">
-                {/* Status uses a shape (dot) plus text, never colour alone. */}
-                <span className={`size-2 shrink-0 rounded-full ${DOT[status.tone]}`} aria-hidden />
+                {/* Agents' work shows as the jobs' own drawings; anything else as a dot. Never colour alone: the text says it too. */}
+                {status.glyphs?.length ? (
+                  <span className={`laava-pill-glyphs ${status.tone === 'error' ? '!text-[var(--laava-status-error)]' : ''}`}>
+                    {status.glyphs.map((kind, i) => (
+                      <ActivityIcon key={i} kind={kind} size={18} live={status.tone === 'working'} />
+                    ))}
+                  </span>
+                ) : (
+                  <span className={`size-2 shrink-0 rounded-full ${DOT[status.tone]}`} aria-hidden />
+                )}
                 <span className="min-w-0 flex-1 truncate text-[13px] font-medium" aria-live="polite">
                   {status.label}
                 </span>
@@ -210,7 +221,7 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
                 {topBar}
                 <div className="min-h-0 flex-1">{home}</div>
               </>,
-              homeHeight,
+              homeH,
               'laava-island-home flex flex-col'
             )}
             {layer(
@@ -233,7 +244,6 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
             )}
           </div>
         </div>
-        {view === 'home' && beside}
       </div>
     </>
   );

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { LaavaHeroPreloader } from './components/hero/LaavaHeroPreloader';
 import { LaavaAuthScreen } from './components/auth/LaavaAuthScreen';
 import { SetupLaavaScreen } from './components/setup/SetupLaavaScreen';
@@ -6,7 +6,10 @@ import { DesktopCompanion } from './components/desktop/DesktopCompanion';
 import { isDesktopShell } from './lib/desktop-shell';
 import { CrashGuard } from './components/ui/CrashGuard';
 
-type AppPhase = 'preloader' | 'auth' | 'setup' | 'mascot';
+/** `agents` is a page for looking at the agents' drawings and tracks (browser preview only; see AgentsPreview). */
+type AppPhase = 'preloader' | 'auth' | 'setup' | 'mascot' | 'agents';
+
+const AgentsPreview = lazy(() => import('./components/agents/AgentsPreview'));
 
 export function App() {
   const [phase, setPhase] = useState<AppPhase>(() => {
@@ -15,7 +18,7 @@ export function App() {
       if (isDesktopShell) return 'mascot';
       const urlParams = new URLSearchParams(window.location.search);
       const forced = urlParams.get('phase') as AppPhase;
-      if (forced && ['preloader', 'auth', 'setup', 'mascot'].includes(forced)) {
+      if (forced && ['preloader', 'auth', 'setup', 'mascot', 'agents'].includes(forced)) {
         return forced;
       }
       if (localStorage.getItem('laava_config') || localStorage.getItem('laava_onboarding_completed') === 'true') {
@@ -75,6 +78,14 @@ export function App() {
 
       {phase === 'setup' && (
         <SetupLaavaScreen onComplete={handleSetupComplete} />
+      )}
+
+      {phase === 'agents' && (
+        <div className="h-full overflow-y-auto">
+          <Suspense fallback={null}>
+            <AgentsPreview />
+          </Suspense>
+        </div>
       )}
 
       {phase === 'mascot' && (

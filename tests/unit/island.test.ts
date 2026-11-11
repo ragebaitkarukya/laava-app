@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { CLOSE_AFTER_MS, islandView, OPEN_AFTER_MS, SHAPES } from '../../src/components/island/Island.tsx';
-import { jobTint, jobTitle } from '../../src/components/agents/useAgents.ts';
-import type { AgentJob } from '../../src/lib/agents/agent-hub.ts';
+import { CLOSE_AFTER_MS, HOME_HEIGHT, homeHeight, islandView, OPEN_AFTER_MS, SHAPES } from '../../src/components/island/Island.tsx';
+import { HOME_ROWS_MAX, homeJobs } from '../../src/components/island/IslandViews.tsx';
+import { jobActivity } from '../../src/components/agents/ActivityIcon.tsx';
+import { jobTitle } from '../../src/components/agents/useAgents.ts';
+import type { AgentJob, AgentStep } from '../../src/lib/agents/agent-hub.ts';
 import { GROW, SHRINK, stepSpring } from '../../src/components/island/islandMotion.ts';
 import { DEFAULT_SETTINGS, readSettings } from '../../src/lib/settings.ts';
 
@@ -44,10 +46,6 @@ describe('how a job is named', () => {
     expect(named('find every pdf in my downloads folder and move them all into a new folder')).toBe('Find every pdf in my downloads folder and move them…');
   });
 
-  it('gives each job its own paper, in turn', () => {
-    expect(new Set([1, 2, 3, 4].map(jobTint)).size).toBe(4);
-    expect(jobTint(5)).toBe(jobTint(1));
-  });
 });
 
 /** Runs a spring from one value to another at 100 frames a second and reports how it travelled. */
@@ -107,5 +105,47 @@ describe('saved settings', () => {
 
   it('pick up the name given during onboarding', () => {
     expect(readSettings({ companionName: 'AskLaava', keybind: 'Alt + Space', userName: 'Manas', userContext: 'designer' })).toMatchObject({ userName: 'Manas', userContext: 'designer' });
+  });
+});
+
+describe('the jobs Home shows', () => {
+  const job = (id: number, status: AgentJob['status'], endedSecondsAgo = 0, now = 1_000_000): AgentJob =>
+    ({ id, request: `job ${id}`, status, apps: [], steps: [], result: null, startedAt: now - endedSecondsAgo * 1000 - 2000, durationMs: status === 'running' ? null : 2000 }) as AgentJob;
+
+  it('are every running job, and any that ended within the last minute, in the order asked', () => {
+    const now = 1_000_000;
+    const jobs = [job(1, 'done', 90), job(2, 'running'), job(3, 'failed', 20), job(4, 'done', 61), job(5, 'running')];
+    expect(homeJobs(jobs, now).map((j) => j.id)).toEqual([2, 3, 5]);
+    expect(homeJobs([], now)).toEqual([]);
+  });
+
+  it('make Home one row taller each, starting from the greeting alone', () => {
+    expect(homeHeight(0)).toBe(HOME_HEIGHT.idle);
+    expect(homeHeight(1)).toBeGreaterThan(HOME_HEIGHT.idle + 80);
+    expect(homeHeight(3) - homeHeight(2)).toBe(homeHeight(2) - homeHeight(1));
+    // The tallest Home still fits the stage the island is cut from.
+    expect(homeHeight(HOME_ROWS_MAX)).toBeLessThanOrEqual(SHAPES.settings.h);
+  });
+});
+
+describe("a job's drawing", () => {
+  const step = (kind: AgentStep['kind'], status: AgentStep['status']): AgentStep => ({ id: 1, label: 'x', status, kind, detail: null, endedAtMs: null });
+  const job = (status: AgentJob['status'], steps: AgentStep[]): AgentJob => ({ id: 1, request: 'r', status, apps: [], steps, result: null, startedAt: 0, durationMs: null });
+
+  it('is the work of the step that is running', () => {
+    expect(jobActivity(job('running', [step('search', 'done'), step('write', 'running')]))).toBe('write');
+    expect(jobActivity(job('running', [step('music', 'running')]))).toBe('music');
+  });
+
+  it('is "working out the next step" before the first step and between steps', () => {
+    expect(jobActivity(job('running', []))).toBe('think');
+    expect(jobActivity(job('running', [step('search', 'done')]))).toBe('think');
+    expect(jobActivity(job('running', [step('bin', 'failed')]))).toBe('think');
+  });
+
+  it('is how the job ended, once it has', () => {
+    expect(jobActivity(job('done', [step('open', 'done')]))).toBe('done');
+    expect(jobActivity(job('failed', [step('close', 'failed')]))).toBe('failed');
+    expect(jobActivity(job('stopped', [step('move', 'failed')]))).toBe('stopped');
   });
 });

@@ -50,7 +50,7 @@ test('an errand runs as an agent: its card, the page it opens, the status line a
   await expect(page.getByRole('textbox', { name: 'Prompt' })).toBeHidden();
 
   // Finished with the island closed: it shows what was done (in place of the status line, for a few seconds).
-  const toast = page.getByRole('status').filter({ hasText: 'Done ·' });
+  const toast = page.getByRole('status').filter({ has: page.getByRole('button', { name: /Agent finished/ }) });
   await expect(toast).toContainText('Playing “How I Saved the World’s Largest Minecraft Server” by Wemmbu in Chrome.');
   await expect(capsule).toBeHidden();
 
@@ -75,9 +75,9 @@ test('the chat stays usable while an agent works, and Stop really stops it', asy
   await page.goto('/?phase=mascot');
   await askInChat(page, 'play the latest video by wemmbu');
 
-  // The agent is waiting on its model; the lookup's failure is already in its log.
+  // The agent is waiting on its model; the lookup's failure is already in its log. Its tile is lit while it works.
   await expect(card(page)).toHaveAttribute('data-agent-status', 'running');
-  await expect(card(page)).toContainText('Working');
+  await expect(card(page).locator('.laava-track-tile')).toHaveAttribute('data-lit', 'true');
 
   // A chat question is answered while the agent is still running.
   const prompt = page.getByRole('textbox', { name: 'Prompt' });
@@ -88,6 +88,7 @@ test('the chat stays usable while an agent works, and Stop really stops it', asy
 
   await card(page).getByRole('button', { name: 'Stop' }).click();
   await expect(card(page)).toHaveAttribute('data-agent-status', 'stopped');
+  await expect(card(page).locator('.laava-track-tile')).toHaveAttribute('data-lit', 'false');
   await expect(card(page)).toContainText('Stopped before it finished.');
   await expect(card(page).getByRole('button', { name: 'Try again' })).toBeVisible();
 
@@ -108,17 +109,22 @@ test('several agents at once each keep their own card', async ({ page }) => {
   await prompt.press('Enter');
 
   await expect(card(page)).toHaveCount(2);
-  // Home shows how many are running, the newest on its card and the other as a note beside the island.
+  // Home shows how many are running and both of them, each on its own track, in the order they were asked.
   await page.getByRole('tab', { name: 'Home' }).click();
-  await expect(page.getByText('2 jobs running')).toBeVisible();
-  await expect(page.getByRole('article', { name: /^Job: And put on the newest one by veritasium/ })).toBeVisible();
-  const note = page.getByRole('button', { name: /^Show the job: Play the latest video by wemmbu/ });
-  await expect(note).toBeVisible();
-  await note.click();
-  await expect(page.getByRole('article', { name: /^Job: Play the latest video by wemmbu/ })).toBeVisible();
-  await page.getByRole('tab', { name: 'Chat' }).click();
+  await expect(page.locator('[data-layer="home"]').getByText('2 jobs running')).toBeVisible();
+  const tracks = page.getByRole('list', { name: 'Jobs' }).getByRole('status', { name: /^Agent:/ });
+  await expect(tracks).toHaveCount(2);
+  await expect(tracks.nth(0)).toContainText('Play the latest video by wemmbu');
+  await expect(tracks.nth(1)).toContainText('And put on the newest one by veritasium');
+  // Home grew by a row for each, and the field to type in is still inside the island.
+  const island = await page.locator('[data-hit-region]').boundingBox();
+  const field = await page.getByRole('textbox', { name: 'Ask AskLaava' }).boundingBox();
+  expect(field!.y + field!.height).toBeLessThan(island!.y + island!.height);
+  await page.locator('[data-layer="home"]').getByRole('tab', { name: 'Chat' }).click();
   // Each finishes as failed (its only step failed) with the agent's own explanation, and offers a retry.
-  for (const one of await card(page).all()) {
+  const inChat = page.locator('[data-layer="chat"]').getByRole('status', { name: /^Agent:/ });
+  await expect(inChat).toHaveCount(2);
+  for (const one of await inChat.all()) {
     await expect(one).toHaveAttribute('data-agent-status', 'failed');
     await expect(one).toContainText("YouTube couldn't be reached from the browser preview.");
     await expect(one.getByRole('button', { name: 'Try again' })).toBeVisible();

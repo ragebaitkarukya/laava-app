@@ -18,11 +18,7 @@ export function jobTitle(job: AgentJob): string {
   return title.length > 52 ? `${title.slice(0, 51).trimEnd()}…` : title;
 }
 
-/** Each job is written on its own paper: a few warm tints, taken in turn, so two jobs side by side can be told apart. */
-const PAPERS = ['#efe7d6', '#f1dcd8', '#dfe6d2', '#e9dcc6'];
-export const jobTint = (jobId: number) => PAPERS[(jobId - 1) % PAPERS.length];
-
-/** A job's state in a word, for its stamp. */
+/** A job's state in a word. */
 export const STATUS_WORD: Record<AgentJob['status'], string> = { running: 'Working', done: 'Done', failed: "Couldn't finish", stopped: 'Stopped' };
 
 /** What a job is doing right now, or what came of it; `key` changes when the wording does (so the line can fade in afresh). */

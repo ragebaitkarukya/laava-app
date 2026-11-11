@@ -45,6 +45,13 @@ const CHAT_MAX_TOKENS = 500;
 /** Within this many px of the bottom counts as "following the conversation". */
 const STICK_THRESHOLD = 48;
 
+/** Where the last finished sentence of a reply that is still arriving ends (0 when none has finished yet). */
+function endOfLastSentence(text: string): number {
+  let end = 0;
+  for (const match of text.matchAll(/[.!?](?=\s)|\n/g)) end = match.index + 1;
+  return end;
+}
+
 function TypingDots() {
   return (
     <span className="inline-flex items-center gap-1" aria-hidden>
@@ -162,6 +169,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     }
     const held = unhandledAsk !== null;
     const shown = (reply: string) => (unhandledAsk && claimsAction(reply) ? NOTHING_DONE[unhandledAsk] : reply);
+    let heldText = '';
+    let claimed = false;
 
     // The picture of the screen goes only with a question about what is on it; the window titles (below) go always.
     const isVisualQuery = asksAboutScreen(text);
@@ -195,10 +204,24 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       signal: abortController.signal,
       callbacks: {
         onToken: (delta) => {
-          // A reply that has to be checked is not shown (or kept) word by word: a false "Closed it" must never be on screen.
-          if (held) return;
-          streamedTextRef.current += delta;
-          setStreamingDelta(streamedTextRef.current);
+          if (!held) {
+            streamedTextRef.current += delta;
+            setStreamingDelta(streamedTextRef.current);
+            return;
+          }
+          // A reply that has to be checked is shown a finished sentence at a time, each one checked first:
+          // a false "Closed it" must never be on screen, not even while the reply is arriving.
+          heldText += delta;
+          if (claimed) return;
+          const checked = heldText.slice(0, endOfLastSentence(heldText));
+          if (claimsAction(checked)) {
+            claimed = true;
+            streamedTextRef.current = '';
+            setStreamingDelta('');
+          } else if (checked.length > streamedTextRef.current.length) {
+            streamedTextRef.current = checked;
+            setStreamingDelta(checked);
+          }
         },
         onComplete: (fullText) => {
           setIsStreaming(false);

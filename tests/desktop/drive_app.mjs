@@ -22,8 +22,8 @@ const page = browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().in
 if (!page) throw new Error('AskLaava page not found on the debugging port');
 
 const prompt = page.getByRole('textbox', { name: 'Prompt' });
-// By attribute, not by role: the cards stay in the page when the panel steps down to the capsule, but are hidden then.
-const cards = page.locator('[data-agent-status]');
+// By attribute, not by role: the cards stay in the page when the island closes, but are hidden then. (Home shows the same jobs; only the conversation's are counted.)
+const cards = page.locator('[data-layer="chat"] [data-agent-status]');
 const stop = page.getByRole('button', { name: 'Stop response' });
 
 for (const request of requests) {

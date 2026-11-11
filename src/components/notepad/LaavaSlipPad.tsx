@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { SHAPES } from '../island/Island';
 import { SlipPadContent, generateSlipPadContent } from '../../lib/slippad-service';
 import { ScreenScanResult } from '../../lib/screen-scanner';
 import { HandwritingCanvas } from './HandwritingCanvas';
@@ -35,14 +36,20 @@ export interface LaavaSlipPadProps {
 
 /**
  * Where a card opens until the user moves it. One card: the side away from the
- * mascot. Several: side by side along the lower part of the screen when they
- * fit, otherwise cascaded.
+ * mascot, at mid height, or lower down when at mid height it would reach under
+ * the open island. Several: side by side along the lower part of the screen
+ * when they fit, otherwise cascaded.
  */
 export function defaultCardPosition(index: number, count: number, dock: { x: number; y: number }, vw = window.innerWidth, vh = window.innerHeight) {
   const { w, h } = PAD_SIZE;
-  if (count <= 1) return { x: dock.x > vw / 2 ? 32 : vw - w - 32, y: (vh - h) / 2 };
-  const total = count * w + (count - 1) * CARD_GAP;
   const y = Math.max(16, vh - h - 72);
+  if (count <= 1) {
+    const x = dock.x > vw / 2 ? 32 : vw - w - 32;
+    const island = { left: (vw - SHAPES.chat.w) / 2, right: (vw + SHAPES.chat.w) / 2, bottom: SHAPES.chat.h };
+    const underIsland = x < island.right && x + w > island.left && (vh - h) / 2 < island.bottom;
+    return { x, y: underIsland ? y : (vh - h) / 2 };
+  }
+  const total = count * w + (count - 1) * CARD_GAP;
   if (total <= vw - 32) return { x: (vw - total) / 2 + index * (w + CARD_GAP), y };
   return { x: 24 + index * 40, y: Math.max(16, y - index * 32) };
 }

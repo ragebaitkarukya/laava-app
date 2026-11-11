@@ -26,6 +26,77 @@ export async function captureScreen(): Promise<string | null> {
   }
 }
 
+/** A window on the user's screen: its title and the program it belongs to ("chrome", "spotify"). */
+export interface OpenWindow {
+  title: string;
+  app: string;
+}
+
+/** What is on the user's screen, as Windows itself reports it (no picture involved). */
+export interface ScreenFacts {
+  /** The window the user is working in. */
+  front: OpenWindow | null;
+  /** The other open windows, top first. */
+  others: OpenWindow[];
+  /** What is playing or paused, per app. */
+  playing: { app: string; status: string; title: string; artist: string }[];
+}
+
+/**
+ * The window in front, the other open windows and what is playing, read from
+ * Windows. A browser window's title is the page's or the video's own title,
+ * so this is how AskLaava knows what the user is looking at without having to
+ * read it off a screenshot. Null when not on the desktop.
+ */
+export async function readScreenFacts(): Promise<ScreenFacts | null> {
+  if (!isDesktopShell) return null;
+  try {
+    const [windows, playing] = await Promise.all([invoke<{ front: OpenWindow | null; others: OpenWindow[] }>('screen_windows'), invoke<ScreenFacts['playing']>('media_now').catch(() => [])]);
+    return { ...windows, playing };
+  } catch (err) {
+    console.warn('Could not read the open windows:', err);
+    return null;
+  }
+}
+
+let reportKeyboardWish: () => void = () => {};
+
+/**
+ * Keeps the shell informed of whether AskLaava wants the keyboard: while the
+ * island is open (`isOpen`), or while the user is in one of AskLaava's own
+ * controls. The rest of the time its window is invisible, and the shell hands
+ * the keyboard back to the app the user was in (otherwise Space would no
+ * longer pause their video after the island was put away). Returns a function
+ * that stops tracking.
+ */
+export function trackKeyboardWish(isOpen: () => boolean): () => void {
+  if (!isDesktopShell) return () => {};
+  let last: boolean | null = null;
+  const report = () => {
+    const focused = document.activeElement;
+    const wants = isOpen() || (focused !== null && focused !== document.body && focused.closest(SURFACES) !== null);
+    if (wants === last) return;
+    last = wants;
+    void invoke('set_wants_keyboard', { wants }).catch(() => {});
+  };
+  // After a focus change the new owner is known one task later.
+  const soon = () => window.setTimeout(report, 0);
+  document.addEventListener('focusin', report);
+  document.addEventListener('focusout', soon);
+  reportKeyboardWish = report;
+  report();
+  return () => {
+    reportKeyboardWish = () => {};
+    document.removeEventListener('focusin', report);
+    document.removeEventListener('focusout', soon);
+  };
+}
+
+/** The island opened or closed: tell the shell at once whether the keyboard is still wanted. */
+export function keyboardWishChanged(): void {
+  reportKeyboardWish();
+}
+
 /**
  * Calls `handler` when AskLaava is summoned from outside the page (global shortcut, tray),
  * with whether AskLaava already had the keyboard at that moment.
@@ -130,6 +201,18 @@ const MARGIN = 6;
 
 type Region = [number, number, number, number];
 
+let reportNow: () => void = () => {};
+
+/**
+ * Tells the shell where the UI is right away, instead of at the next poll.
+ * A surface that has just grown calls this (after the change is in the page),
+ * so a click on its new area is not passed to the app underneath in the
+ * meantime.
+ */
+export function reportHitRegionsNow(): void {
+  reportNow();
+}
+
 function visibleRegions(): Region[] {
   const out: Region[] = [];
   for (const el of document.querySelectorAll<HTMLElement>(SURFACES)) {
@@ -173,8 +256,10 @@ export function trackHitRegions(): () => void {
   window.addEventListener('pointerup', up, true);
   window.addEventListener('pointercancel', up, true);
   const timer = window.setInterval(report, POLL_MS);
+  reportNow = report;
   report();
   return () => {
+    reportNow = () => {};
     window.clearInterval(timer);
     window.removeEventListener('pointerdown', down, true);
     window.removeEventListener('pointerup', up, true);

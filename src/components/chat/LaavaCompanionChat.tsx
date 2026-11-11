@@ -2,7 +2,9 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { brainService } from '../../lib/freellmapi';
 import { CHAT_ROUTES } from '../../lib/model-routes';
-import { isDesktopShell } from '../../lib/desktop-shell';
+import { isDesktopShell, readScreenFacts } from '../../lib/desktop-shell';
+import { asksAboutScreen, describeScreen } from '../../lib/screen-facts';
+import { claimsAction, NO_ACTION_NOTE, NOTHING_DONE } from '../../lib/agents/action-claims';
 import type { ConversationMode } from '../../lib/assistant-surface';
 import type { AgentHub } from '../../lib/agents/agent-hub';
 import { mayBeTask } from '../../lib/agents/integrations';
@@ -140,6 +142,10 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     // An agent's entry reaches the models as a note of what it was asked and what came of it.
     const historyPayload = newHistory.map((m) => ('agentJobId' in m ? { role: 'assistant' as const, content: agents.describe(m.agentJobId) } : { role: m.role, content: m.content }));
 
+    // A message that sounded like a request to do something, and that no agent took: chat answers it,
+    // but chat cannot act, so its reply is checked before it is shown (see action-claims.ts).
+    let unhandledAsk: keyof typeof NOTHING_DONE | null = null;
+
     // A task goes to a background agent, which answers with its card; the chat is free again at once.
     if (settingsStore.get().agentsEnabled && mayBeTask(text)) {
       const check = await agents.tryStart(text, { history: historyPayload.slice(0, -1), signal: abortController.signal });
@@ -152,10 +158,13 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         return;
       }
       setAgentsBusy(check.because === 'unavailable');
+      unhandledAsk = check.because;
     }
+    const held = unhandledAsk !== null;
+    const shown = (reply: string) => (unhandledAsk && claimsAction(reply) ? NOTHING_DONE[unhandledAsk] : reply);
 
-    // Only send the screen when the user is asking about something on it.
-    const isVisualQuery = /look|screen|wallpaper|code|design|ui|error|bug|wrong|see|review|critique|check|help|inspect|diagram|fix|page/i.test(text);
+    // The picture of the screen goes only with a question about what is on it; the window titles (below) go always.
+    const isVisualQuery = asksAboutScreen(text);
 
     // The sketch request runs alongside this reply.
     onUserMessage?.(historyPayload);
@@ -169,6 +178,10 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       }
     }
 
+    // What Windows says is open and playing: how a video's title is known without reading it off a picture.
+    const screenFacts = describeScreen(await readScreenFacts(), isVisualQuery);
+    if (abortController.signal.aborted) return;
+
     await brainService.streamChat(historyPayload, {
       routes: CHAT_ROUTES,
       maxTokens: CHAT_MAX_TOKENS,
@@ -177,16 +190,21 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       activeWindow: isVisualQuery && !isDesktopShell ? 'Visual Studio Code / Active Workspace' : undefined,
       screenContext: isVisualQuery && !isDesktopShell ? 'User requested visual feedback on active workspace.' : undefined,
       screenSnapshot: ambientScreen,
+      screenFacts: screenFacts || undefined,
+      turnNote: held ? NO_ACTION_NOTE : undefined,
       signal: abortController.signal,
       callbacks: {
         onToken: (delta) => {
+          // A reply that has to be checked is not shown (or kept) word by word: a false "Closed it" must never be on screen.
+          if (held) return;
           streamedTextRef.current += delta;
           setStreamingDelta(streamedTextRef.current);
         },
         onComplete: (fullText) => {
           setIsStreaming(false);
           setStreamingDelta('');
-          setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: fullText, timestamp: Date.now() }]);
+          streamedTextRef.current = '';
+          setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: shown(fullText), timestamp: Date.now() }]);
         },
         onError: (err) => {
           setIsStreaming(false);

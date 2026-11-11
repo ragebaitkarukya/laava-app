@@ -95,6 +95,10 @@ export class FreeLLMAPIService {
       activeWindow?: string;
       screenContext?: string;
       screenSnapshot?: string;
+      /** What Windows says is on screen, as lines for the system prompt (see describeScreen). */
+      screenFacts?: string;
+      /** A fact about this one turn the model must respect. */
+      turnNote?: string;
       userProfile?: { name?: string; context?: string };
       /** Upper bound on the reply length (also keeps requests inside free-tier output limits). */
       maxTokens?: number;
@@ -102,8 +106,8 @@ export class FreeLLMAPIService {
       signal?: AbortSignal;
     }
   ): Promise<void> {
-    const { model, activeWindow, screenContext, screenSnapshot, userProfile, maxTokens, callbacks, signal } = options;
-    const messages = buildLaavaMessages(history, { activeWindow, screenContext, screenSnapshot, userProfile });
+    const { model, activeWindow, screenContext, screenSnapshot, screenFacts, turnNote, userProfile, maxTokens, callbacks, signal } = options;
+    const messages = buildLaavaMessages(history, { activeWindow, screenContext, screenSnapshot, screenFacts, turnNote, userProfile });
     const routes: readonly ModelRoute[] = options.routes?.length ? options.routes : [{ model: model ?? FREELLMAPI_CONFIG.defaultModel, maxTokens: maxTokens ?? 1000 }];
 
     for (const [i, route] of routes.entries()) {

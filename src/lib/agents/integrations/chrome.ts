@@ -28,6 +28,8 @@ const prettyUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').repla
 const openInBrowserTool: AgentTool<{ url?: unknown }> = {
   name: 'open_in_browser',
   app: APP,
+  // A watch address is a video about to play; anything else is a page.
+  kind: (args) => (typeof args.url === 'string' && /youtube\.com\/(?:watch|shorts)|youtu\.be\//i.test(args.url) ? 'video' : 'web'),
   description:
     "Opens a web address in the user's Chrome, in a new tab. Use it for 'open <site>', for a page you were asked to show, and to play a video (open its watch URL; it starts playing by itself).",
   parameters: { type: 'object', properties: { url: { type: 'string', description: 'Full address, e.g. https://www.youtube.com/watch?v=...' } }, required: ['url'] },
@@ -42,6 +44,7 @@ const openInBrowserTool: AgentTool<{ url?: unknown }> = {
 const youtubeLatestVideoTool: AgentTool<{ channel?: unknown }> = {
   name: 'youtube_latest_video',
   app: APP,
+  kind: 'search',
   description: "Finds a YouTube channel by name and returns its newest video (title, watch URL, publish date). It does not open anything; open the URL with open_in_browser to play it.",
   parameters: { type: 'object', properties: { channel: { type: 'string', description: 'Channel name or @handle, as the user said it' } }, required: ['channel'] },
   describe: (args) => `Finding ${typeof args.channel === 'string' ? `${args.channel}'s` : 'the'} newest video on YouTube`,
@@ -58,6 +61,6 @@ export const chrome: Integration = {
   id: 'chrome',
   name: APP,
   summary: "Open any website at its exact address, and find and play a YouTube channel's newest video.",
-  cues: /\b(?:open|launch|play|put on|watch|pull up|bring up|go to|visit|browse to|chrome|youtube|browser)\b/i,
+  cues: /\b(?:open|launch|play|put on|watch|pull up|bring up|go to|visit|browse to|chrome|youtube|browser|video)\b/i,
   tools: [youtubeLatestVideoTool, openInBrowserTool],
 };

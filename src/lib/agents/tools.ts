@@ -10,6 +10,13 @@ export interface ToolContext {
   signal: AbortSignal;
 }
 
+/**
+ * What a step is doing, in a word. It picks the small drawing shown beside the
+ * job while the step runs (components/agents/ActivityIcon.tsx), so the user
+ * sees the kind of work at a glance without reading the line.
+ */
+export type ActivityKind = 'app' | 'close' | 'search' | 'look' | 'read' | 'write' | 'folder' | 'move' | 'copy' | 'bin' | 'open' | 'web' | 'video' | 'music' | 'mail';
+
 export interface ToolOutcome {
   /** What happened, for the activity log, in plain words ("Opened it in Chrome"). */
   summary: string;
@@ -23,6 +30,8 @@ export interface AgentTool<Args = Record<string, unknown>> {
   name: string;
   /** The app this tool works in, as shown on the agent's card ("Chrome"). */
   app: string;
+  /** The kind of work this is; a function when it depends on the arguments (a page or a video). */
+  kind: ActivityKind | ((args: Args) => ActivityKind);
   /** For the model: what the tool does and when to use it. */
   description: string;
   /** JSON Schema of the arguments, as the model sees it. */

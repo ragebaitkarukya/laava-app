@@ -24,18 +24,53 @@ export const START_MENU: InstalledApp[] = [
   { name: 'Uninstall Spotify', id: 'SpotifyAB.Uninstall' },
 ];
 
+/** Ways the pretend computer can misbehave, as real ones do. */
+export interface Quirks {
+  /** Apps whose window closes again right after starting (the shell reports that instead of "opened"). */
+  vanishes?: string[];
+  /** Apps that stay open when asked to close, because they are asking about unsaved work. */
+  unsaved?: string[];
+  /** Apps that are already running when the test begins. */
+  running?: string[];
+}
+
+/** Songs the pretend Spotify knows, by what its search would match. */
+const SONGS: [match: RegExp, title: string, artist: string][] = [
+  [/apocalypse/i, 'Apocalypse', 'Cigarettes After Sex'],
+  [/blinding lights/i, 'Blinding Lights', 'The Weeknd'],
+  [/lo-?fi/i, 'lofi beats', 'Lofi Girl'],
+];
+const SPOTIFY_ID = 'SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify';
+
+export interface MediaState {
+  app: string;
+  status: 'playing' | 'paused';
+  title: string;
+  artist: string;
+}
+
 export interface FakeComputer {
   shell: CallShell;
   /** Path -> file text, or null for a folder. */
   tree: Map<string, string | null>;
   launched: string[];
+  /** Apps that have a window open right now. */
+  running: Set<string>;
+  /** Apps whose windows were closed, in order. */
+  closed: string[];
+  /** What Spotify was asked to play, in order. */
+  played: string[];
+  /** Media commands given (play, pause, next, previous), in order. */
+  mediaActions: string[];
+  /** What is playing or paused, if anything. */
+  media: MediaState | null;
   opened: string[];
   recycled: string[];
   has(path: string): boolean;
   text(path: string): string | undefined;
 }
 
-export function fakeComputer(files: Record<string, string | null> = {}): FakeComputer {
+export function fakeComputer(files: Record<string, string | null> = {}, quirks: Quirks = {}): FakeComputer {
   const tree = new Map<string, string | null>([[HOME, null], ...KNOWN.map((k) => [`${HOME}\\${k}`, null] as [string, null])]);
   const key = (p: string) => p.toLowerCase();
   const lookup = (p: string) => [...tree.keys()].find((k) => key(k) === key(p));
@@ -93,6 +128,11 @@ export function fakeComputer(files: Record<string, string | null> = {}): FakeCom
   const computer: FakeComputer = {
     tree,
     launched: [],
+    running: new Set(quirks.running ?? []),
+    closed: [],
+    played: [],
+    mediaActions: [],
+    media: null,
     opened: [],
     recycled: [],
     has: (p) => exists(resolve(p)),
@@ -106,7 +146,40 @@ export function fakeComputer(files: Record<string, string | null> = {}): FakeCom
           const app = START_MENU.find((a) => a.id === arg('id'));
           if (!app) throw 'That is not an app from the installed list.';
           computer.launched.push(app.name);
-          return app.name;
+          if (quirks.vanishes?.includes(app.name)) throw `${app.name} started and then closed itself after 2.1 seconds, so it is not open.`;
+          const already_open = computer.running.has(app.name);
+          computer.running.add(app.name);
+          return { name: app.name, window: app.name, already_open };
+        }
+        case 'app_close': {
+          const wanted = arg('name').toLowerCase();
+          const app = [...computer.running].find((name) => name.toLowerCase() === wanted || name.toLowerCase().split(' ').includes(wanted));
+          if (!app) throw `${arg('name')} is not open, so there was nothing to close. Open windows: ${[...computer.running].join('; ') || 'none'}.`;
+          if (quirks.unsaved?.includes(app)) return { closed: [], still_open: [`Untitled - ${app}`] };
+          computer.running.delete(app);
+          computer.closed.push(app);
+          if (app === 'Spotify') computer.media = null;
+          return { closed: [app], still_open: [] };
+        }
+        case 'spotify_play': {
+          const query = arg('query').trim();
+          computer.running.add('Spotify');
+          const song = SONGS.find(([match]) => match.test(query));
+          if (!song) throw `Spotify opened, but its search showed nothing called "${query}" to play. If it is asking you to sign in, sign in once and ask again.`;
+          computer.played.push(query);
+          computer.media = { app: SPOTIFY_ID, status: 'playing', title: song[1], artist: song[2] };
+          return computer.media;
+        }
+        case 'media_now':
+          return computer.media ? [computer.media] : [];
+        case 'media_control': {
+          if (!computer.media) throw 'Nothing is playing or paused on this computer right now.';
+          const action = arg('action');
+          computer.mediaActions.push(action);
+          if (action === 'pause') computer.media = { ...computer.media, status: 'paused' };
+          else if (action === 'play') computer.media = { ...computer.media, status: 'playing' };
+          else computer.media = { ...computer.media, status: 'playing', title: action === 'next' ? 'K.' : 'Sunsetz' };
+          return computer.media;
         }
         case 'fs_list': {
           const dir = resolve(arg('path'));

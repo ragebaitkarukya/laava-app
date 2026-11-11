@@ -1,7 +1,9 @@
 /**
- * Apps: start any app installed on the computer by the name the user calls it.
- * The list is the Start menu's own; the shell starts only apps from that list
- * (see src-tauri/src/computer.rs).
+ * Apps: start any app installed on the computer by the name the user calls it,
+ * and close one that is open. The list is the Start menu's own; the shell
+ * starts only apps from that list (src-tauri/src/computer.rs), closes a window
+ * only by asking it to, and looks at the screen before either is called done
+ * (src-tauri/src/desktop.rs).
  */
 
 import { callShell, type CallShell } from '../../desktop-shell';
@@ -64,12 +66,34 @@ function nearMisses(wanted: string, apps: readonly InstalledApp[]): string[] {
   return apps.filter((app) => words.some((w) => simplify(app.name).includes(w))).map((app) => app.name).slice(0, 5);
 }
 
+/** What the shell reports after a start: the window it then saw on screen. */
+interface StartedApp {
+  name: string;
+  window: string;
+  already_open: boolean;
+}
+
+/** What the shell reports after asking an app's windows to close. */
+interface ClosedApp {
+  closed: string[];
+  still_open: string[];
+}
+
+/** The name as the user would say it back: "calc" is Calculator, "the spotify app" is Spotify. */
+function spokenAppName(wanted: string): string {
+  const said = simplify(wanted).replace(/^(?:the|my) /, '').replace(/ (?:app|application|program|window)$/, '');
+  return ALIASES[said] ?? said;
+}
+
+const titled = (name: string) => name.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+
 export function appTools(shell: CallShell = callShell): AgentTool[] {
   const openApp: AgentTool<{ name?: unknown }> = {
     name: 'open_app',
     app: APP,
+    kind: 'app',
     description:
-      "Starts an app installed on the user's computer (Spotify, Notepad, Calculator, Settings, File Explorer, VS Code, any game or program) and brings it to the front. Give the app's name as the user said it. Not for websites: use open_in_browser for those.",
+      "Starts an app installed on the user's computer (Spotify, Notepad, Calculator, Settings, File Explorer, VS Code, any game or program), and checks that its window really opened. Give the app's name as the user said it. Not for websites: use open_in_browser for those.",
     parameters: { type: 'object', properties: { name: { type: 'string', description: 'The app name, e.g. "Spotify" or "calculator"' } }, required: ['name'] },
     describe: (args) => `Opening ${typeof args.name === 'string' ? args.name : 'the app'}`,
     async run(args) {
@@ -85,17 +109,42 @@ export function appTools(shell: CallShell = callShell): AgentTool[] {
         const close = nearMisses(wanted, apps);
         throw new Error(`No installed app is called "${wanted}".${close.length ? ` Installed apps with a similar name: ${close.join(', ')}.` : ''}`);
       }
-      await shell<string>('app_launch', { id: app.id });
-      return { summary: `Opened ${app.name}`, data: { opened: app.name }, showsElsewhere: true };
+      // The shell waits until the window is on screen (and, for a new one, still there a moment later);
+      // an app that never shows or closes again at once comes back as an error, not as "opened".
+      const started = await shell<StartedApp>('app_launch', { id: app.id });
+      return {
+        summary: started.already_open ? `${app.name} was already open` : `Opened ${app.name}`,
+        data: { open: app.name, window: started.window, was_already_open: started.already_open },
+        showsElsewhere: true,
+      };
     },
   };
-  return [openApp];
+
+  const closeApp: AgentTool<{ name?: unknown }> = {
+    name: 'close_app',
+    app: APP,
+    kind: 'close',
+    description:
+      "Closes an app that is open (Spotify, Chrome, Notepad, any program): asks each of its windows to close, as its own X button does, and checks that they are gone. It never forces anything shut, so an app with unsaved work may stay open to ask the user. Give the app's name as the user said it.",
+    parameters: { type: 'object', properties: { name: { type: 'string', description: 'The app name, e.g. "Spotify" or "chrome"' } }, required: ['name'] },
+    describe: (args) => `Closing ${typeof args.name === 'string' ? args.name : 'the app'}`,
+    async run(args) {
+      const name = spokenAppName(requireString(args, 'name'));
+      const result = await shell<ClosedApp>('app_close', { name });
+      if (result.still_open.length) {
+        const left = result.still_open.length === 1 ? `its window “${result.still_open[0]}” is` : `${result.still_open.length} of its windows are`;
+        throw new Error(`${titled(name)} was asked to close, but ${left} still open. It may be waiting for an answer about unsaved work.`);
+      }
+      return { summary: `Closed ${titled(name)}`, data: { closed_windows: result.closed } };
+    },
+  };
+  return [openApp, closeApp];
 }
 
 export const apps: Integration = {
   id: 'apps',
   name: APP,
-  summary: 'Start any app installed on this PC by the name you call it.',
-  cues: /\b(?:open|launch|start|run|fire up|bring up|pull up|switch to)\b/i,
+  summary: 'Start any app installed on this PC by the name you call it, and close one that is open.',
+  cues: /\b(?:open|launch|start|run|fire up|bring up|pull up|switch to|close|quit|exit|shut)\b/i,
   tools: appTools(),
 };

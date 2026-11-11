@@ -11,7 +11,7 @@
 
 import { completeTurn, type AgentMessage, type CompleteTurn, type ModelTurn } from './agent-model';
 import { ALL_TOOLS } from './integrations';
-import type { AgentTool } from './tools';
+import type { ActivityKind, AgentTool } from './tools';
 
 export type AgentStatus = 'running' | 'done' | 'failed' | 'stopped';
 
@@ -20,6 +20,8 @@ export interface AgentStep {
   /** What the agent is doing, then what it did. */
   label: string;
   status: 'running' | 'done' | 'failed';
+  /** The kind of work, from the tool that ran (null when the model asked for a tool that does not exist). */
+  kind: ActivityKind | null;
   /** Why a step failed. */
   detail: string | null;
   /** Milliseconds from the start of the job to the end of this step (null while it runs). */
@@ -70,7 +72,7 @@ const NOT_A_TASK = 'NOT_A_TASK';
 
 export const AGENT_SYSTEM_PROMPT = `You are an AskLaava agent. You carry out one task for the user on their own Windows PC by calling tools, while they get on with something else. Nobody watches the steps; only the result matters.
 
-You can start installed apps, open web pages and YouTube videos in Chrome, and work with the user's files and folders: look, find, read, write, create, move, copy, delete (to the Recycle Bin) and open.
+You can start and close installed apps, play music in Spotify, pause, resume and skip whatever is playing, open web pages and YouTube videos in Chrome, and work with the user's files and folders: look, find, read, write, create, move, copy, delete (to the Recycle Bin) and open.
 
 - Act, don't ask. Use sensible defaults; never ask the user a question.
 - Take the most direct route: the fewest tool calls that produce what the user wants to see or have done.
@@ -80,8 +82,30 @@ You can start installed apps, open web pages and YouTube videos in Chrome, and w
 - Delete or change only what the user named. If "the old files" or "everything" is unclear, look first and act only on what plainly matches.
 - When the task is done, reply with ONE short plain sentence saying what was done, with the specifics (names, titles, where it was saved). No markdown, no offers, no questions.
 - If a tool fails, do not repeat the same call and do not work around it by guessing: reply with one sentence saying what stopped it. Never say something was done when it was not.
+- Every tool checks its own result (the window really opened or closed, the song really started). Report what the tool said happened, in its words, not what was asked for.
+- "Open Spotify and play X" is one job for play_on_spotify (it opens Spotify itself). Use open_app only when the user wants the app and nothing more.
+- Lines in the conversation that look like "(Background agent, finished. Task: ... Outcome: ...)" are the app's own record of earlier jobs. Read them for context; never write a line like that yourself.
 - A task is something to be DONE on the computer: an app, page or file opened, or files and folders created, changed or looked at. Looking counts: what is in a folder, whether a file exists, what a file says. Look with a tool every time; never answer those from memory or from earlier messages, because things change.
 - A request for an answer, an explanation, advice, or text, a list or code to read in the chat is not a task, and neither is an action you have no tool for. For those, reply with exactly: ${NOT_A_TASK}`;
+
+/**
+ * The agent's closing sentence as the user should read it. A model that has seen the app's notes
+ * of earlier jobs sometimes answers in the same form; only the outcome is kept.
+ */
+export function plainResult(text: string): string {
+  const note = text.trim().match(/^\(Background agent[^]*?Outcome:\s*([^]*?)\)?$/i);
+  return (note ? note[1] : text).trim();
+}
+
+/** A tool's kind of work for these arguments. A tool that cannot tell from bad arguments still gets its default drawing. */
+function kindOf(tool: AgentTool, args: Record<string, unknown>): ActivityKind | null {
+  if (typeof tool.kind !== 'function') return tool.kind;
+  try {
+    return tool.kind(args);
+  } catch {
+    return null;
+  }
+}
 
 export class AgentHub {
   private jobs: readonly AgentJob[] = [];
@@ -190,7 +214,7 @@ export class AgentHub {
         turn ??= await this.complete(messages, this.tools, signal);
         if (signal.aborted) return;
         if (!turn.calls.length) {
-          const text = turn.text === NOT_A_TASK ? "That isn't something an agent can do yet." : turn.text;
+          const text = turn.text === NOT_A_TASK ? "That isn't something an agent can do yet." : plainResult(turn.text);
           this.finish(id, lastStepFailed || turn.text === NOT_A_TASK ? 'failed' : 'done', text);
           return;
         }
@@ -212,7 +236,7 @@ export class AgentHub {
   /** Runs one tool as one step in the log. A failure is returned (for the model to react to), not thrown. */
   private async runTool(id: number, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ result: unknown } | { error: string }> {
     const tool = this.tools.find((t) => t.name === name);
-    const stepId = this.addStep(id, tool ? tool.describe(args) : `Tried “${name}”, which it cannot do`, tool?.app);
+    const stepId = this.addStep(id, tool ? tool.describe(args) : `Tried “${name}”, which it cannot do`, tool ? kindOf(tool, args) : null, tool?.app);
     try {
       if (!tool) throw new Error(`There is no tool named ${name}.`);
       const outcome = await tool.run(args, { signal });
@@ -231,13 +255,13 @@ export class AgentHub {
     return Math.round(performance.now() - (this.starts.get(id) ?? performance.now()));
   }
 
-  private addStep(id: number, label: string, app?: string): number {
+  private addStep(id: number, label: string, kind: ActivityKind | null, app?: string): number {
     const job = this.getJob(id);
     const stepId = (job?.steps.length ?? 0) + 1;
     this.patch(id, (j) => ({
       ...j,
       apps: app && !j.apps.includes(app) ? [...j.apps, app] : j.apps,
-      steps: [...j.steps, { id: stepId, label, status: 'running', detail: null, endedAtMs: null }],
+      steps: [...j.steps, { id: stepId, label, status: 'running', kind, detail: null, endedAtMs: null }],
     }));
     return stepId;
   }

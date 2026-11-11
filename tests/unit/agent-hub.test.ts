@@ -29,6 +29,7 @@ function scripted(...turns: ModelTurn[]) {
 const tool = (name: string, run: AgentTool['run']): AgentTool => ({
   name,
   app: name === 'open' ? 'Chrome' : 'YouTube',
+  kind: name === 'open' ? 'web' : 'search',
   description: name,
   parameters: { type: 'object', properties: {}, required: [] },
   describe: () => `Doing ${name}`,

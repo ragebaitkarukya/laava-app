@@ -36,6 +36,7 @@ export function fileTools(shell: CallShell = callShell): AgentTool[] {
   const listFolder: AgentTool<{ path?: unknown }> = {
     name: 'list_folder',
     app: APP,
+    kind: 'look',
     description: 'Lists what is in a folder: its files and subfolders.',
     parameters: { type: 'object', properties: { path: path('The folder.') }, required: ['path'] },
     describe: (args) => `Looking in ${typeof args.path === 'string' ? args.path : 'the folder'}`,
@@ -52,6 +53,7 @@ export function fileTools(shell: CallShell = callShell): AgentTool[] {
   const findFiles: AgentTool<{ name?: unknown; within?: unknown }> = {
     name: 'find_files',
     app: APP,
+    kind: 'search',
     description: "Finds files and folders by name (part of the name is enough), anywhere in the user's folders or inside one folder. Use it when the user names something loosely (\"my resume\", \"the budget sheet\") instead of guessing a path.",
     parameters: {
       type: 'object',
@@ -73,6 +75,7 @@ export function fileTools(shell: CallShell = callShell): AgentTool[] {
   const readFile: AgentTool<{ path?: unknown }> = {
     name: 'read_file',
     app: APP,
+    kind: 'read',
     description: 'Reads a text file (notes, code, CSV, HTML...) and returns its text. Not for images, PDFs or Office documents.',
     parameters: { type: 'object', properties: { path: path('The file.') }, required: ['path'] },
     describe: (args) => `Reading ${typeof args.path === 'string' ? args.path : 'the file'}`,
@@ -85,6 +88,7 @@ export function fileTools(shell: CallShell = callShell): AgentTool[] {
   const writeFile: AgentTool<{ path?: unknown; content?: unknown; overwrite?: unknown }> = {
     name: 'write_file',
     app: APP,
+    kind: 'write',
     description:
       'Creates a text file with the content you give (a note, a web page, a script, a list, CSV...), creating its folder if needed. Write the complete content yourself. It refuses to replace an existing file unless overwrite is true; set that only when the user asked to change or replace that file.',
     parameters: {
@@ -103,6 +107,7 @@ export function fileTools(shell: CallShell = callShell): AgentTool[] {
   const createFolder: AgentTool<{ path?: unknown }> = {
     name: 'create_folder',
     app: APP,
+    kind: 'folder',
     description: 'Creates a folder (and any folders above it that are missing).',
     parameters: { type: 'object', properties: { path: path('The new folder.') }, required: ['path'] },
     describe: (args) => `Creating the folder ${typeof args.path === 'string' ? args.path : ''}`.trim(),
@@ -115,6 +120,7 @@ export function fileTools(shell: CallShell = callShell): AgentTool[] {
   const moveItem: AgentTool<{ from?: unknown; to?: unknown }> = {
     name: 'move_item',
     app: APP,
+    kind: 'move',
     description: 'Moves or renames a file or folder. If "to" is an existing folder the item goes inside it; otherwise "to" is its new path and name. Nothing is ever replaced.',
     parameters: { type: 'object', properties: { from: path('What to move.'), to: path('The folder to move it into, or its new path and name.') }, required: ['from', 'to'] },
     describe: (args) => `Moving ${typeof args.from === 'string' ? args.from : 'it'}`,
@@ -127,6 +133,7 @@ export function fileTools(shell: CallShell = callShell): AgentTool[] {
   const copyItem: AgentTool<{ from?: unknown; to?: unknown }> = {
     name: 'copy_item',
     app: APP,
+    kind: 'copy',
     description: 'Copies a file, or a folder with everything in it. If "to" is an existing folder the copy goes inside it; otherwise "to" is the copy\'s path and name. Nothing is ever replaced.',
     parameters: { type: 'object', properties: { from: path('What to copy.'), to: path('The folder to copy it into, or the copy\'s path and name.') }, required: ['from', 'to'] },
     describe: (args) => `Copying ${typeof args.from === 'string' ? args.from : 'it'}`,
@@ -139,6 +146,7 @@ export function fileTools(shell: CallShell = callShell): AgentTool[] {
   const deleteItem: AgentTool<{ path?: unknown }> = {
     name: 'delete_item',
     app: APP,
+    kind: 'bin',
     description: 'Moves a file or folder to the Recycle Bin (the user can restore it from there). Only for something the user asked to delete.',
     parameters: { type: 'object', properties: { path: path('What to delete.') }, required: ['path'] },
     describe: (args) => `Moving ${typeof args.path === 'string' ? args.path : 'it'} to the Recycle Bin`,
@@ -151,6 +159,7 @@ export function fileTools(shell: CallShell = callShell): AgentTool[] {
   const openPath: AgentTool<{ path?: unknown }> = {
     name: 'open_path',
     app: APP,
+    kind: 'open',
     description: 'Shows a folder in File Explorer, or opens a file in the app Windows uses for it (a document, a picture, a video, a web page you wrote). It will not run programs or scripts.',
     parameters: { type: 'object', properties: { path: path('The folder or file to open.') }, required: ['path'] },
     describe: (args) => `Opening ${typeof args.path === 'string' ? args.path : 'it'}`,

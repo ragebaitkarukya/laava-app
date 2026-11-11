@@ -479,15 +479,28 @@ pub fn apps_list(refresh: bool, state: tauri::State<InstalledApps>) -> Result<Ve
   Ok(cached.clone())
 }
 
-/// Starts an app by its id. The id must be one `apps_list` returned: nothing else can be started this way.
+#[derive(Serialize)]
+pub struct StartedApp {
+  name: String,
+  /// The title of its window, seen on screen after the start.
+  window: String,
+  /// True when it was already running and only came forward.
+  already_open: bool,
+}
+
+/// Starts an app by its id and waits until its window is really there (and, for a new window,
+/// still there a moment later). The id must be one `apps_list` returned: nothing else can be
+/// started this way. An app whose window never shows, or closes again at once, is an error.
 #[tauri::command(async)]
-pub fn app_launch(id: String, state: tauri::State<InstalledApps>) -> Result<String, String> {
+pub fn app_launch(id: String, state: tauri::State<InstalledApps>) -> Result<StartedApp, String> {
   let app = state.0.lock().unwrap().iter().find(|app| app.id == id).cloned().ok_or("That is not an app from the installed list.")?;
+  let before = crate::desktop::open_windows();
   std::process::Command::new("explorer.exe")
     .arg(format!("shell:AppsFolder\\{}", app.id))
     .spawn()
     .map_err(|e| format!("Could not start {}: {e}.", app.name))?;
-  Ok(app.name)
+  let seen = crate::desktop::await_window(&app.name, &before)?;
+  Ok(StartedApp { name: app.name, window: seen.window, already_open: seen.already_open })
 }
 
 #[cfg(test)]

@@ -17,9 +17,12 @@
 //! Agents reach the web through two plugins: `http` (requests the page cannot
 //! make itself because of CORS) and `opener` (a URL in the user's browser);
 //! what each may touch is listed in `capabilities/default.json`. What agents
-//! may do on the computer itself (apps, files, folders) is in `computer.rs`.
+//! may do on the computer itself (apps, files, folders) is in `computer.rs`; what the shell
+//! can see and ask of other apps' windows is in `desktop.rs`, and what is playing in `media.rs`.
 
 mod computer;
+mod desktop;
+mod media;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -35,6 +38,14 @@ const WINDOW: &str = "main";
 const SUMMON_EVENT: &str = "laava://summon";
 /// Screenshots are scaled down to this width: enough for a model to read a screen, small enough to send.
 const SCREENSHOT_MAX_WIDTH: u32 = 1600;
+
+/// How often the loop looks at where the pointer is. A click that lands on AskLaava sooner than
+/// this after the pointer arrived would go to the app underneath.
+const POINTER_CHECK_EVERY: Duration = Duration::from_millis(15);
+
+/// How long AskLaava's window may hold the keyboard before the page has said it wants it: long
+/// enough for a click on the island to be handled by the page, short enough not to be noticed.
+const KEYBOARD_GRACE: Duration = Duration::from_millis(350);
 
 /// The page reports at least once a second (see `trackHitRegions`); silent for this long, it is taken to be gone.
 const PAGE_SILENCE_LIMIT: Duration = Duration::from_secs(4);
@@ -94,14 +105,25 @@ fn quit_app(app: AppHandle) {
 
 /// Brings AskLaava forward and tells the page it was summoned. The payload says whether
 /// AskLaava already had the keyboard: then the shortcut means "put it away", otherwise "come here".
+///
+/// Only the keyboard moves here. Whether the window takes the mouse is decided in one place, the
+/// loop in `run`: changing it here as well once left the whole screen dead to clicks after a summon.
 fn summon(app: &AppHandle) {
   let mut had_focus = false;
   if let Some(window) = app.get_webview_window(WINDOW) {
     had_focus = window.is_focused().unwrap_or(false);
-    let _ = window.set_ignore_cursor_events(false);
     let _ = window.set_focus();
   }
   let _ = app.emit(SUMMON_EVENT, had_focus);
+}
+
+/// For the checks in `tests/desktop`: summons AskLaava exactly as the shortcut does, so a check can
+/// put the keyboard in AskLaava without pressing the user's keys. Does nothing in a release build.
+#[tauri::command]
+fn debug_summon(app: AppHandle) {
+  if cfg!(debug_assertions) {
+    summon(&app);
+  }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -109,6 +131,8 @@ pub fn run() {
   tauri::Builder::default()
     .manage(HitRegions::default())
     .manage(computer::InstalledApps::default())
+    .manage(desktop::LastForeground::default())
+    .manage(desktop::WantsKeyboard::default())
     .plugin(tauri_plugin_http::init())
     .plugin(tauri_plugin_opener::init())
     .plugin(
@@ -124,6 +148,7 @@ pub fn run() {
       set_hit_regions,
       capture_screen,
       quit_app,
+      debug_summon,
       computer::apps_list,
       computer::app_launch,
       computer::fs_list,
@@ -135,6 +160,12 @@ pub fn run() {
       computer::fs_copy,
       computer::fs_trash,
       computer::path_open,
+      desktop::screen_windows,
+      desktop::set_wants_keyboard,
+      desktop::app_close,
+      media::media_now,
+      media::media_control,
+      media::spotify_play,
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {
@@ -178,9 +209,22 @@ pub fn run() {
       std::thread::spawn(move || {
         let mut shown = false;
         let mut ignoring = true;
+        let mut foreground = 0isize;
+        // Since when AskLaava's window has held the keyboard without the page wanting it.
+        let mut unwanted_since: Option<Instant> = None;
         loop {
-          std::thread::sleep(Duration::from_millis(30));
+          std::thread::sleep(POINTER_CHECK_EVERY);
           let Some(window) = handle.get_webview_window(WINDOW) else { break };
+
+          // Remember which app the user is in, so AskLaava can say what is in front of them and
+          // hand the keyboard back when it is put away.
+          let now = desktop::foreground_handle();
+          if now != foreground {
+            foreground = now;
+            if let Some(app_window) = desktop::foreground() {
+              *handle.state::<desktop::LastForeground>().0.lock().unwrap() = Some(app_window);
+            }
+          }
 
           let alive = handle.state::<HitRegions>().0.lock().unwrap().at.is_some_and(|at| at.elapsed() < PAGE_SILENCE_LIMIT);
           if alive != shown {
@@ -194,6 +238,23 @@ pub fn run() {
           }
           if !shown {
             continue;
+          }
+
+          // The window is invisible outside AskLaava's own surfaces, so it may hold the keyboard
+          // only while the page wants it (the island is open, or the user is in one of its
+          // controls). Otherwise the keyboard goes back to the app the user was in: after the
+          // island is put away, after a summon that closed it, and after the window is first shown.
+          let wanted = handle.state::<desktop::WantsKeyboard>().0.load(std::sync::atomic::Ordering::Relaxed);
+          if !wanted && desktop::own_window_is_foreground() {
+            let since = *unwanted_since.get_or_insert_with(Instant::now);
+            if since.elapsed() > KEYBOARD_GRACE {
+              if let Some(app_window) = desktop::users_window(&handle.state::<desktop::LastForeground>()) {
+                desktop::give_keyboard_to(app_window);
+              }
+              unwanted_since = None;
+            }
+          } else {
+            unwanted_since = None;
           }
 
           let (Ok(cursor), Ok(origin), Ok(scale)) = (window.cursor_position(), window.outer_position(), window.scale_factor()) else { continue };

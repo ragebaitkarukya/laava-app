@@ -309,12 +309,23 @@ const SCENES = {
     await s.page.waitForFunction(() => window.__lastSlipPadOpTimings, null, { timeout: 90_000 }).catch(() => {});
     await s.wait(2500);
     await shot(s, 'drawing-heart-full-screen', { x: 0, y: 0, ...SIZE });
-    const card = s.page.locator('[aria-label^="SlipPad title bar"]').locator('..');
-    if (await card.count()) {
-      await card.first().screenshot({ path: path.join(OUT, 'screens', 'drawing-heart-card.png'), omitBackground: true });
-      console.log('screen assets/screens/drawing-heart-card.png');
-    }
     await s.done();
+
+    // Each drawing's card alone.
+    for (const [name, ask] of [['heart', 'Draw the human heart'], ['neuron', 'Draw a neuron'], ['nephron', 'Draw a nephron'], ['guard-cells', 'Draw guard cells and the stoma'], ['cell', 'Draw a plant cell']]) {
+      s = await stage({ lesson: drawing(name), lessonEveryMs: 120, reply: 'Here it is, part by part.' }, { transparent: true });
+      await s.wake();
+      await s.tab('Chat');
+      await s.ask(ask);
+      await s.page.waitForFunction(() => window.__lastSlipPadOpTimings, null, { timeout: 90_000 }).catch(() => {});
+      await s.wait(2500);
+      const card = s.page.locator('[aria-label^="SlipPad title bar"]').locator('..');
+      if (await card.count()) {
+        await card.first().screenshot({ path: path.join(OUT, 'screens', `drawing-${name}-card.png`), omitBackground: true });
+        console.log(`screen assets/screens/drawing-${name}-card.png`);
+      }
+      await s.done();
+    }
   },
 };
 

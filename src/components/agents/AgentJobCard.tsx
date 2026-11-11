@@ -1,7 +1,7 @@
 /**
- * One background job, in the conversation where it was asked for: its track
- * (see JobTrack) and, under it, the way to stop it or run it again and the
- * written log of every step. Jobs run unattended, so each step is one click
+ * One background job, in the conversation where it was asked for: its thread
+ * (see JobTrack) and, under it, the way to run it again and the written log
+ * of every step. Jobs run unattended, so each step is one click
  * away, and Stop really stops it.
  */
 
@@ -28,7 +28,7 @@ function Card({ hub, job }: { hub: AgentHub; job: AgentJob }) {
   return (
     <JobTrack hub={hub} job={job}>
       {(canRetry || job.steps.length > 0) && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-0.5">
           {canRetry && (
             <button type="button" className="laava-track-button" onClick={() => hub.retry(job.id)}>
               Try again

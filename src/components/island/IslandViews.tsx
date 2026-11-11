@@ -1,7 +1,7 @@
 /**
  * What the island shows besides the chat and the settings: Home (a greeting
- * and the jobs in hand as tracks), and the notice when a job finishes while
- * the island is closed.
+ * and the jobs in hand as a deck of cards), and the notice when a job finishes
+ * while the island is closed.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -9,13 +9,11 @@ import { X } from 'lucide-react';
 import type { AgentHub, AgentJob } from '../../lib/agents/agent-hub';
 import { getTimePeriodInfo } from '../../lib/greetings';
 import { ActivityIcon, jobActivity } from '../agents/ActivityIcon';
-import { JobTrack } from '../agents/JobTrack';
+import { JobCarousel } from '../agents/JobCarousel';
 import { jobTitle, useAgentJob, useAgentJobs } from '../agents/useAgents';
 
-/** A job that ended this recently still has its track on Home, so its result can be read there. */
+/** A job that ended this recently still has its card on Home, so its result can be read there. */
 export const RECENT_MS = 60_000;
-/** Home grows by one row per job up to this many; more than that scroll inside it. */
-export const HOME_ROWS_MAX = 4;
 
 const endedAt = (job: AgentJob) => job.startedAt + (job.durationMs ?? 0);
 
@@ -46,20 +44,12 @@ export const IslandHome: React.FC<{ hub: AgentHub; userName: string }> = ({ hub,
   // "Good evening, Manas", or just "Good evening" before AskLaava knows a name.
   const greeting = userName.trim() ? getTimePeriodInfo(userName).timeGreeting : getTimePeriodInfo('you').timeGreeting.replace(', you', '');
   return (
-    <div className="flex size-full flex-col px-4 pb-3.5">
-      <div className="pb-3 text-center">
-        <p className="text-[17px] font-semibold tracking-tight">{/[?!.]$/.test(greeting) ? greeting : `${greeting}.`}</p>
-        <p className="mt-0.5 text-[12px] text-[var(--laava-muted)]">{running === 0 ? 'Ask me anything in the chat.' : running === 1 ? '1 job running' : `${running} jobs running`}</p>
+    <div className="flex size-full flex-col pb-3">
+      <div className="text-center">
+        <p className="text-[19px] font-bold tracking-[-0.02em]">{/[?!.]$/.test(greeting) ? greeting : `${greeting}.`}</p>
+        <p className="mt-0.5 text-[12.5px] text-[var(--laava-muted)]">{running === 0 ? 'Ask me anything in the chat.' : running === 1 ? '1 job running' : `${running} jobs running`}</p>
       </div>
-      {jobs.length > 0 && (
-        <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto" role="list" aria-label="Jobs">
-          {jobs.map((job) => (
-            <div key={job.id} role="listitem" className="shrink-0">
-              <JobTrack hub={hub} job={job} compact />
-            </div>
-          ))}
-        </div>
-      )}
+      {jobs.length > 0 && <JobCarousel hub={hub} jobs={jobs} />}
     </div>
   );
 };

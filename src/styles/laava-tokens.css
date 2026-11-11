@@ -1,7 +1,7 @@
 /*
- * AskLaava surface tokens. Black and plain white carry the island; colour
- * comes in pastels: lavender for what you press, and one pastel per job.
- * Soft red means something did not work.
+ * AskLaava surface tokens. Black and plain white carry the island. Colour is
+ * used whole, never as a tint: a warm orange for what you press, and one full
+ * colour per job with dark ink on it. Soft red means something did not work.
  */
 :root {
   /* The island */
@@ -16,9 +16,12 @@
   --laava-muted: #a1a1a8;
   --laava-border: rgb(255 255 255 / 9%);
   --laava-border-strong: rgb(255 255 255 / 17%);
-  /* What you press: lavender, the first of the pastels (see PASTELS in components/agents/useAgents.ts). */
-  --laava-accent: #c7b8ff;
-  --laava-accent-ink: #141414;
+  /* What you press: a warm orange. (Jobs take their colours from JOB_COLOURS in components/agents/useAgents.ts.) */
+  --laava-accent: #ff9a62;
+  --laava-accent-ink: #17130f;
+  /* A job's colour and the ink on it; each job sets its own --job (JobTrack.tsx). */
+  --job: #ffd166;
+  --job-ink: #17130f;
   --laava-status-working: #a8e6c1;
   --laava-status-warning: #ffe89a;
   --laava-status-error: #ff9d9d;
@@ -32,7 +35,7 @@
   --laava-paper: #fcfbf8;
   --laava-ink: #22252d;
   --laava-ink-muted: #727783;
-  --laava-paper-accent: #6957d9;
+  --laava-paper-accent: #d9571f;
   --laava-paper-border: #e8e5df;
   --laava-radius-paper: 14px;
   --laava-shadow-paper: 0 12px 36px rgb(25 25 35 / 14%);
@@ -283,6 +286,10 @@
 .laava-ink .backed {
   fill: var(--ink-back, transparent);
 }
+.laava-ink .glint {
+  stroke-width: 1.1;
+  opacity: 0.7;
+}
 .laava-ink .dashed {
   stroke-dasharray: 1.4 2.6;
   opacity: 0.55;
@@ -408,38 +415,45 @@
 .laava-ink[data-live='true'] .loop-step { animation: laava-loop-step 1.5s ease-in-out infinite; }
 
 /*
- * A job, as a track on the island: small and rounded, a tile with its
- * drawing, its name, the line that says what it is doing, and a trail of what
- * it has done so far. Each job has its own pastel (--job, set on the track):
- * while it runs its tile is filled with it; when it ends the fill fades to a
- * tint and the drawing takes the colour. Red only for what failed.
+ * A job (components/agents/JobTrack.tsx). Each job has its own colour (--job,
+ * set on it) and the colour is used whole: a surface in it (.laava-job-colour)
+ * is a little darker at the top and lighter at the bottom, with dark ink on
+ * it, and the same fine dots the conversation has behind it. Never a tint over
+ * black. Red only for what failed, grey for what was stopped.
  */
+.laava-job-colour {
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--job-ink) 17%, transparent) 1px, transparent 1.4px) 0 0 / 11px 11px,
+    linear-gradient(180deg, color-mix(in oklch, var(--job) 84%, #000) 0%, var(--job) 50%, color-mix(in oklch, var(--job) 70%, #fff) 100%);
+  color: var(--job-ink);
+}
+
+/* In the conversation: a head line, then the bar of what it is doing, or what it reports. */
 .laava-track {
-  --job: #c7b8ff;
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
-  column-gap: 10px;
-  align-items: center;
-  padding: 7px 9px 7px 7px;
-  border: 1px solid color-mix(in srgb, var(--job) 20%, transparent);
-  border-radius: 15px;
-  background: color-mix(in srgb, var(--job) 8%, var(--laava-panel-raised));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   transition:
     opacity 240ms var(--laava-ease-out),
-    transform 340ms var(--laava-ease-out),
-    border-color 200ms var(--laava-ease-out);
+    transform 340ms var(--laava-ease-out);
 }
-.laava-track:hover {
-  border-color: color-mix(in srgb, var(--job) 42%, transparent);
+@starting-style {
+  .laava-track {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
+/* The tile holds the job's drawing. On black it is the job's colour while the job works, and only the drawing keeps the colour after. */
 .laava-track-tile {
-  --ink-back: color-mix(in srgb, var(--job) 22%, var(--laava-panel-raised));
+  --ink-back: var(--laava-panel-raised);
+  position: relative;
   display: grid;
+  flex: none;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--job) 22%, transparent);
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: var(--laava-panel-raised);
   color: var(--job);
   transition:
     background-color 280ms var(--laava-ease-out),
@@ -449,18 +463,14 @@
 .laava-track-tile[data-lit='true'] {
   --ink-back: var(--job);
   background: var(--job);
-  color: #141414;
+  color: var(--job-ink);
 }
-/* Hover is seen many times a day: the tile barely stirs, and only for a real pointer. */
-@media (hover: hover) and (pointer: fine) {
-  .laava-track:hover .laava-track-tile {
-    transform: scale(1.05);
+@starting-style {
+  .laava-track-tile {
+    transform: scale(0.4) rotate(-12deg);
   }
 }
 /* The dots that fly out of a tile when its job is done (moved by GSAP in JobTrack.tsx). */
-.laava-track-tile {
-  position: relative;
-}
 .laava-spark {
   position: absolute;
   top: 50%;
@@ -471,24 +481,32 @@
   border-radius: 50%;
   pointer-events: none;
 }
-.laava-track[data-agent-status='failed'] {
-  --job: var(--laava-status-error);
+/* The job's state, stamped. */
+.laava-stamp {
+  flex: none;
+  padding: 1px 5px;
+  border: 1.2px solid currentColor;
+  border-radius: 5px;
+  color: var(--job);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
 }
-.laava-track[data-agent-status='stopped'] .laava-track-tile {
-  color: var(--laava-muted);
-  background: rgb(255 255 255 / 7%);
+.laava-job-colour .laava-stamp {
+  color: inherit;
 }
-/* A job arrives: the track rises into place and its tile springs up, a touch past its size, as the first drawing starts. */
-@starting-style {
-  .laava-track {
-    opacity: 0;
-    transform: translateY(8px) scale(0.96);
-  }
-  .laava-track-tile {
-    transform: scale(0.4) rotate(-12deg);
-  }
+/* While it works: one bar in the job's colour. */
+.laava-track-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 92%;
+  padding: 9px 9px 9px 13px;
+  border-radius: 6px 16px 16px 16px;
 }
-/* The line under the name: a new one comes up from below as the work changes. */
+/* The line that says what is being done: a new one comes up from below as the work changes. */
 .laava-track-line {
   transition:
     opacity 160ms var(--laava-ease-out),
@@ -500,52 +518,70 @@
     transform: translateY(4px);
   }
 }
+/* What it reports: short messages, each arriving a moment after the one before. */
+.laava-say {
+  max-width: 88%;
+  padding: 7px 12px;
+  border-radius: 16px;
+  background: var(--laava-bubble-assistant);
+  font-size: 13.5px;
+  line-height: 1.45;
+  transition:
+    opacity 220ms var(--laava-ease-out) calc(var(--i, 0) * 380ms),
+    transform 300ms var(--laava-ease-out) calc(var(--i, 0) * 380ms);
+}
+.laava-say:first-child {
+  border-top-left-radius: 6px;
+}
+.laava-track[data-agent-status='failed'] .laava-say:first-child {
+  color: var(--laava-status-error);
+}
+@starting-style {
+  .laava-say {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
 .laava-track-stop {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 8%);
-  color: var(--laava-muted);
-  transition:
-    color 150ms var(--laava-ease-out),
-    background-color 150ms var(--laava-ease-out),
-    transform 150ms var(--laava-ease-out);
-}
-.laava-track-stop:hover {
-  background: var(--job);
-  color: #141414;
+  background: var(--job-ink);
+  color: var(--job);
+  transition: transform 150ms var(--laava-ease-out);
 }
 .laava-track-stop:active {
   transform: scale(0.88);
 }
+@media (hover: hover) and (pointer: fine) {
+  .laava-track-stop:hover {
+    transform: scale(1.1);
+  }
+}
 /* A small rounded button in the job's colour ("Try again"). */
 .laava-track-button {
-  padding: 2px 9px;
+  padding: 3px 11px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--job) 24%, transparent);
-  color: var(--job);
+  background: var(--job);
+  color: var(--job-ink);
   font-size: 11.5px;
   font-weight: 600;
-  transition:
-    background-color 150ms var(--laava-ease-out),
-    transform 150ms var(--laava-ease-out);
-}
-.laava-track-button:hover {
-  background: color-mix(in srgb, var(--job) 38%, transparent);
+  transition: transform 150ms var(--laava-ease-out);
 }
 .laava-track-button:active {
   transform: scale(0.95);
 }
 
-/* The trail: one small mark per step, in the order they happened, joined by a hairline. */
+/* The trail: one small mark per step, in the order they happened, joined by a hairline. It sits on the job's colour. */
 .laava-trail {
   display: flex;
   flex: none;
   align-items: center;
   height: 14px;
-  color: color-mix(in srgb, var(--job) 55%, var(--laava-muted));
+  color: color-mix(in srgb, var(--job-ink) 58%, var(--job));
 }
 .laava-trail li {
   display: flex;
@@ -557,16 +593,16 @@
 .laava-trail li + li::before {
   content: '';
   width: 5px;
-  height: 1px;
+  height: 1.2px;
   margin: 0 2px;
-  background: color-mix(in srgb, var(--job) 35%, transparent);
+  background: color-mix(in srgb, var(--job-ink) 34%, var(--job));
 }
 .laava-trail li[data-status='running'],
 .laava-trail li[data-status='done']:last-child {
-  color: var(--job);
+  color: var(--job-ink);
 }
 .laava-trail li[data-status='failed'] {
-  color: var(--laava-status-error);
+  color: #a8201a;
 }
 .laava-trail .laava-ink {
   stroke-width: 2.1;
@@ -575,6 +611,130 @@
   .laava-trail li {
     opacity: 0;
     transform: scale(0.4);
+  }
+}
+
+/*
+ * On Home: the job as a card in its colour, and the cards as a deck
+ * (components/agents/JobCarousel.tsx). --o is how many places a card is from
+ * the front (negative: asked earlier), --d the same without its sign. The
+ * front card is upright; its neighbours lean out behind it, smaller and in
+ * shade; any further back are out of sight. Only transform and opacity move.
+ */
+.laava-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px 12px;
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 22%),
+    0 10px 28px rgb(0 0 0 / 55%);
+}
+/* On the colour the tile turns round: dark while the job works, with the drawing in the job's colour. */
+.laava-card .laava-track-tile {
+  --ink-back: color-mix(in srgb, var(--job-ink) 14%, var(--job));
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--job-ink) 14%, transparent);
+  color: var(--job-ink);
+}
+.laava-card .laava-track-tile[data-lit='true'] {
+  --ink-back: var(--job-ink);
+  background: var(--job-ink);
+  color: var(--job);
+}
+.laava-card-line {
+  color: color-mix(in srgb, var(--job-ink) 72%, var(--job));
+}
+.laava-deck {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.laava-deck-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 336px;
+  height: 222px;
+  margin: -111px 0 0 -168px;
+  z-index: calc(10 - var(--d));
+  transform: translateX(calc(var(--o) * 150px)) translateY(calc(var(--d) * 6px)) rotate(calc(var(--o) * 5deg)) scale(calc(1 - var(--d) * 0.16));
+  transition:
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms var(--laava-ease-out);
+}
+.laava-deck-card:not([data-front='true']) {
+  cursor: pointer;
+}
+/* Further back than the neighbours: there, but not seen and not in the way. */
+.laava-deck-card[data-near='false'] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* The shade on the cards behind. */
+.laava-deck-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  background: #000;
+  opacity: 0.28;
+  pointer-events: none;
+  transition: opacity 360ms var(--laava-ease-out);
+}
+.laava-deck-card[data-front='true']::after {
+  opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .laava-deck-card:not([data-front='true']):hover::after {
+    opacity: 0.14;
+  }
+}
+/* A job arrives: its card comes up into the deck. */
+@starting-style {
+  .laava-deck-card {
+    opacity: 0;
+    transform: translateY(34px) scale(0.86);
+  }
+}
+.laava-deck-dots {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  gap: 6px;
+  height: 8px;
+}
+.laava-deck-dots button {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--job);
+  opacity: 0.4;
+  transition:
+    opacity 200ms var(--laava-ease-out),
+    width 300ms var(--laava-ease-out);
+}
+/* A dot is small to look at and easy to hit. */
+.laava-deck-dots button::before {
+  content: '';
+  position: absolute;
+  inset: -8px -3px;
+}
+.laava-deck-dots button[aria-current='true'] {
+  width: 20px;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .laava-deck-card,
+  .laava-say {
+    transition-duration: 0ms;
+    transition-delay: 0ms;
   }
 }
 

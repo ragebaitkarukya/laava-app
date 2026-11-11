@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { CLOSE_AFTER_MS, HOME_HEIGHT, homeHeight, islandView, OPEN_AFTER_MS, SHAPES } from '../../src/components/island/Island.tsx';
-import { HOME_ROWS_MAX, homeJobs } from '../../src/components/island/IslandViews.tsx';
+import { homeJobs } from '../../src/components/island/IslandViews.tsx';
 import { jobActivity } from '../../src/components/agents/ActivityIcon.tsx';
-import { jobTitle } from '../../src/components/agents/useAgents.ts';
+import { jobTitle, jobColour, JOB_COLOURS, reportMessages, stillWorkingNote } from '../../src/components/agents/useAgents.ts';
 import type { AgentJob, AgentStep } from '../../src/lib/agents/agent-hub.ts';
 import { GROW, SHRINK, stepSpring } from '../../src/components/island/islandMotion.ts';
 import { DEFAULT_SETTINGS, readSettings } from '../../src/lib/settings.ts';
@@ -29,10 +29,11 @@ describe('which view the island shows', () => {
     expect(islandView({ ...closed, surface: 'expanded', tab: 'chat' })).toBe('chat');
   });
 
-  it('waits for the pointer to rest before opening, and for a second after it leaves before closing', () => {
+  it('waits for the pointer to rest before opening, and a little while after it leaves before closing', () => {
     expect(OPEN_AFTER_MS).toBeGreaterThanOrEqual(200); // passing over the bar must not open it
     expect(OPEN_AFTER_MS).toBeLessThanOrEqual(350);
-    expect(CLOSE_AFTER_MS).toBeGreaterThanOrEqual(800);
+    expect(CLOSE_AFTER_MS).toBeGreaterThanOrEqual(500); // long enough to come back to it
+    expect(CLOSE_AFTER_MS).toBeLessThan(1000);
   });
 });
 
@@ -119,12 +120,15 @@ describe('the jobs Home shows', () => {
     expect(homeJobs([], now)).toEqual([]);
   });
 
-  it('make Home one row taller each, starting from the greeting alone', () => {
+  it('make Home as tall as the chat, however many there are, and the open island keeps one width', () => {
     expect(homeHeight(0)).toBe(HOME_HEIGHT.idle);
-    expect(homeHeight(1)).toBeGreaterThan(HOME_HEIGHT.idle + 44);
-    expect(homeHeight(3) - homeHeight(2)).toBe(homeHeight(2) - homeHeight(1));
-    // The tallest Home still fits the stage the island is cut from.
-    expect(homeHeight(HOME_ROWS_MAX)).toBeLessThanOrEqual(SHAPES.settings.h);
+    expect(homeHeight(1)).toBe(SHAPES.chat.h);
+    expect(homeHeight(5)).toBe(SHAPES.chat.h);
+    expect(SHAPES.home.w).toBe(SHAPES.chat.w);
+    // The proportions asked for: 30% of a 1920 px screen wide, 1.27 times as wide as tall.
+    expect(SHAPES.chat.w / 1920).toBeCloseTo(0.302, 3);
+    expect(SHAPES.chat.w / SHAPES.chat.h).toBeCloseTo(483 / 381, 2);
+    expect(SHAPES.chat.h).toBeLessThanOrEqual(SHAPES.settings.h);
   });
 });
 
@@ -147,5 +151,42 @@ describe("a job's drawing", () => {
     expect(jobActivity(job('done', [step('open', 'done')]))).toBe('done');
     expect(jobActivity(job('failed', [step('close', 'failed')]))).toBe('failed');
     expect(jobActivity(job('stopped', [step('move', 'failed')]))).toBe('stopped');
+  });
+});
+
+describe('how a job reports', () => {
+  const job = (id: number, startedAt: number, durationMs: number | null): AgentJob => ({ id, request: `job ${id}`, status: durationMs === null ? 'running' : 'done', apps: [], steps: [], result: null, startedAt, durationMs }) as AgentJob;
+
+  it('is a few short messages, a line or a sentence each, never one long one', () => {
+    expect(reportMessages('Saved three ideas to Desktop/ideas.txt.\nApocalypse is playing on Spotify.')).toEqual(['Saved three ideas to Desktop/ideas.txt.', 'Apocalypse is playing on Spotify.']);
+    expect(reportMessages('Paused the music. It was “Save Your Tears”.')).toEqual(['Paused the music.', 'It was “Save Your Tears”.']);
+    // A full stop inside a file name or a number is not the end of a sentence.
+    expect(reportMessages('Moved notes.txt and plan v2.1 to Desktop.')).toEqual(['Moved notes.txt and plan v2.1 to Desktop.']);
+    expect(reportMessages('One. Two. Three. Four. Five.')).toEqual(['One.', 'Two.', 'Three. Four. Five.']);
+    expect(reportMessages('')).toEqual([]);
+  });
+
+  it('adds what else was still going when it ended, as a person would, and nothing when it was the only one', () => {
+    const first = job(1, 1000, 5000); // ended at 6000
+    expect(stillWorkingNote(first, [first])).toEqual([]);
+    expect(stillWorkingNote(first, [first, job(2, 2000, null)])).toEqual(['Still working on “Job 2”.']);
+    // One that ended later was still going then; one that ended before, or started after, was not.
+    expect(stillWorkingNote(first, [first, job(2, 2000, 9000), job(3, 3000, null)])).toEqual(['Still working on 2 other jobs.']);
+    expect(stillWorkingNote(first, [first, job(2, 2000, 1000), job(3, 7000, null)])).toEqual([]);
+    expect(stillWorkingNote(job(4, 1000, null), [first])).toEqual([]);
+  });
+
+  it('has its own colour, red when it could not finish, and no purple anywhere', () => {
+    expect(new Set(JOB_COLOURS).size).toBe(JOB_COLOURS.length);
+    expect(jobColour({ id: 1, status: 'running' })).toBe(JOB_COLOURS[0]);
+    expect(jobColour({ id: JOB_COLOURS.length + 2, status: 'done' })).toBe(JOB_COLOURS[1]);
+    expect(jobColour({ id: 1, status: 'failed' })).toBe('var(--laava-status-error)');
+    // Purple and lavender are blue and red together over green (pink has far less blue than red; sky has less red than green).
+    for (const colour of JOB_COLOURS) {
+      const [r, g, b] = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
+      expect(r > g && b > r * 0.85, colour).toBe(false);
+    }
+    const [r, g, b] = [0xc7, 0xb8, 0xff]; // the lavender that was dropped
+    expect(r > g && b > r * 0.85).toBe(true);
   });
 });

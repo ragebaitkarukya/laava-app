@@ -23,7 +23,7 @@ import { AgentHub, type AgentJob } from '../../lib/agents/agent-hub';
 import { agentLine, useAgentJobs } from '../agents/useAgents';
 import { jobActivity } from '../agents/ActivityIcon';
 import { Island, type IslandProps, type IslandTab } from '../island/Island';
-import { HOME_ROWS_MAX, IslandHome, IslandNotice, useHomeJobs } from '../island/IslandViews';
+import { IslandHome, IslandNotice, useHomeJobs } from '../island/IslandViews';
 import { IslandSettings } from '../island/IslandSettings';
 import { settingsStore, useSettings } from '../../lib/settings';
 import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surface';
@@ -121,7 +121,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   // when one finishes while the island is not open, the island shows what it did for a few seconds.
   const [agents] = useState(() => new AgentHub());
   const agentJobs = useAgentJobs(agents);
-  const homeRows = Math.min(useHomeJobs(agents).length, HOME_ROWS_MAX);
+  const homeRows = useHomeJobs(agents).length;
   const [noticeJob, setNoticeJob] = useState<number | null>(null);
   const surfaceNow = useRef(surface);
   surfaceNow.current = surface;

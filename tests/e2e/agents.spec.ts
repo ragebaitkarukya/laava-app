@@ -121,7 +121,7 @@ test('several agents at once each keep their own card', async ({ page }) => {
   const last = await tracks.nth(1).boundingBox();
   expect(last!.y + last!.height).toBeLessThan(island!.y + island!.height);
   await expect(page.locator('[data-layer="home"]').getByRole('textbox')).toHaveCount(0);
-  // Each job has its own pastel.
+  // Each job has its own colour.
   const colours = await tracks.evaluateAll((all) => all.map((el) => getComputedStyle(el).getPropertyValue('--job').trim()));
   expect(new Set(colours).size).toBe(2);
   await page.locator('[data-layer="home"]').getByRole('tab', { name: 'Chat' }).click();

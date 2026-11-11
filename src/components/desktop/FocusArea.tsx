@@ -16,7 +16,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { onFocusKey } from '../../lib/desktop-shell';
 import { areaOf, focusArea, type Area } from '../../lib/focus-area';
 import { playSound } from '../../lib/sounds';
-import { PASTELS } from '../agents/useAgents';
+import { JOB_COLOURS } from '../agents/useAgents';
 
 interface Speck {
   x: number;
@@ -77,7 +77,7 @@ export const FocusArea: React.FC = () => {
   const scatter = (x: number, y: number) => {
     for (let i = 0; i < 2; i++) {
       const a = Math.random() * Math.PI * 2;
-      specks.current.push({ x, y, vx: Math.cos(a), vy: Math.sin(a), born: performance.now(), size: 2 + Math.random() * 3.5, colour: PASTELS[Math.floor(Math.random() * PASTELS.length)] });
+      specks.current.push({ x, y, vx: Math.cos(a), vy: Math.sin(a), born: performance.now(), size: 2 + Math.random() * 3.5, colour: JOB_COLOURS[Math.floor(Math.random() * JOB_COLOURS.length)] });
     }
     if (!frame.current) frame.current = requestAnimationFrame(draw);
   };

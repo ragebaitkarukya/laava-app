@@ -100,7 +100,7 @@ test('a drawing is drawn stroke by stroke when it appears, and stays inside its 
   expect(escaped).toEqual([]);
 });
 
-test('a job that finishes well gets its small burst once; one that fails does not; each job has its own pastel', async ({ page }) => {
+test('a job that finishes well gets its small burst once; one that fails does not; each job has its own colour', async ({ page }) => {
   await page.goto('/?phase=agents');
   const home = page.getByRole('region', { name: 'Home tracks' });
   const done = home.getByRole('status', { name: 'Agent: Write down three ideas and play apocalypse' });
@@ -113,4 +113,64 @@ test('a job that finishes well gets its small burst once; one that fails does no
   await expect(done.locator('.laava-spark')).toHaveCount(0, { timeout: 3000 });
   const colours = await home.getByRole('status').evaluateAll((all) => all.map((el) => getComputedStyle(el).getPropertyValue('--job').trim()));
   expect(new Set(colours).size).toBe(colours.length);
+});
+
+test('Home shows the jobs as a deck: the newest in front, and a card behind comes forward when it is clicked', async ({ page }) => {
+  await page.goto('/?phase=agents');
+  const home = page.getByRole('region', { name: 'Home tracks' });
+  const cards = home.locator('.laava-deck-card');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(2)).toHaveAttribute('data-front', 'true');
+  // The front card is upright and whole; its neighbour leans out behind it; the one further back is out of sight.
+  const lean = (n: number) => cards.nth(n).evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).b);
+  await expect.poll(() => lean(2)).toBe(0);
+  expect(await lean(1)).toBeLessThan(0);
+  await expect(cards.nth(0)).toHaveCSS('opacity', '0');
+  // Only the front card can be stopped.
+  await expect(home.getByRole('button', { name: 'Stop this job' })).toHaveCount(1);
+
+  await home.getByRole('button', { name: /^Show: Put the invoices/ }).click();
+  await expect(cards.nth(0)).toHaveAttribute('data-front', 'true');
+  await cards.nth(1).click({ position: { x: 230, y: 110 } }); // the part of it that shows beside the front card
+  await expect(cards.nth(1)).toHaveAttribute('data-front', 'true');
+  await expect.poll(() => lean(1)).toBe(0);
+
+  // A card is the job's colour, whole (not a tint over black), darker at its top than at its bottom.
+  const card = await cards.nth(1).getByRole('status').evaluate((el) => {
+    let dotted = false;
+    const probe = document.createElement('canvas').getContext('2d')!;
+    const lightness = (colour: string) => {
+      probe.fillStyle = colour;
+      probe.fillRect(0, 0, 1, 1);
+      const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+      return r + g + b;
+    };
+    const image = getComputedStyle(el).backgroundImage;
+    dotted = image.startsWith('radial-gradient');
+    const stops = image.slice(image.indexOf('linear-gradient')).match(/(?:oklch|oklab|rgb|color)\([^()]*(?:\([^()]*\)[^()]*)*\)/g) ?? [];
+    return { dotted, shades: stops.map(lightness) };
+  });
+  expect(card.dotted).toBe(true); // fine dots over the colour
+  const shades = card.shades;
+  expect(shades.length).toBe(3);
+  expect(shades[0]).toBeLessThan(shades[1]);
+  expect(shades[1]).toBeLessThan(shades[2]);
+  expect(shades[0]).toBeGreaterThan(330); // still the colour itself, far from black
+});
+
+test('in the conversation a job reports in short messages, one after another', async ({ page }) => {
+  await page.goto('/?phase=agents');
+  const chat = page.getByRole('region', { name: 'Chat tracks' });
+  const job = chat.getByRole('status', { name: 'Agent: Write down three ideas and play apocalypse' });
+  // While it works: one bar in its colour saying what it is doing.
+  await expect(job.locator('.laava-track-now')).toBeVisible();
+  await expect(job).toHaveAttribute('data-agent-status', 'done', { timeout: 15_000 });
+  const says = job.locator('.laava-say');
+  await expect(says).toHaveText(['Saved three ideas to Desktop/ideas.txt.', '“Apocalypse” by Cigarettes After Sex is playing on Spotify.', /^Still working on /]);
+  await expect(job.locator('.laava-track-now')).toHaveCount(0);
+  // Each arrives after the one before it.
+  const delays = await says.evaluateAll((all) => all.map((el) => parseFloat(getComputedStyle(el).transitionDelay)));
+  expect(delays[0]).toBe(0);
+  expect(delays[1]).toBeGreaterThan(delays[0]);
+  expect(delays[2]).toBeGreaterThan(delays[1]);
 });

@@ -30,17 +30,22 @@ import { IslandMotion, type IslandShape } from './islandMotion';
 export type IslandTab = 'home' | 'chat' | 'settings';
 export type IslandView = 'bead' | 'pill' | 'notice' | IslandTab;
 
-/** Home is short when it only greets, and one row taller for each job it shows (IslandViews caps the rows). */
-export const HOME_HEIGHT = { idle: 122, row: 54 };
-export const homeHeight = (rows: number) => (rows <= 0 ? HOME_HEIGHT.idle : HOME_HEIGHT.idle + 2 + rows * HOME_HEIGHT.row);
+/**
+ * The open island is one width whatever it shows: 30% of a 1920 px screen, and when it holds the chat
+ * or the jobs it is 1.27 times as wide as it is tall (the proportions the owner asked for, 2026-11-12).
+ */
+const OPEN_W = 580;
+/** Home is short when it only greets, and as tall as the chat when it has jobs to show. */
+export const HOME_HEIGHT = { idle: 132, jobs: 458 };
+export const homeHeight = (jobs: number) => (jobs <= 0 ? HOME_HEIGHT.idle : HOME_HEIGHT.jobs);
 
 /** The size of each view. Top corners are always square: the island is part of the screen edge. */
 export const SHAPES: Record<IslandView, IslandShape> = {
   bead: { w: 88, h: 10, r: 5 },
-  pill: { w: 330, h: 40, r: 20 },
-  notice: { w: 420, h: 80, r: 22 },
-  home: { w: 440, h: HOME_HEIGHT.idle, r: 26 },
-  chat: { w: 560, h: 640, r: 28 },
+  pill: { w: 400, h: 40, r: 20 },
+  notice: { w: 460, h: 80, r: 22 },
+  home: { w: OPEN_W, h: HOME_HEIGHT.idle, r: 26 },
+  chat: { w: OPEN_W, h: HOME_HEIGHT.jobs, r: 28 },
   settings: { w: 880, h: 640, r: 28 },
 };
 
@@ -48,7 +53,7 @@ const STAGE = { w: 880, h: 640 };
 /** The pointer must rest on the island this long before it opens, so passing over it does nothing. */
 export const OPEN_AFTER_MS = 260;
 /** After the pointer leaves (and nobody is typing in it), the island stays this long, then closes. */
-export const CLOSE_AFTER_MS = 1000;
+export const CLOSE_AFTER_MS = 700;
 /** Around the bead, the area that counts as "on it": a 10 px bar is too small a target. */
 const BEAD_REACH = { w: 116, h: 16 };
 
@@ -76,7 +81,7 @@ export interface IslandProps {
   status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; glyphs?: readonly IconKind[] };
   /** Something is at work: the bead becomes the pill even when the island was put away. */
   busy: boolean;
-  /** How many jobs Home shows; it is one row taller for each. */
+  /** How many jobs Home shows; with any, it is as tall as the chat. */
   homeRows: number;
   /** A finished job to show, when there is one and the island is not open. */
   notice: React.ReactNode | null;

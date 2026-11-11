@@ -12,7 +12,7 @@ import type { CompleteTurn, ModelTurn } from '../../lib/agents/agent-model';
 import type { ActivityKind, AgentTool } from '../../lib/agents/tools';
 import { ActivityIcon, type IconKind } from './ActivityIcon';
 import { AgentJobCard } from './AgentJobCard';
-import { JobTrack } from './JobTrack';
+import { JobCarousel } from './JobCarousel';
 import { useAgentJobs } from './useAgents';
 
 const KINDS: readonly ActivityKind[] = ['app', 'close', 'search', 'look', 'read', 'write', 'folder', 'move', 'copy', 'bin', 'open', 'web', 'video', 'music', 'mail'];
@@ -63,9 +63,9 @@ const pretendTools: AgentTool[] = KINDS.map((kind) => ({
 
 /** What each pretend job does, by its request. */
 export const PREVIEW_JOBS: Record<string, { steps: (ActivityKind | `${ActivityKind}!`)[]; result: string }> = {
-  'Put the invoices in my downloads into a new folder': { steps: ['search', 'look', 'folder', 'move', 'open'], result: 'Moved 4 invoices from Downloads into Desktop/Invoices and opened the folder.' },
-  'Write down three ideas and play apocalypse': { steps: ['write', 'music'], result: 'Saved three ideas to Desktop/ideas.txt and started “Apocalypse” by Cigarettes After Sex on Spotify.' },
-  'Delete old-notes.txt and close notepad': { steps: ['bin', 'close!'], result: 'Moved old-notes.txt to the Recycle Bin, but Notepad is still open: it is asking about unsaved work.' },
+  'Put the invoices in my downloads into a new folder': { steps: ['search', 'look', 'folder', 'move', 'open'], result: 'Moved 4 invoices into a new folder.\nIt is Desktop/Invoices, and I left it open for you.' },
+  'Write down three ideas and play apocalypse': { steps: ['write', 'music'], result: 'Saved three ideas to Desktop/ideas.txt.\n“Apocalypse” by Cigarettes After Sex is playing on Spotify.' },
+  'Delete old-notes.txt and close notepad': { steps: ['bin', 'close!'], result: 'Notepad is still open: it is asking about unsaved work.\nold-notes.txt is in the Recycle Bin.' },
 };
 
 /** A model that walks a job through its steps, one tool call per turn. */
@@ -90,7 +90,7 @@ function Sheet({ title, kinds, lit }: { title: string; kinds: readonly IconKind[
       <div className="flex flex-wrap gap-3">
         {kinds.map((kind) => (
           <figure key={kind} className="flex w-[52px] flex-col items-center gap-1.5" data-drawing={kind}>
-            <div className="laava-track-tile" data-lit={lit}>
+            <div className="laava-track-tile" data-lit={lit} style={{ width: 40, height: 40, borderRadius: 13 }}>
               <ActivityIcon kind={kind} live={lit} />
             </div>
             <figcaption className="text-[10px] text-[var(--laava-muted)]">{kind}</figcaption>
@@ -125,11 +125,9 @@ export const AgentsPreview: React.FC = () => {
         <Sheet title="The same drawings, still" kinds={KINDS} lit={false} />
         <div className="grid grid-cols-2 gap-8">
           <section className="flex flex-col gap-2" aria-label="Home tracks">
-            <h2 className="text-[12px] text-[var(--laava-muted)]">On Home (480 px wide)</h2>
-            <div className="flex w-[480px] flex-col gap-2">
-              {jobs.slice(-3).map((job) => (
-                <JobTrack key={job.id} hub={hub} job={job} compact />
-              ))}
+            <h2 className="text-[12px] text-[var(--laava-muted)]">On Home (580 px wide)</h2>
+            <div className="flex h-[330px] w-[580px] overflow-hidden rounded-[26px] bg-black">
+              <JobCarousel hub={hub} jobs={jobs.slice(-3)} />
             </div>
           </section>
           <section className="flex flex-col gap-2" aria-label="Chat tracks">

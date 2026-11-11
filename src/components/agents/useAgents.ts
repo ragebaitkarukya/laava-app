@@ -18,9 +18,29 @@ export function jobTitle(job: AgentJob): string {
   return title.length > 52 ? `${title.slice(0, 51).trimEnd()}…` : title;
 }
 
-/** Each job has its own pastel, taken in turn: its tile, the tint of its track, its trail. (Lavender, mint, peach, sky, pink, butter.) */
-export const PASTELS = ['#c7b8ff', '#a8e6c1', '#ffcfa8', '#a8d8ff', '#ffb8d2', '#ffe89a'] as const;
-export const jobPastel = (jobId: number) => PASTELS[(jobId - 1) % PASTELS.length];
+/** Each job has its own colour, taken in turn, used at full strength with dark ink on it. (Sun, pink, green, sky, peach, cream.) */
+export const JOB_COLOURS = ['#ffd166', '#ff9db5', '#8fdba9', '#8fc7ff', '#ffab7a', '#f3e7cb'] as const;
+/** A job's colour: its own while it works and when it ends well, red when it could not finish, grey when it was stopped. */
+export const jobColour = (job: Pick<AgentJob, 'id' | 'status'>) =>
+  job.status === 'failed' ? 'var(--laava-status-error)' : job.status === 'stopped' ? '#c9c9cf' : JOB_COLOURS[(job.id - 1) % JOB_COLOURS.length];
+
+/** An agent's report as the short messages it is shown as: a line or a sentence each, three at most (the rest stay with the third). */
+export function reportMessages(result: string): string[] {
+  const parts = result
+    .split(/\n+|(?<=[.!?])\s+(?=[A-Z\u201c"'(])/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length <= 3 ? parts : [...parts.slice(0, 2), parts.slice(2).join(' ')];
+}
+
+/** What a person would add after reporting: the other jobs that were still going when this one ended. Nothing when there were none. */
+export function stillWorkingNote(job: AgentJob, jobs: readonly AgentJob[]): string[] {
+  if (job.durationMs === null) return [];
+  const ended = job.startedAt + job.durationMs;
+  const others = jobs.filter((other) => other.id !== job.id && other.startedAt < ended && (other.durationMs === null || other.startedAt + other.durationMs > ended));
+  if (others.length === 0) return [];
+  return [others.length === 1 ? `Still working on \u201c${jobTitle(others[0])}\u201d.` : `Still working on ${others.length} other jobs.`];
+}
 
 /** A job's state in a word. */
 export const STATUS_WORD: Record<AgentJob['status'], string> = { running: 'Working', done: 'Done', failed: "Couldn't finish", stopped: 'Stopped' };

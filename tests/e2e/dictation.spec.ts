@@ -49,7 +49,8 @@ test('what is said lands in the field as what was meant, and is not sent', async
   await expect(mic).toHaveAttribute('data-dictation', 'listening');
   await expect(page.getByText("Listening. I'll stop when you pause, or press stop.")).toBeVisible();
   // The ring around the button follows the microphone: with the stand-in tone playing it is wider than at rest.
-  await expect.poll(() => mic.evaluate((el) => parseInt(getComputedStyle(el).boxShadow.match(/(\d+)px$/)?.[1] ?? '0', 10)), { timeout: 4000 }).toBeGreaterThan(3);
+  // (Read from the width the app asked for, and often: the tone comes and goes, and the ring eases between widths.)
+  await expect.poll(() => mic.evaluate((el: HTMLElement) => parseInt(el.style.boxShadow.match(/(\d+)px\s*$/)?.[1] ?? el.style.boxShadow.match(/ (\d+)px /)?.[1] ?? '0', 10)), { timeout: 4000, intervals: [40] }).toBeGreaterThan(3);
   await page.waitForTimeout(700);
   await page.getByRole('button', { name: 'Stop dictation' }).click();
 

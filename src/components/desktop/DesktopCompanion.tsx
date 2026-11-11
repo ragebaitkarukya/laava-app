@@ -21,7 +21,6 @@ import { LessonController } from '../../lib/lesson-controller';
 import { useLesson } from '../notepad/useLesson';
 import { AgentHub, type AgentJob } from '../../lib/agents/agent-hub';
 import { agentLine, useAgentJobs } from '../agents/useAgents';
-import { jobActivity } from '../agents/ActivityIcon';
 import { Island, type IslandProps, type IslandTab } from '../island/Island';
 import { IslandHome, IslandNotice, useHomeJobs } from '../island/IslandViews';
 import { IslandSettings } from '../island/IslandSettings';
@@ -251,17 +250,17 @@ function islandStatus(
   if (conversation === 'thinking') return { label: 'Thinking…', tone: 'working' };
   if (conversation === 'streaming') return { label: 'Replying…', tone: 'working' };
   const working = agentJobs.filter((job) => job.status === 'running');
-  // Agents at work show as their own drawings on the status line, three at most.
-  if (working.length > 1) return { label: `${working.length} jobs running`, tone: 'working', glyphs: working.slice(-3).map(jobActivity) };
-  if (working.length === 1) return { label: agentLine(working[0]).text, tone: 'working', glyphs: [jobActivity(working[0])] };
+  // Agents at work: how many (a number on the left), and for one alone, what it is doing.
+  if (working.length > 1) return { label: 'jobs working', tone: 'working', count: working.length };
+  if (working.length === 1) return { label: agentLine(working[0]).text, tone: 'working', count: 1 };
   if (lessonStatus === 'running') return { label: 'Starting a sketch…', tone: 'working' };
   if (lessonStatus === 'drawing') return { label: `Sketching${lessonTitle ? `: ${lessonTitle}` : '…'}`, tone: 'working' };
   if (conversation === 'error') return { label: 'Reply failed. Open to see why.', tone: 'error' };
   if (lessonStatus === 'failed') return { label: "Couldn't sketch that", tone: 'error' };
   // The newest agent's outcome stays on the capsule until something newer replaces it.
   const lastAgent = agentJobs[agentJobs.length - 1];
-  if (lastAgent?.status === 'failed') return { label: "A job couldn't finish", tone: 'error', glyphs: ['failed'] };
-  if (lastAgent?.status === 'done') return { label: lastAgent.result ?? 'Job finished', tone: 'done', glyphs: ['done'] };
+  if (lastAgent?.status === 'failed') return { label: "A job couldn't finish", tone: 'error', glyph: 'failed' };
+  if (lastAgent?.status === 'done') return { label: lastAgent.result ?? 'Job finished', tone: 'done', glyph: 'done' };
   if (lessonStatus === 'done') return { label: `Sketch ready${lessonTitle ? `: ${lessonTitle}` : ''}`, tone: 'done' };
   return { label: `Ask ${name}`, tone: 'idle' };
 }

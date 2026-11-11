@@ -1,14 +1,15 @@
 /*
- * AskLaava surface tokens. Black and plain white carry the island. Colour is
- * used whole, never as a tint: a warm orange for what you press, and one full
- * colour per job with dark ink on it. Soft red means something did not work.
+ * AskLaava surface tokens. Black and plain white carry the island: what you
+ * press and what you type in is white. Colour belongs to the jobs: one pastel
+ * each, used whole (never as a tint), with dark ink on it. Soft red means
+ * something did not work.
  */
 :root {
   /* The island */
-  --laava-panel: #0e0e0e;
-  --laava-panel-raised: #1a1a1b;
-  --laava-chip: #1f1f21;
-  --laava-bubble-assistant: #202022;
+  --laava-panel: #171718;
+  --laava-panel-raised: #242426;
+  --laava-chip: #29292c;
+  --laava-bubble-assistant: #2b2b2e;
   --laava-bubble-user: #f4f4f6;
   --laava-bubble-user-top: #ffffff;
   --laava-bubble-user-ink: #111111;
@@ -16,16 +17,19 @@
   --laava-muted: #a1a1a8;
   --laava-border: rgb(255 255 255 / 9%);
   --laava-border-strong: rgb(255 255 255 / 17%);
-  /* What you press: a warm orange. (Jobs take their colours from JOB_COLOURS in components/agents/useAgents.ts.) */
-  --laava-accent: #ff9a62;
-  --laava-accent-ink: #17130f;
+  /* What you press is plain white. (Jobs take their colours from JOB_COLOURS in components/agents/useAgents.ts.) */
+  --laava-accent: #ffffff;
+  --laava-accent-ink: #111111;
+  /* The field you type in is white too, with dark ink. */
+  --laava-field-ink: #111111;
+  --laava-field-muted: #8b8b92;
   /* A job's colour and the ink on it; each job sets its own --job (JobTrack.tsx). */
-  --job: #ffd166;
+  --job: #faedcb;
   --job-ink: #17130f;
   --laava-status-working: #a8e6c1;
   --laava-status-warning: #ffe89a;
   --laava-status-error: #ff9d9d;
-  --laava-dots: rgb(255 255 255 / 4.5%);
+  --laava-dots: rgb(255 255 255 / 10%);
   --laava-focus: #ffffff;
   --laava-radius-panel: 20px;
   --laava-radius-card: 14px;
@@ -35,7 +39,7 @@
   --laava-paper: #fcfbf8;
   --laava-ink: #22252d;
   --laava-ink-muted: #727783;
-  --laava-paper-accent: #d9571f;
+  --laava-paper-accent: #22252d;
   --laava-paper-border: #e8e5df;
   --laava-radius-paper: 14px;
   --laava-shadow-paper: 0 12px 36px rgb(25 25 35 / 14%);
@@ -170,7 +174,7 @@
 .laava-island-surface {
   position: absolute;
   top: 0;
-  background: linear-gradient(to bottom, #000 0, #000 34px, var(--laava-panel) 120px);
+  background: linear-gradient(to bottom, #000 0, #000 44px, var(--laava-panel) 230px);
   clip-path: inset(0 396px 630px 396px round 0 0 5px 5px);
   will-change: clip-path;
   contain: layout style;
@@ -181,20 +185,21 @@
 }
 
 /*
- * While the island is open it casts a soft shadow on what is behind it: around
- * the island only, never across the screen. (A band of shade over the whole
+ * While the island is open the screen around it goes dark, deepest at the
+ * island and fading out well before the screen's sides and its lower half:
+ * around the island only, never across the screen. (A band of shade over the whole
  * top of the screen made a video playing underneath look dimmed and blurred.)
  */
 .laava-island-shade {
   position: fixed;
   top: 0;
   left: 50%;
-  width: 1180px;
-  height: 250px;
-  margin-left: -590px;
+  width: 1700px;
+  height: 780px;
+  margin-left: -850px;
   z-index: 39;
   pointer-events: none;
-  background: radial-gradient(ellipse 50% 100% at 50% 0, rgb(0 0 0 / 34%), rgb(0 0 0 / 12%) 55%, transparent 72%);
+  background: radial-gradient(ellipse 50% 100% at 50% 0, rgb(0 0 0 / 82%), rgb(0 0 0 / 58%) 40%, rgb(0 0 0 / 24%) 62%, transparent 82%);
   opacity: 0;
   transition: opacity 260ms var(--laava-ease-out);
 }
@@ -203,14 +208,72 @@
   transition-duration: 420ms;
 }
 
-/* The field you type in, and its send button, wherever they appear. */
+/* The field you type in, wherever it appears: white, with dark ink, standing a little off the island. */
 .laava-field {
-  background: var(--laava-panel-raised);
-  border: 1px solid var(--laava-border-strong);
-  transition: border-color 150ms var(--laava-ease-out);
+  background: #fff;
+  color: var(--laava-field-ink);
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 10%),
+    0 6px 16px rgb(0 0 0 / 55%);
+  transition: box-shadow 150ms var(--laava-ease-out);
 }
 .laava-field:focus-within {
-  border-color: var(--laava-muted);
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 10%),
+    0 0 0 3px rgb(255 255 255 / 22%),
+    0 6px 16px rgb(0 0 0 / 55%);
+}
+/* A round button that stands off the island (the microphone), and one that gives when pressed. */
+.laava-raised {
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 14%),
+    0 6px 16px rgb(0 0 0 / 55%);
+}
+.laava-press {
+  transition:
+    opacity 150ms var(--laava-ease-out),
+    transform 150ms var(--laava-ease-out);
+}
+.laava-press:active {
+  transform: scale(0.9);
+}
+/* The conversation's top goes into the dark under the island's bar: messages fade out there as they scroll up. */
+.laava-chat-scroll {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 30px);
+}
+/*
+ * Three dots rising one after another (components/chat/TypingDots.tsx): something is being worked out.
+ * A loop that never changes, so it is a CSS animation: it stays smooth while the page is busy.
+ */
+.laava-typing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 14px;
+}
+.laava-typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  animation: laava-typing 1.15s ease-in-out infinite;
+}
+.laava-typing i:nth-child(2) { animation-delay: 150ms; }
+.laava-typing i:nth-child(3) { animation-delay: 300ms; }
+.laava-typing[data-pastel='true'] i:nth-child(1) { background: #faedcb; }
+.laava-typing[data-pastel='true'] i:nth-child(2) { background: #c9e4de; }
+.laava-typing[data-pastel='true'] i:nth-child(3) { background: #c6def1; }
+@keyframes laava-typing {
+  0%, 55%, 100% { transform: translateY(0); opacity: 0.35; }
+  28% { transform: translateY(-4px); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .laava-typing i {
+    animation: none;
+    opacity: 0.7;
+  }
 }
 .laava-send {
   background: var(--laava-accent);
@@ -415,24 +478,29 @@
 .laava-ink[data-live='true'] .loop-step { animation: laava-loop-step 1.5s ease-in-out infinite; }
 
 /*
- * A job (components/agents/JobTrack.tsx). Each job has its own colour (--job,
+ * A job (components/agents/JobTrack.tsx). Each job has its own pastel (--job,
  * set on it) and the colour is used whole: a surface in it (.laava-job-colour)
- * is a little darker at the top and lighter at the bottom, with dark ink on
- * it, and the same fine dots the conversation has behind it. Never a tint over
+ * is paper in that colour, a shade deeper at the top than at the bottom, with
+ * fine dots and dark ink on it, and it stands off the island like a slab: a
+ * light top edge, a darker edge under it, a deep shadow. Never a tint over
  * black. Red only for what failed, grey for what was stopped.
  */
 .laava-job-colour {
   background:
-    radial-gradient(circle, color-mix(in srgb, var(--job-ink) 17%, transparent) 1px, transparent 1.4px) 0 0 / 11px 11px,
-    linear-gradient(180deg, color-mix(in oklch, var(--job) 84%, #000) 0%, var(--job) 50%, color-mix(in oklch, var(--job) 70%, #fff) 100%);
+    radial-gradient(circle, color-mix(in srgb, var(--job-ink) 15%, transparent) 1px, transparent 1.4px) 0 0 / 11px 11px,
+    linear-gradient(180deg, color-mix(in oklch, var(--job) 90%, #000) 0%, var(--job) 46%, color-mix(in oklch, var(--job) 72%, #fff) 100%);
   color: var(--job-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 75%),
+    0 3px 0 color-mix(in oklch, var(--job) 64%, #000),
+    0 14px 30px rgb(0 0 0 / 60%);
 }
 
-/* In the conversation: a head line, then the bar of what it is doing, or what it reports. */
+/* In the conversation: a head line, then the card of what it is doing, or what it reports. */
 .laava-track {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
   transition:
     opacity 240ms var(--laava-ease-out),
     transform 340ms var(--laava-ease-out);
@@ -464,6 +532,9 @@
   --ink-back: var(--job);
   background: var(--job);
   color: var(--job-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 70%),
+    0 2px 0 color-mix(in oklch, var(--job) 64%, #000);
 }
 @starting-style {
   .laava-track-tile {
@@ -481,7 +552,7 @@
   border-radius: 50%;
   pointer-events: none;
 }
-/* The job's state, stamped. */
+/* The job's state, stamped: a new state lands like a stamp (once per change; a job changes state once or twice in its life). */
 .laava-stamp {
   flex: none;
   padding: 1px 5px;
@@ -493,18 +564,28 @@
   line-height: 12px;
   letter-spacing: 0.09em;
   text-transform: uppercase;
+  transition:
+    opacity 140ms var(--laava-ease-out),
+    transform 260ms cubic-bezier(0.3, 1.45, 0.6, 1);
+}
+@starting-style {
+  .laava-stamp {
+    opacity: 0;
+    transform: scale(1.5) rotate(-7deg);
+  }
 }
 .laava-job-colour .laava-stamp {
   color: inherit;
 }
-/* While it works: one bar in the job's colour. */
+/* While it works: one small card in the job's colour. */
 .laava-track-now {
   display: flex;
   align-items: center;
   gap: 10px;
   max-width: 92%;
+  margin-bottom: 3px;
   padding: 9px 9px 9px 13px;
-  border-radius: 6px 16px 16px 16px;
+  border-radius: 6px 15px 15px 15px;
 }
 /* The line that says what is being done: a new one comes up from below as the work changes. */
 .laava-track-line {
@@ -524,6 +605,9 @@
   padding: 7px 12px;
   border-radius: 16px;
   background: var(--laava-bubble-assistant);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 7%),
+    0 4px 12px rgb(0 0 0 / 35%);
   font-size: 13.5px;
   line-height: 1.45;
   transition:
@@ -551,6 +635,7 @@
   border-radius: 999px;
   background: var(--job-ink);
   color: var(--job);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 30%);
   transition: transform 150ms var(--laava-ease-out);
 }
 .laava-track-stop:active {
@@ -567,12 +652,15 @@
   border-radius: 999px;
   background: var(--job);
   color: var(--job-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 70%),
+    0 2px 0 color-mix(in oklch, var(--job) 64%, #000);
   font-size: 11.5px;
   font-weight: 600;
   transition: transform 150ms var(--laava-ease-out);
 }
 .laava-track-button:active {
-  transform: scale(0.95);
+  transform: translateY(2px) scale(0.97);
 }
 
 /* The trail: one small mark per step, in the order they happened, joined by a hairline. It sits on the job's colour. */
@@ -615,11 +703,12 @@
 }
 
 /*
- * On Home: the job as a card in its colour, and the cards as a deck
- * (components/agents/JobCarousel.tsx). --o is how many places a card is from
- * the front (negative: asked earlier), --d the same without its sign. The
- * front card is upright; its neighbours lean out behind it, smaller and in
- * shade; any further back are out of sight. Only transform and opacity move.
+ * On Home: the job as a card made like the notepad's (a head strip, then the
+ * sheet), and the cards as a deck (components/agents/JobCarousel.tsx). --o is
+ * how many places a card is from the front (negative: asked earlier), --d the
+ * same without its sign. The front card is upright; its neighbours lean out
+ * behind it, smaller and sunk into the dark; any further back are out of
+ * sight. Only transform and opacity move.
  */
 .laava-card {
   position: relative;
@@ -627,25 +716,37 @@
   flex-direction: column;
   width: 100%;
   height: 100%;
-  padding: 14px 16px 12px;
-  border-radius: 22px;
+  overflow: hidden;
+  border-radius: 18px;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 22%),
-    0 10px 28px rgb(0 0 0 / 55%);
+    inset 0 1px 0 rgb(255 255 255 / 75%),
+    0 4px 0 color-mix(in oklch, var(--job) 64%, #000),
+    0 26px 50px rgb(0 0 0 / 85%);
+}
+/* The head strip: the drawing on the left, the state in the middle, the way to stop it on the right. */
+.laava-card-head {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 7px;
+  border-bottom: 1px solid color-mix(in srgb, var(--job-ink) 14%, transparent);
+  background: color-mix(in srgb, var(--job-ink) 6%, transparent);
 }
 /* On the colour the tile turns round: dark while the job works, with the drawing in the job's colour. */
 .laava-card .laava-track-tile {
-  --ink-back: color-mix(in srgb, var(--job-ink) 14%, var(--job));
-  width: 40px;
-  height: 40px;
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--job-ink) 14%, transparent);
+  --ink-back: color-mix(in srgb, var(--job-ink) 12%, var(--job));
+  background: color-mix(in srgb, var(--job-ink) 12%, transparent);
   color: var(--job-ink);
+  box-shadow: none;
 }
 .laava-card .laava-track-tile[data-lit='true'] {
   --ink-back: var(--job-ink);
   background: var(--job-ink);
   color: var(--job);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 30%);
 }
 .laava-card-line {
   color: color-mix(in srgb, var(--job-ink) 72%, var(--job));
@@ -655,15 +756,34 @@
   flex: 1;
   min-height: 0;
 }
+/* The dark the deck sits in: the cards behind sink into it at the island's sides. */
+.laava-deck::before,
+.laava-deck::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 9;
+  width: 110px;
+  pointer-events: none;
+}
+.laava-deck::before {
+  left: 0;
+  background: linear-gradient(90deg, #000 8%, transparent);
+}
+.laava-deck::after {
+  right: 0;
+  background: linear-gradient(270deg, #000 8%, transparent);
+}
 .laava-deck-card {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 336px;
-  height: 222px;
-  margin: -111px 0 0 -168px;
+  width: 360px;
+  height: 236px;
+  margin: -120px 0 0 -180px;
   z-index: calc(10 - var(--d));
-  transform: translateX(calc(var(--o) * 150px)) translateY(calc(var(--d) * 6px)) rotate(calc(var(--o) * 5deg)) scale(calc(1 - var(--d) * 0.16));
+  transform: translateX(calc(var(--o) * 158px)) translateY(calc(var(--d) * 6px)) rotate(calc(var(--o) * 5deg)) scale(calc(1 - var(--d) * 0.16));
   transition:
     transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 260ms var(--laava-ease-out);
@@ -681,9 +801,9 @@
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 22px;
+  border-radius: 18px;
   background: #000;
-  opacity: 0.28;
+  opacity: 0.34;
   pointer-events: none;
   transition: opacity 360ms var(--laava-ease-out);
 }
@@ -692,7 +812,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .laava-deck-card:not([data-front='true']):hover::after {
-    opacity: 0.14;
+    opacity: 0.16;
   }
 }
 /* A job arrives: its card comes up into the deck. */
@@ -732,13 +852,35 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .laava-deck-card,
-  .laava-say {
+  .laava-say,
+  .laava-stamp {
     transition-duration: 0ms;
     transition-delay: 0ms;
   }
 }
 
-/* The status line of the closed island: the drawings of the jobs at work, side by side. */
+/* The status line of the closed island: how many jobs are at work, as a number that lands when it changes. */
+.laava-pill-count {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: #111;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: transform 260ms cubic-bezier(0.3, 1.45, 0.6, 1);
+}
+@starting-style {
+  .laava-pill-count {
+    transform: scale(0.6);
+  }
+}
+/* ...and the drawing of how the last job ended. */
 .laava-pill-glyphs {
   display: flex;
   flex: none;

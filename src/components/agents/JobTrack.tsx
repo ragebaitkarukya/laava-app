@@ -14,6 +14,7 @@ import React, { useRef } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import type { AgentHub, AgentJob, AgentStep } from '../../lib/agents/agent-hub';
+import { TypingDots } from '../chat/TypingDots';
 import { ActivityIcon, jobActivity, type IconKind } from './ActivityIcon';
 import { agentLine, jobColour, jobTitle, JOB_COLOURS, reportMessages, STATUS_WORD, stillWorkingNote, useJobTime } from './useAgents';
 
@@ -29,11 +30,10 @@ const TRAIL_MARKS = 7;
 /** A step keeps the drawing of its work whether it went well or not (a failed one is red), so the trail shows what failed. */
 export const stepMark = (step: AgentStep): IconKind => step.kind ?? 'failed';
 
-/** What the job has done so far, one small mark per step, ending with what it is doing or how it ended. */
+/** What the job has done so far, one small mark per step, ending with how it ended. (The pause between steps has no mark of its own: the tile shows it.) */
 function Trail({ job }: { job: AgentJob }) {
   const running = job.status === 'running';
   const steps = job.steps.slice(-TRAIL_MARKS);
-  const betweenSteps = running && job.steps.every((step) => step.status !== 'running');
   return (
     <ol className="laava-trail" aria-label="Steps so far">
       {steps.map((step) => (
@@ -42,11 +42,6 @@ function Trail({ job }: { job: AgentJob }) {
           <span className="laava-visually-hidden">{step.label}</span>
         </li>
       ))}
-      {betweenSteps && (
-        <li data-status="running" title="Working out the next step">
-          <ActivityIcon kind="think" size={13} drawn={false} live />
-        </li>
-      )}
       {!running && (
         <li data-status={job.status === 'failed' ? 'failed' : 'done'} title={STATUS_WORD[job.status]}>
           <ActivityIcon kind={jobActivity(job)} size={13} />
@@ -132,7 +127,9 @@ export const JobTrack: React.FC<JobTrackProps> = ({ hub, job, children }) => {
         <p className="min-w-0 truncate text-[13px] font-semibold" title={job.request}>
           {jobTitle(job)}
         </p>
-        <span className="laava-stamp">{STATUS_WORD[job.status]}</span>
+        <span key={job.status} className="laava-stamp">
+          {STATUS_WORD[job.status]}
+        </span>
         <span className="shrink-0 text-[11px] tabular-nums text-[var(--laava-muted)]" aria-label={running ? `Running for ${time}` : `Took ${time}`}>
           {time}
         </span>
@@ -143,7 +140,7 @@ export const JobTrack: React.FC<JobTrackProps> = ({ hub, job, children }) => {
           <p key={line.key} className="laava-track-line min-w-0 flex-1 truncate text-[13px] font-medium" title={line.text}>
             {line.text}
           </p>
-          <Trail job={job} />
+          <TypingDots />
           <StopButton hub={hub} job={job} />
         </div>
       ) : (
@@ -160,7 +157,11 @@ export const JobTrack: React.FC<JobTrackProps> = ({ hub, job, children }) => {
   );
 };
 
-/** A job on Home: a card in its full colour. Only the card in front moves its drawing and can be stopped. */
+/**
+ * A job on Home: a card made like the notepad's. A head strip (its drawing, its state, the way to stop it),
+ * then the sheet: the job's name large, what it is doing, and its trail. Only the card in front moves its
+ * drawing and can be stopped.
+ */
 export const JobCard: React.FC<{ hub: AgentHub; job: AgentJob; front?: boolean }> = ({ hub, job, front = true }) => {
   const time = useJobTime(job);
   const running = job.status === 'running';
@@ -168,24 +169,29 @@ export const JobCard: React.FC<{ hub: AgentHub; job: AgentJob; front?: boolean }
   const tileRef = useDoneBurst(job);
   return (
     <article {...jobProps(job)} className="laava-job-colour laava-card">
-      <div className="flex items-center justify-between">
+      <header className="laava-card-head">
         <div ref={tileRef} className="laava-track-tile" data-lit={running}>
-          <ActivityIcon kind={jobActivity(job)} live={running && front} size={24} />
+          <ActivityIcon kind={jobActivity(job)} live={running && front} size={17} />
         </div>
-        <span className="flex items-center gap-1.5 text-[11px] font-medium tabular-nums" aria-label={running ? `Running for ${time}` : `${STATUS_WORD[job.status]}, took ${time}`}>
-          <span className="laava-stamp">{STATUS_WORD[job.status]}</span>
+        <span className="pointer-events-none absolute inset-x-12 flex items-center justify-center gap-1.5 text-[11px] font-medium tabular-nums" aria-label={running ? `Running for ${time}` : `${STATUS_WORD[job.status]}, took ${time}`}>
+          <span key={job.status} className="laava-stamp">
+            {STATUS_WORD[job.status]}
+          </span>
           {time}
         </span>
-      </div>
-      <p className="mt-3 line-clamp-2 text-[20px] font-bold leading-[1.12] tracking-[-0.02em]" title={job.request}>
-        {jobTitle(job)}
-      </p>
-      <p key={line.key} className="laava-track-line laava-card-line mt-1.5 line-clamp-2 text-[12.5px] font-medium leading-[1.38]" title={line.text}>
-        {line.text}
-      </p>
-      <div className="mt-auto flex h-[26px] items-center justify-between gap-2">
-        <Trail job={job} />
         {running && front && <StopButton hub={hub} job={job} />}
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 pt-3">
+        <p className="line-clamp-2 text-[20px] font-bold leading-[1.14] tracking-[-0.02em]" title={job.request}>
+          {jobTitle(job)}
+        </p>
+        <p key={line.key} className="laava-track-line laava-card-line mt-1.5 line-clamp-2 text-[12.5px] font-medium leading-[1.38]" title={line.text}>
+          {line.text}
+        </p>
+        <div className="mt-auto flex h-5 items-center justify-between gap-2">
+          <Trail job={job} />
+          {running && <TypingDots />}
+        </div>
       </div>
     </article>
   );

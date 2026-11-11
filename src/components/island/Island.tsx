@@ -26,24 +26,26 @@ import { reportHitRegionsNow } from '../../lib/desktop-shell';
 import { useSettings } from '../../lib/settings';
 import { ActivityIcon, type IconKind } from '../agents/ActivityIcon';
 import { IslandMotion, type IslandShape } from './islandMotion';
+import { TypingDots } from '../chat/TypingDots';
 
 export type IslandTab = 'home' | 'chat' | 'settings';
 export type IslandView = 'bead' | 'pill' | 'notice' | IslandTab;
 
 /**
- * The open island is one width whatever it shows: 30% of a 1920 px screen, and when it holds the chat
- * or the jobs it is 1.27 times as wide as it is tall (the proportions the owner asked for, 2026-11-12).
+ * The open island is one width whatever it shows: about a third of a 1920 px screen, and when it holds
+ * the chat or the jobs it is 1.27 times as wide as it is tall (the proportions the owner asked for,
+ * 2026-11-12; made a little larger the same day).
  */
-const OPEN_W = 580;
+const OPEN_W = 620;
 /** Home is short when it only greets, and as tall as the chat when it has jobs to show. */
-export const HOME_HEIGHT = { idle: 132, jobs: 458 };
+export const HOME_HEIGHT = { idle: 140, jobs: 490 };
 export const homeHeight = (jobs: number) => (jobs <= 0 ? HOME_HEIGHT.idle : HOME_HEIGHT.jobs);
 
 /** The size of each view. Top corners are always square: the island is part of the screen edge. */
 export const SHAPES: Record<IslandView, IslandShape> = {
   bead: { w: 88, h: 10, r: 5 },
   pill: { w: 400, h: 40, r: 20 },
-  notice: { w: 460, h: 80, r: 22 },
+  notice: { w: 480, h: 80, r: 22 },
   home: { w: OPEN_W, h: HOME_HEIGHT.idle, r: 26 },
   chat: { w: OPEN_W, h: HOME_HEIGHT.jobs, r: 28 },
   settings: { w: 880, h: 640, r: 28 },
@@ -77,8 +79,8 @@ export interface IslandProps {
   /** Open the island. `byPointer` is true when the pointer resting on it did so: nothing takes the keyboard then. */
   onOpen: (byPointer: boolean) => void;
   onClose: () => void;
-  /** One line for the pill: what is going on right now, and for agents' work, the drawings of the jobs concerned. */
-  status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; glyphs?: readonly IconKind[] };
+  /** One line for the pill: what is going on right now. `count` is how many jobs are at work; `glyph` the drawing of how the last one ended. */
+  status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; count?: number; glyph?: IconKind };
   /** Something is at work: the bead becomes the pill even when the island was put away. */
   busy: boolean;
   /** How many jobs Home shows; with any, it is as tall as the chat. */
@@ -200,13 +202,15 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
 
             {layer(
               'pill',
-              <button type="button" onClick={() => onOpen(false)} aria-label={`Open AskLaava. ${status.label}`} className="flex size-full items-center gap-2.5 px-4 text-left">
-                {/* Agents' work shows as the jobs' own drawings; anything else as a dot. Never colour alone: the text says it too. */}
-                {status.glyphs?.length ? (
+              <button type="button" onClick={() => onOpen(false)} aria-label={`Open AskLaava. ${status.count ? `${status.count} ` : ''}${status.label}`} className="flex size-full items-center gap-2.5 px-4 text-left">
+                {/* Jobs at work: how many, as a number. A job that ended: one drawing. Anything else: a dot. Never colour alone: the text says it too. */}
+                {status.count ? (
+                  <span key={status.count} className="laava-pill-count">
+                    {status.count}
+                  </span>
+                ) : status.glyph ? (
                   <span className={`laava-pill-glyphs ${status.tone === 'error' ? '!text-[var(--laava-status-error)]' : ''}`}>
-                    {status.glyphs.map((kind, i) => (
-                      <ActivityIcon key={i} kind={kind} size={18} live={status.tone === 'working'} />
-                    ))}
+                    <ActivityIcon kind={status.glyph} size={18} />
                   </span>
                 ) : (
                   <span className={`size-2 shrink-0 rounded-full ${DOT[status.tone]}`} aria-hidden />
@@ -214,7 +218,7 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
                 <span className="min-w-0 flex-1 truncate text-[13px] font-medium" aria-live="polite">
                   {status.label}
                 </span>
-                <ChevronDown className="size-4 shrink-0 text-[var(--laava-muted)]" aria-hidden />
+                {status.tone === 'working' ? <TypingDots pastel /> : <ChevronDown className="size-4 shrink-0 text-[var(--laava-muted)]" aria-hidden />}
               </button>
             )}
 

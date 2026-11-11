@@ -116,23 +116,23 @@ export const AgentsPreview: React.FC = () => {
       <div className="mx-auto flex max-w-[1080px] flex-col gap-8">
         <div className="flex items-center gap-4">
           <h1 className="text-[17px] font-semibold tracking-tight">Agents: drawings and tracks</h1>
-          <button type="button" className="laava-field rounded-full px-3 py-1 text-[12px]" onClick={() => setRound((n) => n + 1)}>
+          <button type="button" className="laava-field rounded-full px-3 py-1 text-[12px] font-medium" onClick={() => setRound((n) => n + 1)}>
             Run the jobs again
           </button>
         </div>
         <Sheet title="At work (the tile is lit, the drawing moves)" kinds={KINDS} lit />
         <Sheet title="Between steps, and how a job ends" kinds={STATES} lit={false} />
         <Sheet title="The same drawings, still" kinds={KINDS} lit={false} />
-        <div className="grid grid-cols-2 gap-8">
+        <div className="grid grid-cols-[620px_1fr] gap-8">
           <section className="flex flex-col gap-2" aria-label="Home tracks">
-            <h2 className="text-[12px] text-[var(--laava-muted)]">On Home (580 px wide)</h2>
-            <div className="flex h-[330px] w-[580px] overflow-hidden rounded-[26px] bg-black">
+            <h2 className="text-[12px] text-[var(--laava-muted)]">On Home (620 px wide)</h2>
+            <div className="flex h-[350px] w-[620px] overflow-hidden rounded-[26px] bg-black pb-3">
               <JobCarousel hub={hub} jobs={jobs.slice(-3)} />
             </div>
           </section>
           <section className="flex flex-col gap-2" aria-label="Chat tracks">
             <h2 className="text-[12px] text-[var(--laava-muted)]">In the conversation</h2>
-            <div className="flex w-[520px] flex-col gap-3">
+            <div className="flex w-[400px] flex-col gap-3">
               {jobs.slice(-3).map((job) => (
                 <AgentJobCard key={job.id} hub={hub} jobId={job.id} />
               ))}

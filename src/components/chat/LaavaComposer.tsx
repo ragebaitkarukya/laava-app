@@ -89,7 +89,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
         data-dictation={dictation.state}
         // While listening, a ring around the button follows how loud the microphone really is.
         style={listening ? { boxShadow: `0 0 0 ${Math.round(3 + dictation.level * 13)}px color-mix(in srgb, var(--laava-status-error) 30%, transparent)` } : undefined}
-        className={`flex size-10 shrink-0 items-center justify-center rounded-full transition-[transform,background-color,box-shadow] duration-100 active:scale-95 ${
+        className={`laava-raised flex size-10 shrink-0 items-center justify-center rounded-full transition-[transform,background-color,box-shadow] duration-100 active:scale-95 ${
           listening
             ? 'bg-[var(--laava-status-error)] text-[var(--laava-accent-ink)]'
             : 'bg-[var(--laava-accent)] text-[var(--laava-accent-ink)]'
@@ -97,7 +97,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
       >
         {listening ? <Square className="size-4 fill-current" /> : <Mic className={`size-5 ${writing ? 'animate-pulse' : ''}`} />}
       </button>
-      <div className="flex min-w-0 flex-1 items-end gap-1 rounded-[24px] border border-[var(--laava-border-strong)] bg-[var(--laava-panel-raised)] p-1 transition-[border-color] duration-150 focus-within:border-[var(--laava-muted)]">
+      <div className="flex min-w-0 flex-1 items-end gap-1 laava-field rounded-[24px] p-1">
         <textarea
           ref={setRefs}
           rows={1}
@@ -111,7 +111,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
           }}
           placeholder={listening ? 'Listening…' : writing ? 'Writing it down…' : placeholder}
           aria-label="Prompt"
-          className="min-h-8 flex-1 resize-none bg-transparent px-2.5 py-[7px] text-[14px] leading-[18px] text-[var(--laava-text)] outline-none placeholder:text-[var(--laava-muted)] focus-visible:outline-none"
+          className="min-h-8 flex-1 resize-none bg-transparent px-2.5 py-[7px] text-[14px] leading-[18px] text-[var(--laava-field-ink)] outline-none placeholder:text-[var(--laava-field-muted)] focus-visible:outline-none"
           style={{ maxHeight: MAX_TEXT_HEIGHT }}
         />
 
@@ -121,7 +121,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
             onClick={onStop}
             aria-label="Stop response"
             title="Stop response"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--laava-text)] text-[var(--laava-panel)]"
+            className="laava-press flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--laava-field-ink)] text-white"
           >
             <Square className="size-3 fill-current" />
           </button>
@@ -132,7 +132,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
             disabled={!canSend}
             aria-label="Send"
             title="Send (Enter)"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--laava-accent)] text-[var(--laava-accent-ink)] transition-[opacity,transform] duration-150 active:scale-90 disabled:opacity-35"
+            className="laava-press flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--laava-field-ink)] text-white disabled:opacity-25"
           >
             <ArrowUp className="size-4" />
           </button>

@@ -162,8 +162,10 @@ test('in the conversation a job reports in short messages, one after another', a
   await page.goto('/?phase=agents');
   const chat = page.getByRole('region', { name: 'Chat tracks' });
   const job = chat.getByRole('status', { name: 'Agent: Write down three ideas and play apocalypse' });
-  // While it works: one bar in its colour saying what it is doing.
+  // While it works: one small card in its colour saying what it is doing, with three dots that keep moving (never a second drawing).
   await expect(job.locator('.laava-track-now')).toBeVisible();
+  await expect(job.locator('.laava-track-now .laava-typing i')).toHaveCount(3);
+  await expect(job.locator('.laava-track-now svg')).toHaveCount(0);
   await expect(job).toHaveAttribute('data-agent-status', 'done', { timeout: 15_000 });
   const says = job.locator('.laava-say');
   await expect(says).toHaveText(['Saved three ideas to Desktop/ideas.txt.', '“Apocalypse” by Cigarettes After Sex is playing on Spotify.', /^Still working on /]);

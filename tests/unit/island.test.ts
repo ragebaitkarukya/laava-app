@@ -125,8 +125,9 @@ describe('the jobs Home shows', () => {
     expect(homeHeight(1)).toBe(SHAPES.chat.h);
     expect(homeHeight(5)).toBe(SHAPES.chat.h);
     expect(SHAPES.home.w).toBe(SHAPES.chat.w);
-    // The proportions asked for: 30% of a 1920 px screen wide, 1.27 times as wide as tall.
-    expect(SHAPES.chat.w / 1920).toBeCloseTo(0.302, 3);
+    // The proportions asked for: about a third of a 1920 px screen wide (30%, then "a bit" more), 1.27 times as wide as tall.
+    expect(SHAPES.chat.w / 1920).toBeGreaterThanOrEqual(0.302);
+    expect(SHAPES.chat.w / 1920).toBeLessThan(0.34);
     expect(SHAPES.chat.w / SHAPES.chat.h).toBeCloseTo(483 / 381, 2);
     expect(SHAPES.chat.h).toBeLessThanOrEqual(SHAPES.settings.h);
   });
@@ -176,17 +177,11 @@ describe('how a job reports', () => {
     expect(stillWorkingNote(job(4, 1000, null), [first])).toEqual([]);
   });
 
-  it('has its own colour, red when it could not finish, and no purple anywhere', () => {
+  it('has its own colour, one of the six pastels the owner chose, and red when it could not finish', () => {
     expect(new Set(JOB_COLOURS).size).toBe(JOB_COLOURS.length);
     expect(jobColour({ id: 1, status: 'running' })).toBe(JOB_COLOURS[0]);
     expect(jobColour({ id: JOB_COLOURS.length + 2, status: 'done' })).toBe(JOB_COLOURS[1]);
     expect(jobColour({ id: 1, status: 'failed' })).toBe('var(--laava-status-error)');
-    // Purple and lavender are blue and red together over green (pink has far less blue than red; sky has less red than green).
-    for (const colour of JOB_COLOURS) {
-      const [r, g, b] = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
-      expect(r > g && b > r * 0.85, colour).toBe(false);
-    }
-    const [r, g, b] = [0xc7, 0xb8, 0xff]; // the lavender that was dropped
-    expect(r > g && b > r * 0.85).toBe(true);
+    expect([...JOB_COLOURS]).toEqual(['#FAEDCB', '#C9E4DE', '#C6DEF1', '#DBCDF0', '#F2C6DE', '#F7D9C4']);
   });
 });

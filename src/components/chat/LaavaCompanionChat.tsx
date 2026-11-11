@@ -5,6 +5,7 @@ import { CHAT_ROUTES } from '../../lib/model-routes';
 import { isDesktopShell, readScreenFacts } from '../../lib/desktop-shell';
 import { asksAboutScreen, describeScreen } from '../../lib/screen-facts';
 import { claimsAction, NO_ACTION_NOTE, NOTHING_DONE } from '../../lib/agents/action-claims';
+import { TypingDots } from './TypingDots';
 import { focusArea, FOCUS_NOTE, useFocusArea, type Area } from '../../lib/focus-area';
 import type { ConversationMode } from '../../lib/assistant-surface';
 import type { AgentHub } from '../../lib/agents/agent-hub';
@@ -52,20 +53,6 @@ function endOfLastSentence(text: string): number {
   let end = 0;
   for (const match of text.matchAll(/[.!?](?=\s)|\n/g)) end = match.index + 1;
   return end;
-}
-
-function TypingDots() {
-  return (
-    <span className="inline-flex items-center gap-1" aria-hidden>
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          className="size-1.5 rounded-full bg-[var(--laava-muted)] animate-pulse"
-          style={{ animationDelay: `${i * 160}ms` }}
-        />
-      ))}
-    </span>
-  );
 }
 
 export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
@@ -123,9 +110,16 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     return () => ro.disconnect();
   }, []);
 
+  // Only the reader moving up lets go of the bottom. Being away from it is not enough: when a job's card grows twice
+  // in two frames, the scroll event of the first follow arrives after the second growth and finds the view "not at
+  // the bottom", though nobody scrolled (found 2026-11-12: the newest job sat cut off behind the field).
+  const lastTopRef = useRef(0);
   const handleScroll = () => {
     const el = scrollRef.current;
-    if (el) stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD;
+    if (!el) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD) stickToBottomRef.current = true;
+    else if (el.scrollTop < lastTopRef.current) stickToBottomRef.current = false;
+    lastTopRef.current = el.scrollTop;
   };
 
   const sendMessage = async (text: string, base: ConversationEntry[] = messages) => {
@@ -293,7 +287,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         onScroll={handleScroll}
         aria-label="Conversation"
         role="region"
-        className="laava-dots flex flex-1 flex-col overflow-y-auto px-4 py-4"
+        className="laava-dots laava-chat-scroll flex flex-1 flex-col overflow-y-auto px-4 py-4"
       >
         <div ref={contentRef} className="flex min-h-full shrink-0 flex-col gap-3">
         {!hasMessages && (

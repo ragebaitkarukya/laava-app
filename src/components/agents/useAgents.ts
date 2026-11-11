@@ -18,8 +18,8 @@ export function jobTitle(job: AgentJob): string {
   return title.length > 52 ? `${title.slice(0, 51).trimEnd()}…` : title;
 }
 
-/** Each job has its own colour, taken in turn, used at full strength with dark ink on it. (Sun, pink, green, sky, peach, cream.) */
-export const JOB_COLOURS = ['#ffd166', '#ff9db5', '#8fdba9', '#8fc7ff', '#ffab7a', '#f3e7cb'] as const;
+/** Each job has its own colour, taken in turn, used whole with dark ink on it: the six pastels the owner chose (2026-11-12). */
+export const JOB_COLOURS = ['#FAEDCB', '#C9E4DE', '#C6DEF1', '#DBCDF0', '#F2C6DE', '#F7D9C4'] as const;
 /** A job's colour: its own while it works and when it ends well, red when it could not finish, grey when it was stopped. */
 export const jobColour = (job: Pick<AgentJob, 'id' | 'status'>) =>
   job.status === 'failed' ? 'var(--laava-status-error)' : job.status === 'stopped' ? '#c9c9cf' : JOB_COLOURS[(job.id - 1) % JOB_COLOURS.length];

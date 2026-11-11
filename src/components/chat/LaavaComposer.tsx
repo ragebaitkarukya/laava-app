@@ -89,7 +89,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
         data-dictation={dictation.state}
         // While listening, a ring around the button follows how loud the microphone really is.
         style={listening ? { boxShadow: `0 0 0 ${Math.round(3 + dictation.level * 13)}px color-mix(in srgb, var(--laava-status-error) 30%, transparent)` } : undefined}
-        className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-[transform,background-color,box-shadow] duration-100 active:scale-95 ${
+        className={`flex size-10 shrink-0 items-center justify-center rounded-full transition-[transform,background-color,box-shadow] duration-100 active:scale-95 ${
           listening
             ? 'bg-[var(--laava-status-error)] text-[var(--laava-accent-ink)]'
             : 'bg-[var(--laava-accent)] text-[var(--laava-accent-ink)]'
@@ -97,7 +97,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
       >
         {listening ? <Square className="size-4 fill-current" /> : <Mic className={`size-5 ${writing ? 'animate-pulse' : ''}`} />}
       </button>
-      <div className="flex min-w-0 flex-1 items-end gap-1 rounded-[24px] border border-[var(--laava-border-strong)] bg-[var(--laava-panel-raised)] p-1.5 transition-[border-color] duration-150 focus-within:border-[var(--laava-muted)]">
+      <div className="flex min-w-0 flex-1 items-end gap-1 rounded-[24px] border border-[var(--laava-border-strong)] bg-[var(--laava-panel-raised)] p-1 transition-[border-color] duration-150 focus-within:border-[var(--laava-muted)]">
         <textarea
           ref={setRefs}
           rows={1}

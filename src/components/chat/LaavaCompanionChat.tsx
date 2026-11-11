@@ -370,7 +370,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           placeholder={`${companionName}…`}
           onListeningChange={setListening}
         />
-        <p className="pt-1.5 text-center text-[11px] text-[var(--laava-muted)]">{companionName} can be wrong. Check anything that matters.</p>
+        <p className="pt-1.5 text-center text-[11px] text-[var(--laava-muted)]">{companionName} is AI and can make mistakes.</p>
       </div>
     </section>
   );

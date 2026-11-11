@@ -6,7 +6,7 @@ import { formatScience, textWidth } from '../../src/lib/diagram/text.ts';
 import { compileFormula, niceTicks, resolveMark } from '../../src/lib/diagram/layouts/plot.ts';
 import { moleculeGeometry } from '../../src/lib/diagram/layouts/chem.ts';
 import { parseLenient, splitObjects, DiagramStream } from '../../src/lib/diagram/stream.ts';
-import { parsePath, flatten, tubeOutline, drawingView } from '../../src/lib/diagram/layouts/drawing.ts';
+import { parsePath, drawingView } from '../../src/lib/diagram/layouts/drawing.ts';
 import { handPolyline, handPathD } from '../../src/lib/drawing-engine/hand.ts';
 import { solveImage } from '../../src/lib/diagram/layouts/optics.ts';
 import { Sketch, shapeBoxes } from '../../src/lib/diagram/sketch.ts';
@@ -565,7 +565,7 @@ describe('drawings made by the model', () => {
       }
     }
     // Different subjects are different drawings: no two share their outlines.
-    const outline = (name: string) => paths(drawn[name].objects).filter((o) => o.d.includes('C')).map((o) => o.d).join('|');
+    const outline = (name: string) => paths(drawn[name].objects).filter((o) => o.role !== 'ink').map((o) => o.d).join('|');
     expect(new Set(Object.keys(drawn).map(outline)).size).toBe(6);
     expect(texts(drawn.nephron.objects)).toEqual(expect.arrayContaining(['Glomerulus', 'Loop of Henle', 'Collecting duct']));
     // The model's own plan is never shown.
@@ -585,26 +585,83 @@ describe('drawings made by the model', () => {
     expect(events.at(-1)!.t).toBe('group.commit');
   });
 
-  it('reads every form of shape, and turns a tube into two walls', () => {
+  it('reads every form of shape, and draws a vessel as one thick stroke of solid colour', () => {
     const { objects, compileIssues } = run([
       ...open,
       part('all', [
         { d: 'M 100 100 L 200 100 Q 250 150 200 200 Z', fill: true },
         { tube: 'M 60 300 L 540 300', w: 20 },
-        { circle: [300, 190, 40], fill: true },
-        { ellipse: [300, 190, 60, 20, 30] },
-        { line: [50, 50, 550, 50], dashed: true, arrow: true },
+        { circle: [300, 190, 40], fill: 'strong' },
+        { ellipse: [300, 190, 60, 20, 30], fill: 'light' },
+        { line: [50, 50, 550, 50], dashed: true, arrow: true, ink: true },
         { dots: [[100, 250], [120, 250], [140, 250]], r: 3 },
       ]),
     ]);
     expect(compileIssues).toEqual([]);
-    expect(objects.filter((o) => o.type === 'ellipse')).toHaveLength(1);
     const drawn = paths(objects);
-    expect(drawn.some((o) => o.dash === 'dashed' && o.arrow === 'end')).toBe(true);
-    // The tube: a closed outline twenty units across, around the centre line.
-    const walls = tubeOutline(flatten(parsePath('M 60 300 L 540 300')), 20);
-    expect(walls).toEqual([[60, 310], [540, 310], [540, 290], [60, 290]]);
-    expect(drawn.some((o) => o.fill && o.d.trim().endsWith('Z') && (o.d.match(/L/g) ?? []).length === 3)).toBe(true);
+    // The line asked for in ink is in ink, whatever the part's colour (the label's leader is the other ink line).
+    expect(drawn.some((o) => o.dash === 'dashed' && o.arrow === 'end' && o.role === 'ink')).toBe(true);
+    // The vessel: not an outline but one stroke, unfilled, as wide on the card as the model drew it (20 units at this drawing's scale).
+    const vessel = drawn.find((o) => o.width > 8)!;
+    expect(vessel.fill).toBe(false);
+    expect(vessel.d.match(/[A-Z]/g)).toEqual(['M', 'L']);
+    const [x1, , x2] = (vessel.d.match(/-?\d+\.?\d*/g) ?? []).map(Number);
+    expect(vessel.width).toBeCloseTo(20 * ((x2 - x1) / 480), 0);
+    // Circles and ellipses are loops drawn by hand (not perfect ellipses), tinted as asked.
+    expect(objects.filter((o) => o.type === 'ellipse')).toHaveLength(0);
+    expect(drawn.filter((o) => o.fill).map((o) => o.fillOpacity).sort()).toEqual([0.08, 0.3, 0.58]);
+    // Outlines are firm.
+    expect(Math.min(...drawn.filter((o) => o.role !== 'ink' && o.width < 8).map((o) => o.width))).toBeGreaterThanOrEqual(2);
+  });
+
+  it('draws fibres that branch and capsules strung along a line, the same way every time for the same part', () => {
+    const lines = [
+      ...open,
+      part('dendrites', [{ branches: [140, 190], r: 30, from: 60, to: 300, n: 7, len: 50 }]),
+      part('terminals', [{ branches: [470, 190], from: -40, to: 40, n: 4, len: 50, bulbs: true }]),
+      part('myelin', [{ beads: 'M 190 190 L 460 190', n: 4, w: 22, gap: 10 }]),
+    ];
+    const { objects, compileIssues } = run(lines);
+    expect(compileIssues).toEqual([]);
+    const drawn = paths(objects).filter((o) => o.role !== 'ink');
+    const curves = drawn.filter((o) => o.d.includes('Q'));
+    // Seven fibres with two twigs each, and four fibres that end in a bulb instead.
+    expect(curves).toHaveLength(7 * 3 + 4);
+    expect(objects.filter((o) => o.type === 'ellipse')).toHaveLength(4);
+    // No two fibres are the same stroke.
+    expect(new Set(curves.map((o) => o.d)).size).toBe(curves.length);
+    // Four capsules: closed, tinted, the same size, one after another along the line with a gap between.
+    const capsules = drawn.filter((o) => o.fill && o.d.trim().endsWith('Z'));
+    expect(capsules).toHaveLength(4);
+    const spans = capsules.map((o) => {
+      const n = (o.d.match(/-?\d+\.?\d*/g) ?? []).map(Number);
+      const xs = n.filter((_, i) => i % 2 === 0);
+      return [Math.min(...xs), Math.max(...xs)];
+    });
+    for (let i = 1; i < spans.length; i++) {
+      expect(spans[i][0]).toBeGreaterThan(spans[i - 1][1]);
+      expect(spans[i][1] - spans[i][0]).toBeCloseTo(spans[0][1] - spans[0][0], 0);
+    }
+    // The same lesson draws the same picture.
+    expect(run(lines).objects).toEqual(objects);
+  });
+
+  it('labels a wide picture above and below it, and a tall one in a column on each side, whichever lets it be drawn larger', () => {
+    expect(drawingView([40, 96, 548, 284]).rows).toBe(true);
+    expect(drawingView([176, 50, 446, 318]).rows).toBe(false);
+    const wide = run([{ t: 'card', kind: 'drawing', box: [40, 96, 548, 284] }, part('above', [{ circle: [140, 150, 20] }]), part('below', [{ circle: [400, 240, 20] }]), part('vessel', [{ tube: 'M 60 190 L 540 190', w: 4 }])]);
+    const labels = wide.objects.filter((o): o is Extract<SceneObject, { type: 'text' }> => o.type === 'text');
+    const [above, below] = [labels.find((l) => l.text === 'above')!, labels.find((l) => l.text === 'below')!];
+    expect(labels.every((l) => l.anchor === 'middle')).toBe(true);
+    const ys = paths(wide.objects).flatMap((o) => (o.d.match(/-?\d+\.?\d*/g) ?? []).map(Number).filter((_, i) => i % 2 === 1));
+    // Each label stands outside the picture, on the side its part is on, and over (or under) the part itself.
+    expect(above.at[1]).toBeLessThan(Math.min(...ys.filter((y) => y > above.at[1] + 2)));
+    expect(below.at[1]).toBeGreaterThan(above.at[1] + 100);
+    expect(Math.abs(above.at[0] - below.at[0])).toBeGreaterThan(150);
+    // The wide picture fills the card's width: nine tenths of it, where columns of labels would have left it half.
+    const vessel = paths(wide.objects).find((o) => o.role !== 'ink' && o.d.match(/[A-Z]/g)?.join('') === 'ML')!;
+    const [x1, , x2] = (vessel.d.match(/-?\d+\.?\d*/g) ?? []).map(Number);
+    expect((x2 - x1) / CANVAS.w).toBeGreaterThan(0.75);
   });
 
   it('understands path data as models write it, and stops at what it cannot read', () => {
@@ -624,9 +681,9 @@ describe('drawings made by the model', () => {
     const { objects } = run([...open, part('ring', [{ circle: [300, 190, 60] }], { at: [420, 100] })]);
     const leader = paths(objects).find((o) => o.role === 'ink')!;
     const [x, y] = (leader.d.match(/-?\d+\.?\d*/g) ?? []).map(Number).slice(-2);
-    const ring = objects.find((o) => o.type === 'ellipse') as Extract<SceneObject, { type: 'ellipse' }>;
-    const distance = Math.hypot((x - ring.center[0]) / ring.rx, (y - ring.center[1]) / ring.ry);
-    expect(Math.abs(distance - 1)).toBeLessThan(0.08);
+    const ring = (paths(objects).find((o) => o.role !== 'ink')!.d.match(/-?\d+\.?\d*/g) ?? []).map(Number);
+    const nearest = Math.min(...Array.from({ length: ring.length / 2 }, (_, i) => Math.hypot(ring[2 * i] - x, ring[2 * i + 1] - y)));
+    expect(nearest).toBeLessThan(1);
   });
 
   it('keeps labels apart as they arrive, and puts a part that lies across the middle on the emptier side', () => {
@@ -656,8 +713,8 @@ describe('drawings made by the model', () => {
     const full = drawn([40, 40, 560, 326]);
     expect(small.width).toBeGreaterThan(220);
     expect(full.width).toBeGreaterThan(300);
-    expect(small.px).toBe(15);
-    expect(full.px).toBe(15);
+    expect(small.px).toBe(17);
+    expect(full.px).toBe(17);
   });
 
   it('loses only the shape or the part that cannot be read, never the drawing', () => {
@@ -668,7 +725,7 @@ describe('drawings made by the model', () => {
       { t: 'part', id: 'worse' },
       part('good', [{ circle: [200, 190, 20] }]), // the same id again is another part
     ]);
-    expect(objects.filter((o) => o.type === 'ellipse')).toHaveLength(2);
+    expect(paths(objects).filter((o) => o.role !== 'ink')).toHaveLength(2);
     expect(compileIssues).toHaveLength(2);
     expect(compileIssues.join(' ')).toMatch(/part bad: none of its shapes could be drawn/);
   });

@@ -36,7 +36,7 @@ export interface AgentJob {
   /** The apps it has worked in so far ("Chrome"), in order of first use. */
   apps: readonly string[];
   steps: readonly AgentStep[];
-  /** One sentence from the agent on what was done (or what stopped it). */
+  /** The agent's own words on what was done (or what stopped it): one to three short sentences, a line each. */
   result: string | null;
   /** Wall-clock time the user asked, for display. */
   startedAt: number;
@@ -80,7 +80,7 @@ You can start and close installed apps, play music in Spotify, pause, resume and
 - Paths start with a known folder: Desktop, Documents, Downloads, Pictures, Music, Videos, or Home (the user's own folder). Example: Desktop/Trip plan/notes.txt. For later steps use the full paths the tools return.
 - To make something the user wants kept (a note, a file, a document, a web page, a script, or anything they ask to save or put somewhere), write the complete content yourself with write_file, and open it afterwards when it is something the user would want to see. "Make a list", "write a poem" or "draft an email" with no word about a file, a note or saving is something to read in the chat: do not create a file for it.
 - Delete or change only what the user named. If "the old files" or "everything" is unclear, look first and act only on what plainly matches.
-- When the task is done, reply with ONE short plain sentence saying what was done, with the specifics (names, titles, where it was saved). No markdown, no offers, no questions.
+- When the task is done, report it the way a person texts a friend: one to three short plain sentences, each on its own line. First what was done; then, only if there is something worth knowing, the specifics (names, titles, where it was saved). Each sentence under 15 words. No markdown, no offers, no questions.
 - If a tool fails, do not repeat the same call and do not work around it by guessing: reply with one sentence saying what stopped it. Never say something was done when it was not.
 - Every tool checks its own result (the window really opened or closed, the song really started). Report what the tool said happened, in its words, not what was asked for.
 - "Open Spotify and play X" is one job for play_on_spotify (it opens Spotify itself). Use open_app only when the user wants the app and nothing more.

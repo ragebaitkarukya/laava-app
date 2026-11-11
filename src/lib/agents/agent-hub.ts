@@ -58,10 +58,10 @@ export interface ChatTurn {
 
 /**
  * Things a host reacts to once, as they happen (the store itself only says "something changed"):
- * `finished`, a job ended (done, failed or stopped); `shownElsewhere`, a step put its result on
+ * `started`, a job began; `finished`, a job ended (done, failed or stopped); `shownElsewhere`, a step put its result on
  * screen in another app (a page opened in the browser).
  */
-export type AgentEvent = 'finished' | 'shownElsewhere';
+export type AgentEvent = 'started' | 'finished' | 'shownElsewhere';
 
 const MAX_TURNS = 8;
 /** If the agent model has not said whether a message is a task by now, it is treated as conversation, so chat never waits long. */
@@ -111,7 +111,7 @@ function kindOf(tool: AgentTool, args: Record<string, unknown>): ActivityKind | 
 export class AgentHub {
   private jobs: readonly AgentJob[] = [];
   private readonly listeners = new Set<() => void>();
-  private readonly eventListeners: Record<AgentEvent, Set<(job: AgentJob) => void>> = { finished: new Set(), shownElsewhere: new Set() };
+  private readonly eventListeners: Record<AgentEvent, Set<(job: AgentJob) => void>> = { started: new Set(), finished: new Set(), shownElsewhere: new Set() };
   private readonly aborts = new Map<number, AbortController>();
   /** performance.now() at each running job's start: durations are measured, not derived from the clock. */
   private readonly starts = new Map<number, number>();
@@ -204,6 +204,7 @@ export class AgentHub {
     this.starts.set(job.id, asked.clock);
     this.jobs = [...this.jobs, job];
     this.publish();
+    this.emit('started', job.id);
     return job;
   }
 

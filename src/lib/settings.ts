@@ -19,6 +19,8 @@ export interface Settings {
   notifyWhenDone: boolean;
   /** The island closes to its small form when an agent opens something in another app. */
   stepAside: boolean;
+  /** A tap when something is pressed, and a few notes when a job starts and ends. */
+  sounds: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   agentsEnabled: true,
   notifyWhenDone: true,
   stepAside: true,
+  sounds: true,
 };
 
 const KEY = 'laava.settings';

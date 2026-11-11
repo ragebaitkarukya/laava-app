@@ -151,6 +151,9 @@ function Agents({ s }: { s: Settings }) {
         <Row title="Get out of the way" about="When a job opens an app or a page, the island closes so you can see it.">
           <Switch on={s.stepAside} onChange={(stepAside) => set({ stepAside })} label="Get out of the way" />
         </Row>
+        <Row title="Sounds" about="A soft tap when you press something, and a few notes when a job starts and when it ends.">
+          <Switch on={s.sounds} onChange={(sounds) => set({ sounds })} label="Sounds" />
+        </Row>
       </Group>
       <Group label="What agents can touch">
         {REACH.map((item) => (

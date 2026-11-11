@@ -211,6 +211,21 @@ describe('a whole job, start to finish', () => {
     expect(job.result).toBe('Closed Spotify.');
   });
 
+  it('keeps what a look found when the model then calls the request "not a task"', async () => {
+    // Seen with real models on 2026-11-11: "what's playing right now?" was looked up correctly, then declined.
+    const pc = fakeComputer();
+    pc.media = { app: 'Chrome', status: 'playing', title: 'Big Buck Bunny', artist: 'Blender' };
+    const job = await run(mediaTools(pc.shell), calls('now_playing', {}), says('NOT_A_TASK'));
+    expect(job.status).toBe('done');
+    expect(job.result).toBe('“Big Buck Bunny” by Blender is playing in Chrome.');
+    // Declining before anything was done is still a plain "can't do that".
+    const none = await run(mediaTools(pc.shell), says('NOT_A_TASK'));
+    expect(none).toMatchObject({ status: 'failed', result: "That isn't something an agent can do yet." });
+    // And a failed step followed by "not a task" is a failure, not a success.
+    const failed = await run(appTools(pc.shell), calls('close_app', { name: 'spotify' }), says('NOT_A_TASK'));
+    expect(failed.status).toBe('failed');
+  });
+
   it('a step for a tool that does not exist has no kind', async () => {
     const job = await run([], calls('launch_rocket', {}), says('I cannot do that.'));
     expect(job.steps[0]).toMatchObject({ kind: null, status: 'failed' });

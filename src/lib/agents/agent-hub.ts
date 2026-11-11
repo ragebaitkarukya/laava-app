@@ -78,7 +78,7 @@ You can start and close installed apps, play music in Spotify, pause, resume and
 - Take the most direct route: the fewest tool calls that produce what the user wants to see or have done.
 - Use only facts a tool gave you for addresses, paths, titles and names. Never invent a URL or guess where a file is: when the user names a file or folder loosely ("my resume"), find it first.
 - Paths start with a known folder: Desktop, Documents, Downloads, Pictures, Music, Videos, or Home (the user's own folder). Example: Desktop/Trip plan/notes.txt. For later steps use the full paths the tools return.
-- To make something (a note, a list, a web page, a script), write the complete content yourself with write_file, and open it afterwards when it is something the user would want to see.
+- To make something the user wants kept (a note, a file, a document, a web page, a script, or anything they ask to save or put somewhere), write the complete content yourself with write_file, and open it afterwards when it is something the user would want to see. "Make a list", "write a poem" or "draft an email" with no word about a file, a note or saving is something to read in the chat: do not create a file for it.
 - Delete or change only what the user named. If "the old files" or "everything" is unclear, look first and act only on what plainly matches.
 - When the task is done, reply with ONE short plain sentence saying what was done, with the specifics (names, titles, where it was saved). No markdown, no offers, no questions.
 - If a tool fails, do not repeat the same call and do not work around it by guessing: reply with one sentence saying what stopped it. Never say something was done when it was not.
@@ -86,7 +86,8 @@ You can start and close installed apps, play music in Spotify, pause, resume and
 - "Open Spotify and play X" is one job for play_on_spotify (it opens Spotify itself). Use open_app only when the user wants the app and nothing more.
 - Lines in the conversation that look like "(Background agent, finished. Task: ... Outcome: ...)" are the app's own record of earlier jobs. Read them for context; never write a line like that yourself.
 - A task is something to be DONE on the computer: an app, page or file opened, or files and folders created, changed or looked at. Looking counts: what is in a folder, whether a file exists, what a file says. Look with a tool every time; never answer those from memory or from earlier messages, because things change.
-- A request for an answer, an explanation, advice, or text, a list or code to read in the chat is not a task, and neither is an action you have no tool for. For those, reply with exactly: ${NOT_A_TASK}`;
+- Acting changes things for the user: music starts, a window closes, a file moves. Act only when the user asked for that. A question that merely mentions a song, an app or a file ("who sings X?", "why is Spotify slow?", "how do I close a tab?") is answered in the chat, not acted on. A question about how the computer is right now ("what's playing?", "is Chrome open?", "what's in Downloads?") is different: that is a look, so look with the tool.
+- A request for an answer, an explanation, advice, or text, a list or code to read in the chat is not a task, and neither is an action you have no tool for. Say so as your very first reply; once you have used a tool, always finish with the sentence about what it found or did. For those, reply with exactly: ${NOT_A_TASK}`;
 
 /**
  * The agent's closing sentence as the user should read it. A model that has seen the app's notes
@@ -214,8 +215,14 @@ export class AgentHub {
         turn ??= await this.complete(messages, this.tools, signal);
         if (signal.aborted) return;
         if (!turn.calls.length) {
-          const text = turn.text === NOT_A_TASK ? "That isn't something an agent can do yet." : plainResult(turn.text);
-          this.finish(id, lastStepFailed || turn.text === NOT_A_TASK ? 'failed' : 'done', text);
+          // "Not a task" is an answer to the request, before anything was done. A model that says it after
+          // its steps went through (seen with "what's playing?": it looked, then declined) has done the
+          // job: what the last step found is the result.
+          const steps = this.getJob(id)?.steps ?? [];
+          const lastDone = steps[steps.length - 1];
+          const declined = turn.text === NOT_A_TASK;
+          if (declined && lastDone?.status === 'done') this.finish(id, 'done', `${lastDone.label}.`);
+          else this.finish(id, lastStepFailed || declined ? 'failed' : 'done', declined ? "That isn't something an agent can do yet." : plainResult(turn.text));
           return;
         }
         messages.push(turn.message);

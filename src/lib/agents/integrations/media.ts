@@ -49,7 +49,7 @@ export function mediaTools(shell: CallShell = callShell): AgentTool[] {
     app: 'Spotify',
     kind: 'music',
     description:
-      'Plays a song, artist, album or playlist in the Spotify app by name: it opens Spotify if needed, searches, starts the best match and checks that it is really playing. Use it whenever the user asks to play music or names Spotify. Give the name as the user said it, adding the artist if they named one.',
+      'Plays a song, artist, album or playlist in the Spotify app by name: it opens Spotify if needed, searches, starts the best match and checks that it is really playing. Use it only when the user asks to play, hear or put something on. It starts music out loud, so never use it to answer a question about a song or an artist ("who sings X?"): that is conversation. Give the name as the user said it, adding the artist if they named one.',
     parameters: { type: 'object', properties: { query: { type: 'string', description: 'What to play, e.g. "apocalypse cigarettes after sex" or "lofi beats"' } }, required: ['query'] },
     describe: (args) => `Finding “${typeof args.query === 'string' ? args.query : '…'}” on Spotify`,
     async run(args) {

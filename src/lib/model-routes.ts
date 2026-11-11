@@ -62,6 +62,28 @@
  *          request carries the tool list. Agents now wait and retry when all are busy.
  *   Run 3: the other 11 right. Jobs 0.66-1.85 s; deciding that a message is chat, not
  *          a task, took 0.24-1.86 s (that is how long such a chat reply is held back).
+ *
+ * With 16 tools (closing apps, Spotify and the media controls added), the same test grown
+ * to 40 scenarios (23 tasks, 4 that must end as failed because the window did not open or
+ * close, 2 the shell refuses, 11 that are conversation), same day, 5 s between scenarios:
+ *   38 of 40 right in one run. One found every model busy within the 5 s it is given.
+ *   One ("make a list of five healthy snacks") wrote a file instead of answering; the
+ *   instructions now say when a file is wanted, and it and seven neighbours were right
+ *   on the rerun. Earlier the same evening "who sings apocalypse?" had started the song
+ *   and "what's playing?" was looked up and then declined; both are fixed in the
+ *   instructions and the hub and covered by scenarios. Jobs took 0.8-4.8 s.
+ *   Without the pause, about a quarter of the scenarios find the models busy.
+ *
+ * Reading the screen (tests/measure_screen_reading.mjs, 2026-11-11): a made-up 20 px video
+ * title in a 1920 x 1080 page, sent as a JPEG. At 1600 px wide, quality 75 (what the app
+ * sends): qwen3.8-27b 3 of 3 in 0.3-0.7 s, gemini-3.5-flash 3 of 3 in 4.8-10.4 s,
+ * gemini-3.1-flash-lite 2 of 3 (one timed out). 1920 px or quality 90 changed nothing.
+ *
+ * Pointing at a control (tests/measure_pointing.mjs, 2026-11-11): 14 named controls on a page
+ * laid out like Blender with a menu open, same JPEG. gemini-robotics-er-2-preview 14 of 14,
+ * median 2 px from the centre, about 2.6 s; gemini-3.5-flash 14 of 14, median 4 px, about
+ * 1.9 s. On a screenshot of the real Blender the first found 7 of 8 (all the text menus; it
+ * missed an icon-only button by one icon).
  */
 
 export interface ModelRoute {

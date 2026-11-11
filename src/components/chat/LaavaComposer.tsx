@@ -120,7 +120,7 @@ export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>
             disabled={!canSend}
             aria-label="Send"
             title="Send (Enter)"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--laava-accent)] text-[var(--laava-accent-ink)] transition-opacity duration-150 disabled:opacity-35"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--laava-accent)] text-[var(--laava-accent-ink)] transition-[opacity,transform] duration-150 active:scale-90 disabled:opacity-35"
           >
             <ArrowUp className="size-4" />
           </button>

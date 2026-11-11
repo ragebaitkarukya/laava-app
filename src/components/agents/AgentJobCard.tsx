@@ -11,7 +11,7 @@ import { ActivityIcon } from './ActivityIcon';
 import { JobTrack, stepMark } from './JobTrack';
 import { useAgentJob } from './useAgents';
 
-const link = 'text-[12px] text-[var(--laava-muted)] underline decoration-[var(--laava-border-strong)] underline-offset-2 transition-colors duration-150 hover:text-[var(--laava-text)]';
+const link = 'text-[11.5px] text-[var(--laava-muted)] underline decoration-[var(--laava-border-strong)] underline-offset-2 transition-colors duration-150 hover:text-[var(--laava-text)]';
 
 export const AgentJobCard: React.FC<{ hub: AgentHub; jobId: number }> = ({ hub, jobId }) => {
   const job = useAgentJob(hub, jobId);
@@ -28,9 +28,9 @@ function Card({ hub, job }: { hub: AgentHub; job: AgentJob }) {
   return (
     <JobTrack hub={hub} job={job}>
       {(canRetry || job.steps.length > 0) && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
           {canRetry && (
-            <button type="button" className={link} onClick={() => hub.retry(job.id)}>
+            <button type="button" className="laava-track-button" onClick={() => hub.retry(job.id)}>
               Try again
             </button>
           )}

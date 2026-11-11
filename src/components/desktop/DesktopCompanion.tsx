@@ -27,6 +27,7 @@ import { HOME_ROWS_MAX, IslandHome, IslandNotice, useHomeJobs } from '../island/
 import { IslandSettings } from '../island/IslandSettings';
 import { settingsStore, useSettings } from '../../lib/settings';
 import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surface';
+import { playSound, tapOnPress } from '../../lib/sounds';
 import { isDesktopShell, captureScreen, keyboardWishChanged, onSummon, trackKeyboardWish } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
@@ -126,6 +127,10 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   useEffect(() => trackKeyboardWish(() => surfaceNow.current === 'expanded'), []);
   useEffect(() => keyboardWishChanged(), [surface]);
   useEffect(() => agents.on('shownElsewhere', () => settingsStore.get().stepAside && dispatch({ type: 'collapse' })), [agents]);
+  // Small sounds: a tap on anything pressed, notes when a job starts and when it ends (Settings can turn them off).
+  useEffect(() => tapOnPress(), []);
+  useEffect(() => agents.on('started', () => playSound('start')), [agents]);
+  useEffect(() => agents.on('finished', (job) => job.status !== 'stopped' && playSound(job.status === 'done' ? 'done' : 'fail')), [agents]);
   useEffect(
     () =>
       agents.on('finished', (job) => {
@@ -209,7 +214,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         busy={status.tone === 'working'}
         homeRows={homeRows}
         notice={noticeJob === null ? null : <IslandNotice hub={agents} jobId={noticeJob} onOpen={openPanel} onGone={() => setNoticeJob(null)} />}
-        home={<IslandHome hub={agents} userName={settings.userName} onAsk={askInChat} />}
+        home={<IslandHome hub={agents} userName={settings.userName} />}
         settings={<IslandSettings />}
         chat={
           <LaavaCompanionChat

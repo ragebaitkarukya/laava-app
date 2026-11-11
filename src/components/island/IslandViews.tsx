@@ -1,11 +1,11 @@
 /**
- * What the island shows besides the chat and the settings: Home (a greeting,
- * the jobs in hand as tracks, and a field to type in), and the notice when a
- * job finishes while the island is closed.
+ * What the island shows besides the chat and the settings: Home (a greeting
+ * and the jobs in hand as tracks), and the notice when a job finishes while
+ * the island is closed.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { AgentHub, AgentJob } from '../../lib/agents/agent-hub';
 import { getTimePeriodInfo } from '../../lib/greetings';
 import { ActivityIcon, jobActivity } from '../agents/ActivityIcon';
@@ -15,7 +15,7 @@ import { jobTitle, useAgentJob, useAgentJobs } from '../agents/useAgents';
 /** A job that ended this recently still has its track on Home, so its result can be read there. */
 export const RECENT_MS = 60_000;
 /** Home grows by one row per job up to this many; more than that scroll inside it. */
-export const HOME_ROWS_MAX = 3;
+export const HOME_ROWS_MAX = 4;
 
 const endedAt = (job: AgentJob) => job.startedAt + (job.durationMs ?? 0);
 
@@ -39,26 +39,20 @@ export function useHomeJobs(hub: AgentHub): AgentJob[] {
   return shown;
 }
 
-/** Home: say hello, show the jobs in hand, and let the user type straight away. Sending opens the chat with the message. */
-export const IslandHome: React.FC<{ hub: AgentHub; userName: string; onAsk: (text: string) => void }> = ({ hub, userName, onAsk }) => {
-  const [text, setText] = useState('');
+/** Home: say hello and show the jobs in hand. Asking is done in the chat (one click on the tab beside Home). */
+export const IslandHome: React.FC<{ hub: AgentHub; userName: string }> = ({ hub, userName }) => {
   const jobs = useHomeJobs(hub);
   const running = jobs.filter((job) => job.status === 'running').length;
   // "Good evening, Manas", or just "Good evening" before AskLaava knows a name.
   const greeting = userName.trim() ? getTimePeriodInfo(userName).timeGreeting : getTimePeriodInfo('you').timeGreeting.replace(', you', '');
-  const send = () => {
-    if (!text.trim()) return;
-    onAsk(text.trim());
-    setText('');
-  };
   return (
-    <div className="flex size-full flex-col px-5 pb-4">
+    <div className="flex size-full flex-col px-4 pb-3.5">
       <div className="pb-3 text-center">
         <p className="text-[17px] font-semibold tracking-tight">{/[?!.]$/.test(greeting) ? greeting : `${greeting}.`}</p>
-        <p className="mt-0.5 text-[12px] text-[var(--laava-muted)]">{running === 0 ? 'Tell me what you need.' : running === 1 ? '1 job running' : `${running} jobs running`}</p>
+        <p className="mt-0.5 text-[12px] text-[var(--laava-muted)]">{running === 0 ? 'Ask me anything in the chat.' : running === 1 ? '1 job running' : `${running} jobs running`}</p>
       </div>
       {jobs.length > 0 && (
-        <div className="mb-3 flex min-h-0 flex-col gap-2 overflow-y-auto" role="list" aria-label="Jobs">
+        <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto" role="list" aria-label="Jobs">
           {jobs.map((job) => (
             <div key={job.id} role="listitem" className="shrink-0">
               <JobTrack hub={hub} job={job} compact />
@@ -66,19 +60,6 @@ export const IslandHome: React.FC<{ hub: AgentHub; userName: string; onAsk: (tex
           ))}
         </div>
       )}
-      <div className="laava-field mt-auto flex shrink-0 items-center gap-1 rounded-full p-1 pl-4">
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && send()}
-          aria-label="Ask AskLaava"
-          placeholder="AskLaava…"
-          className="h-8 min-w-0 flex-1 bg-transparent text-[14px] text-[var(--laava-text)] outline-none placeholder:text-[var(--laava-muted)]"
-        />
-        <button type="button" onClick={send} disabled={!text.trim()} aria-label="Send" className="laava-send flex size-8 shrink-0 items-center justify-center rounded-full">
-          <ArrowUp className="size-4" />
-        </button>
-      </div>
     </div>
   );
 };

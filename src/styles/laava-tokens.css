@@ -1,29 +1,29 @@
 /*
- * AskLaava surface tokens. Two colours carry everything: black, and a warm
- * off-white (paper, not screen white) for text, for the things you press and
- * for the tile of a job that is at work. Red means something did not work;
- * green is kept for the chat's own small status marks.
+ * AskLaava surface tokens. Black and plain white carry the island; colour
+ * comes in pastels: lavender for what you press, and one pastel per job.
+ * Soft red means something did not work.
  */
 :root {
   /* The island */
-  --laava-panel: #0e0e0d;
-  --laava-panel-raised: #1a1a18;
-  --laava-chip: #1f1f1d;
-  --laava-bubble-assistant: #201f1d;
-  --laava-bubble-user: #ece5d6;
-  --laava-bubble-user-top: #f6f1e6;
-  --laava-bubble-user-ink: #12110f;
-  --laava-text: #f3eee3;
-  --laava-muted: #9c968a;
-  --laava-border: rgb(243 238 227 / 9%);
-  --laava-border-strong: rgb(243 238 227 / 17%);
-  --laava-accent: #f1ebde;
-  --laava-accent-ink: #0e0e0d;
-  --laava-status-working: #7fcf9b;
-  --laava-status-warning: #e6c173;
-  --laava-status-error: #f08a80;
-  --laava-dots: rgb(243 238 227 / 4.5%);
-  --laava-focus: #f1ebde;
+  --laava-panel: #0e0e0e;
+  --laava-panel-raised: #1a1a1b;
+  --laava-chip: #1f1f21;
+  --laava-bubble-assistant: #202022;
+  --laava-bubble-user: #f4f4f6;
+  --laava-bubble-user-top: #ffffff;
+  --laava-bubble-user-ink: #111111;
+  --laava-text: #ffffff;
+  --laava-muted: #a1a1a8;
+  --laava-border: rgb(255 255 255 / 9%);
+  --laava-border-strong: rgb(255 255 255 / 17%);
+  /* What you press: lavender, the first of the pastels (see PASTELS in components/agents/useAgents.ts). */
+  --laava-accent: #c7b8ff;
+  --laava-accent-ink: #141414;
+  --laava-status-working: #a8e6c1;
+  --laava-status-warning: #ffe89a;
+  --laava-status-error: #ff9d9d;
+  --laava-dots: rgb(255 255 255 / 4.5%);
+  --laava-focus: #ffffff;
   --laava-radius-panel: 20px;
   --laava-radius-card: 14px;
   --laava-shadow-panel: 0 18px 52px rgb(0 0 0 / 30%);
@@ -408,61 +408,84 @@
 .laava-ink[data-live='true'] .loop-step { animation: laava-loop-step 1.5s ease-in-out infinite; }
 
 /*
- * A job, as a track on the island: a tile with its drawing, its name, the
- * line that says what it is doing, and a trail of what it has done so far.
- * While the job runs its tile is lit (warm white, black ink); when it ends
- * the light goes out and the tile keeps only an outline. Black and warm
- * white throughout; red only for what failed.
+ * A job, as a track on the island: small and rounded, a tile with its
+ * drawing, its name, the line that says what it is doing, and a trail of what
+ * it has done so far. Each job has its own pastel (--job, set on the track):
+ * while it runs its tile is filled with it; when it ends the fill fades to a
+ * tint and the drawing takes the colour. Red only for what failed.
  */
 .laava-track {
+  --job: #c7b8ff;
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  column-gap: 12px;
-  align-items: start;
-  padding: 10px 12px 10px 10px;
-  border: 1px solid var(--laava-border);
-  border-radius: 16px;
-  background: var(--laava-panel-raised);
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 7px 9px 7px 7px;
+  border: 1px solid color-mix(in srgb, var(--job) 20%, transparent);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--job) 8%, var(--laava-panel-raised));
   transition:
     opacity 240ms var(--laava-ease-out),
-    transform 340ms var(--laava-ease-out);
+    transform 340ms var(--laava-ease-out),
+    border-color 200ms var(--laava-ease-out);
+}
+.laava-track:hover {
+  border-color: color-mix(in srgb, var(--job) 42%, transparent);
 }
 .laava-track-tile {
-  --ink-back: var(--laava-panel-raised);
+  --ink-back: color-mix(in srgb, var(--job) 22%, var(--laava-panel-raised));
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--laava-border-strong);
-  border-radius: 13px;
-  color: var(--laava-text);
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--job) 22%, transparent);
+  color: var(--job);
   transition:
     background-color 280ms var(--laava-ease-out),
     color 280ms var(--laava-ease-out),
-    border-color 280ms var(--laava-ease-out),
     transform 460ms cubic-bezier(0.3, 1.45, 0.6, 1);
 }
 .laava-track-tile[data-lit='true'] {
-  --ink-back: var(--laava-accent);
-  border-color: transparent;
-  background: var(--laava-accent);
-  color: var(--laava-accent-ink);
+  --ink-back: var(--job);
+  background: var(--job);
+  color: #141414;
 }
-.laava-track[data-agent-status='failed'] .laava-track-tile {
-  border-color: rgb(240 138 128 / 45%);
-  color: var(--laava-status-error);
+/* Hover is seen many times a day: the tile barely stirs, and only for a real pointer. */
+@media (hover: hover) and (pointer: fine) {
+  .laava-track:hover .laava-track-tile {
+    transform: scale(1.05);
+  }
+}
+/* The dots that fly out of a tile when its job is done (moved by GSAP in JobTrack.tsx). */
+.laava-track-tile {
+  position: relative;
+}
+.laava-spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.laava-track[data-agent-status='failed'] {
+  --job: var(--laava-status-error);
 }
 .laava-track[data-agent-status='stopped'] .laava-track-tile {
   color: var(--laava-muted);
+  background: rgb(255 255 255 / 7%);
 }
 /* A job arrives: the track rises into place and its tile springs up, a touch past its size, as the first drawing starts. */
 @starting-style {
   .laava-track {
     opacity: 0;
-    transform: translateY(10px) scale(0.97);
+    transform: translateY(8px) scale(0.96);
   }
   .laava-track-tile {
-    transform: scale(0.4);
+    transform: scale(0.4) rotate(-12deg);
   }
 }
 /* The line under the name: a new one comes up from below as the work changes. */
@@ -480,31 +503,49 @@
 .laava-track-stop {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--laava-border-strong);
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
   color: var(--laava-muted);
   transition:
     color 150ms var(--laava-ease-out),
-    border-color 150ms var(--laava-ease-out),
+    background-color 150ms var(--laava-ease-out),
     transform 150ms var(--laava-ease-out);
 }
 .laava-track-stop:hover {
-  border-color: var(--laava-muted);
-  color: var(--laava-text);
+  background: var(--job);
+  color: #141414;
 }
 .laava-track-stop:active {
-  transform: scale(0.9);
+  transform: scale(0.88);
+}
+/* A small rounded button in the job's colour ("Try again"). */
+.laava-track-button {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--job) 24%, transparent);
+  color: var(--job);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition:
+    background-color 150ms var(--laava-ease-out),
+    transform 150ms var(--laava-ease-out);
+}
+.laava-track-button:hover {
+  background: color-mix(in srgb, var(--job) 38%, transparent);
+}
+.laava-track-button:active {
+  transform: scale(0.95);
 }
 
 /* The trail: one small mark per step, in the order they happened, joined by a hairline. */
 .laava-trail {
   display: flex;
+  flex: none;
   align-items: center;
-  height: 16px;
-  margin-top: 6px;
-  color: var(--laava-muted);
+  height: 14px;
+  color: color-mix(in srgb, var(--job) 55%, var(--laava-muted));
 }
 .laava-trail li {
   display: flex;
@@ -515,19 +556,20 @@
 }
 .laava-trail li + li::before {
   content: '';
-  width: 8px;
+  width: 5px;
   height: 1px;
-  margin: 0 3px;
-  background: var(--laava-border-strong);
+  margin: 0 2px;
+  background: color-mix(in srgb, var(--job) 35%, transparent);
 }
-.laava-trail li[data-status='running'] {
-  color: var(--laava-text);
+.laava-trail li[data-status='running'],
+.laava-trail li[data-status='done']:last-child {
+  color: var(--job);
 }
 .laava-trail li[data-status='failed'] {
   color: var(--laava-status-error);
 }
 .laava-trail .laava-ink {
-  stroke-width: 2;
+  stroke-width: 2.1;
 }
 @starting-style {
   .laava-trail li {

@@ -116,10 +116,14 @@ test('several agents at once each keep their own card', async ({ page }) => {
   await expect(tracks).toHaveCount(2);
   await expect(tracks.nth(0)).toContainText('Play the latest video by wemmbu');
   await expect(tracks.nth(1)).toContainText('And put on the newest one by veritasium');
-  // Home grew by a row for each, and the field to type in is still inside the island.
+  // Home grew by a row for each: the last track is inside the island. Home has no field to type in (asking is done in the chat).
   const island = await page.locator('[data-hit-region]').boundingBox();
-  const field = await page.getByRole('textbox', { name: 'Ask AskLaava' }).boundingBox();
-  expect(field!.y + field!.height).toBeLessThan(island!.y + island!.height);
+  const last = await tracks.nth(1).boundingBox();
+  expect(last!.y + last!.height).toBeLessThan(island!.y + island!.height);
+  await expect(page.locator('[data-layer="home"]').getByRole('textbox')).toHaveCount(0);
+  // Each job has its own pastel.
+  const colours = await tracks.evaluateAll((all) => all.map((el) => getComputedStyle(el).getPropertyValue('--job').trim()));
+  expect(new Set(colours).size).toBe(2);
   await page.locator('[data-layer="home"]').getByRole('tab', { name: 'Chat' }).click();
   // Each finishes as failed (its only step failed) with the agent's own explanation, and offers a retry.
   const inChat = page.locator('[data-layer="chat"]').getByRole('status', { name: /^Agent:/ });

@@ -121,7 +121,7 @@ describe('the jobs Home shows', () => {
 
   it('make Home one row taller each, starting from the greeting alone', () => {
     expect(homeHeight(0)).toBe(HOME_HEIGHT.idle);
-    expect(homeHeight(1)).toBeGreaterThan(HOME_HEIGHT.idle + 80);
+    expect(homeHeight(1)).toBeGreaterThan(HOME_HEIGHT.idle + 44);
     expect(homeHeight(3) - homeHeight(2)).toBe(homeHeight(2) - homeHeight(1));
     // The tallest Home still fits the stage the island is cut from.
     expect(homeHeight(HOME_ROWS_MAX)).toBeLessThanOrEqual(SHAPES.settings.h);

@@ -31,15 +31,15 @@ export type IslandTab = 'home' | 'chat' | 'settings';
 export type IslandView = 'bead' | 'pill' | 'notice' | IslandTab;
 
 /** Home is short when it only greets, and one row taller for each job it shows (IslandViews caps the rows). */
-export const HOME_HEIGHT = { idle: 184, row: 90 };
-export const homeHeight = (rows: number) => (rows <= 0 ? HOME_HEIGHT.idle : HOME_HEIGHT.idle + 4 + rows * HOME_HEIGHT.row);
+export const HOME_HEIGHT = { idle: 122, row: 54 };
+export const homeHeight = (rows: number) => (rows <= 0 ? HOME_HEIGHT.idle : HOME_HEIGHT.idle + 2 + rows * HOME_HEIGHT.row);
 
 /** The size of each view. Top corners are always square: the island is part of the screen edge. */
 export const SHAPES: Record<IslandView, IslandShape> = {
   bead: { w: 88, h: 10, r: 5 },
   pill: { w: 330, h: 40, r: 20 },
   notice: { w: 420, h: 80, r: 22 },
-  home: { w: 520, h: HOME_HEIGHT.idle, r: 26 },
+  home: { w: 440, h: HOME_HEIGHT.idle, r: 26 },
   chat: { w: 560, h: 640, r: 28 },
   settings: { w: 880, h: 640, r: 28 },
 };
@@ -63,7 +63,7 @@ export function islandView(state: { surface: SurfaceMode; tab: IslandTab; notice
 const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const barButton =
-  'flex h-7 w-9 items-center justify-center rounded-full text-[var(--laava-muted)] transition-[background-color,color,transform] duration-150 ease-[var(--laava-ease-out)] hover:text-[var(--laava-text)] active:scale-[0.94] aria-selected:bg-[var(--laava-panel-raised)] aria-selected:text-[var(--laava-text)]';
+  'flex h-7 w-9 items-center justify-center rounded-full text-[var(--laava-muted)] transition-[background-color,color,transform] duration-150 ease-[var(--laava-ease-out)] hover:text-[var(--laava-text)] active:scale-[0.9] aria-selected:bg-[var(--laava-panel-raised)] aria-selected:text-[var(--laava-accent)]';
 
 export interface IslandProps {
   surface: SurfaceMode;

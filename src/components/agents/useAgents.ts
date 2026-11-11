@@ -18,6 +18,10 @@ export function jobTitle(job: AgentJob): string {
   return title.length > 52 ? `${title.slice(0, 51).trimEnd()}…` : title;
 }
 
+/** Each job has its own pastel, taken in turn: its tile, the tint of its track, its trail. (Lavender, mint, peach, sky, pink, butter.) */
+export const PASTELS = ['#c7b8ff', '#a8e6c1', '#ffcfa8', '#a8d8ff', '#ffb8d2', '#ffe89a'] as const;
+export const jobPastel = (jobId: number) => PASTELS[(jobId - 1) % PASTELS.length];
+
 /** A job's state in a word. */
 export const STATUS_WORD: Record<AgentJob['status'], string> = { running: 'Working', done: 'Done', failed: "Couldn't finish", stopped: 'Stopped' };
 

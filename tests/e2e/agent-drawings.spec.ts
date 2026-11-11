@@ -99,3 +99,18 @@ test('a drawing is drawn stroke by stroke when it appears, and stays inside its 
   });
   expect(escaped).toEqual([]);
 });
+
+test('a job that finishes well gets its small burst once; one that fails does not; each job has its own pastel', async ({ page }) => {
+  await page.goto('/?phase=agents');
+  const home = page.getByRole('region', { name: 'Home tracks' });
+  const done = home.getByRole('status', { name: 'Agent: Write down three ideas and play apocalypse' });
+  const failed = home.getByRole('status', { name: 'Agent: Delete old-notes.txt and close notepad' });
+  await expect(done).toHaveAttribute('data-agent-status', 'done', { timeout: 15_000 });
+  await expect(failed).toHaveAttribute('data-agent-status', 'failed', { timeout: 15_000 });
+  await expect(done.locator('.laava-track-tile')).toHaveAttribute('data-celebrated', 'true');
+  expect(await failed.locator('.laava-track-tile').getAttribute('data-celebrated')).toBeNull();
+  // The dots are gone again once they have flown.
+  await expect(done.locator('.laava-spark')).toHaveCount(0, { timeout: 3000 });
+  const colours = await home.getByRole('status').evaluateAll((all) => all.map((el) => getComputedStyle(el).getPropertyValue('--job').trim()));
+  expect(new Set(colours).size).toBe(colours.length);
+});

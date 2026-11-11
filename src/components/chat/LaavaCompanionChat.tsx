@@ -304,7 +304,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           'agentJobId' in msg ? (
             <AgentJobCard key={msg.id} hub={agents} jobId={msg.agentJobId} />
           ) : (
-            <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+            <div key={msg.id} className={`laava-enter flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
               <div
                 className={`max-w-[88%] rounded-[var(--laava-radius-card)] px-3.5 py-2.5 text-[14px] leading-[1.5] ${
                   msg.role === 'user' ? 'laava-bubble laava-bubble-out whitespace-pre-wrap' : 'laava-bubble laava-bubble-in'

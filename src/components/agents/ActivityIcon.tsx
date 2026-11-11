@@ -192,13 +192,15 @@ const DRAWINGS: Record<IconKind, React.ReactNode> = {
       </g>
     </>
   ),
-  // Between steps: from the step just done to the next one, not yet reached.
+  // Between steps: a thought, rising from two small bubbles, its dots counted off as it is worked out.
   think: (
     <>
-      <circle cx="6.5" cy="16.5" r="1.7" className="dot" />
-      <path d="M8.4 15L15.4 9.3" className="dashed" />
-      <Ink d="M19.9 7.5a2.4 2.4 0 1 1-4.8 0a2.4 2.4 0 0 1 4.8 0z" />
-      <circle cx="6.5" cy="16.5" r="1.25" className="dot part loop-step" />
+      <Ink d={box(4.5, 3, 16.5, 11, 5.5)} />
+      <Ink d="M8.4 17.6a1.5 1.5 0 1 1-3 0a1.5 1.5 0 0 1 3 0z" i={1} />
+      <circle cx="3.6" cy="20.9" r="0.85" className="dot" />
+      {[9.2, 12.75, 16.3].map((x, n) => (
+        <circle key={x} cx={x} cy="8.5" r="1.05" className="dot loop-count" style={{ '--n': n } as React.CSSProperties} />
+      ))}
     </>
   ),
   done: (

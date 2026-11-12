@@ -48,8 +48,13 @@ export async function signInWithGoogle(): Promise<string> {
   if (error || !data.url) throw new Error("Couldn't reach the sign-in service. Check your connection and try again.");
   if (!isDesktopShell) return new Promise<string>(() => {}); // the page is on its way to Google
 
+  // The door is opened before the browser is: someone already signed in to Google is sent back within a second
+  // (found 2026-11-13: the browser arrived at a door nobody was holding yet).
+  const comesBack = invoke<string>('await_sign_in');
+  comesBack.catch(() => {}); // handled below; this only keeps an early failure from being reported as unhandled
+  await new Promise((ready) => setTimeout(ready, 250));
   await openInBrowser(data.url);
-  const query = await invoke<string>('await_sign_in').catch(() => {
+  const query = await comesBack.catch(() => {
     throw new Error("The sign-in didn't come back. Try again.");
   });
   const code = new URLSearchParams(query).get('code');

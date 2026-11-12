@@ -1,5 +1,7 @@
 # Onboarding voiceover: script to record
 
+> 2026-11-13: recorded with a generated voice, with a slightly changed opening. The recording is `public/onboarding/intro.mp3`; the subtitles and their times as used in the app are in `src/components/onboarding/intro.ts`. The table below is the original script and the plan for what the screen does during each block (not built yet).
+
 This is the voice that plays once, right after someone signs in and presses "Meet AskLaava". When it ends, the island takes over and they are in the app.
 
 **How to record:** one take per block if you can, normal speaking pace, a little smile in the voice. Leave about half a second of silence between blocks. No music under it (we can add that later). Any quiet room and a phone microphone held 15 cm away is fine. Save as WAV or MP3.

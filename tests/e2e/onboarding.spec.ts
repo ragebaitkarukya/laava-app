@@ -53,14 +53,18 @@ test('signed in, it says hello by first name, goes up to the top, speaks its int
   const box = (await top.boundingBox())!;
   expect(box.x + box.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
 
+  // Without the recording (as on a PC with no sound) the subtitles keep time by the clock, which this test drives.
+  await page.route('**/onboarding/intro.mp3', (route) => route.abort());
   await page.clock.install();
   await top.getByRole('button', { name: 'Meet AskLaava' }).click();
-  await expect(top).toContainText("Give me one minute and I'll show you how it works.");
+  await expect(top).toContainText("Hey, I'm Manas, and I built AskLaava.");
   // The lines follow the clock when there is no recording, and there is no way to skip: it is one minute, once.
   await expect(top.getByRole('button')).toHaveCount(0);
-  await page.clock.runFor(9_000);
+  await page.clock.runFor(4_000);
+  await expect(top).toContainText("it's not my voice (am just too shy T_T)");
+  await page.clock.runFor(6_000);
   await expect(top).toContainText('AskLaava lives up here');
-  await page.clock.runFor(62_000);
+  await page.clock.runFor(50_000);
 
   // AskLaava itself, greeting by the name Google gave; and it is not offered again.
   await expect(page.locator('.laava-island')).toHaveCount(1);

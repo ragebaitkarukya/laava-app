@@ -63,7 +63,7 @@ export interface ChatTurn {
  */
 export type AgentEvent = 'started' | 'finished' | 'shownElsewhere';
 
-const MAX_TURNS = 8;
+const MAX_TURNS = 16;
 /** If the agent model has not said whether a message is a task by now, it is treated as conversation, so chat never waits long. */
 const TASK_CHECK_DEADLINE_MS = 5000;
 /** How much earlier conversation an agent sees, so "play his newest one" can be resolved. */
@@ -83,6 +83,7 @@ You can start and close installed apps, play music in Spotify, pause, resume and
 - When the task is done, report it the way a person texts a friend: one to three short plain sentences, each on its own line. First what was done; then, only if there is something worth knowing, the specifics (names, titles, where it was saved). Each sentence under 15 words. No markdown, no offers, no questions.
 - If a tool fails, do not repeat the same call and do not work around it by guessing: reply with one sentence saying what stopped it. Never say something was done when it was not.
 - Every tool checks its own result (the window really opened or closed, the song really started). Report what the tool said happened, in its words, not what was asked for.
+- To do something INSIDE an app that no other tool covers (press a button, choose a menu item, tick a box, fill in a field, read what a window shows): open the app with open_app if it is not open, read it with see_window, then use press_control, type_into and scroll_in with the ids it gave. Each of those answers with the window as it is afterwards: read that to check what happened and to find the next id. Ids from an earlier look are stale once the window changes. If the control you need is not in the list, scroll or open the menu that holds it; never guess an id. If typing or pressing in the app fails, say so: do not do something else instead (do not write a file because typing into a window failed).
 - "Open Spotify and play X" is one job for play_on_spotify (it opens Spotify itself). Use open_app only when the user wants the app and nothing more.
 - Lines in the conversation that look like "(Background agent, finished. Task: ... Outcome: ...)" are the app's own record of earlier jobs. Read them for context; never write a line like that yourself.
 - A task is something to be DONE on the computer: an app, page or file opened, or files and folders created, changed or looked at. Looking counts: what is in a folder, whether a file exists, what a file says. Look with a tool every time; never answer those from memory or from earlier messages, because things change.

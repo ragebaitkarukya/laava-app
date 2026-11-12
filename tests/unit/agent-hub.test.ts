@@ -202,7 +202,7 @@ describe('AgentHub', () => {
     const hub = new AgentHub(forever, [find]);
     await hub.tryStart('loop');
     for (let i = 0; i < 10; i++) await settle();
-    expect(hub.getJob(1)).toMatchObject({ status: 'failed', result: 'Stopped after 8 rounds without finishing.' });
-    expect(hub.getJob(1)!.steps).toHaveLength(8);
+    expect(hub.getJob(1)).toMatchObject({ status: 'failed', result: 'Stopped after 16 rounds without finishing.' });
+    expect(hub.getJob(1)!.steps).toHaveLength(16);
   });
 });

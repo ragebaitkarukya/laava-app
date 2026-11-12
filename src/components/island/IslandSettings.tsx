@@ -4,7 +4,7 @@
  * the page says so instead of showing a switch that does nothing.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import pkg from '../../../package.json';
 import { INTEGRATIONS } from '../../lib/agents/integrations';
 import { callShell, isDesktopShell } from '../../lib/desktop-shell';
@@ -82,6 +82,45 @@ function Keys({ keys }: { keys: string[] }) {
 const field =
   'w-full rounded-[10px] border border-[var(--laava-border-strong)] bg-[var(--laava-panel)] px-3 py-2 text-[13px] text-[var(--laava-text)] outline-none transition-[border-color] duration-150 placeholder:text-[var(--laava-muted)] focus:border-[var(--laava-muted)]';
 
+/**
+ * Which microphone dictation listens to: every one Windows has, found when Settings opens and again whenever one is
+ * plugged in or removed. Windows gives their names only once the microphone has been allowed, which the shell does.
+ */
+function MicrophonePicker({ chosen }: { chosen: string }) {
+  const [microphones, setMicrophones] = useState<MediaDeviceInfo[]>([]);
+  useEffect(() => {
+    const devices = navigator.mediaDevices;
+    if (!devices?.enumerateDevices) return;
+    let alive = true;
+    const look = () => void devices.enumerateDevices().then((all) => alive && setMicrophones(all.filter((d) => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications')));
+    look();
+    devices.addEventListener('devicechange', look);
+    return () => {
+      alive = false;
+      devices.removeEventListener('devicechange', look);
+    };
+  }, []);
+  const missing = chosen !== '' && !microphones.some((m) => m.deviceId === chosen);
+  return (
+    <div className="px-3.5 py-3">
+      <label className="text-[13px] font-medium" htmlFor="laava-microphone">
+        Microphone
+      </label>
+      <select id="laava-microphone" className={`${field} mt-1.5`} value={missing ? '' : chosen} onChange={(e) => set({ microphoneId: e.target.value })}>
+        <option value="">Windows' default</option>
+        {microphones.map((m, i) => (
+          <option key={m.deviceId} value={m.deviceId}>
+            {m.label || `Microphone ${i + 1}`}
+          </option>
+        ))}
+      </select>
+      <p className="mt-1 text-[12px] text-[var(--laava-muted)]">
+        {microphones.length === 0 ? 'No microphone found.' : missing ? 'The one you chose is not connected, so the default is used.' : 'What dictation listens to. Only AskLaava uses this choice; Windows keeps its own.'}
+      </p>
+    </div>
+  );
+}
+
 function General({ s }: { s: Settings }) {
   return (
     <>
@@ -100,6 +139,9 @@ function General({ s }: { s: Settings }) {
           <textarea id="laava-context" rows={3} className={`${field} mt-1.5 resize-none`} value={s.userContext} onChange={(e) => set({ userContext: e.target.value })} />
           <p className="mt-1 text-[12px] text-[var(--laava-muted)]">Your work, how you like answers. AskLaava reads this with every message.</p>
         </div>
+      </Group>
+      <Group label="Voice">
+        <MicrophonePicker chosen={s.microphoneId} />
       </Group>
       <Group label="The island">
         <Row title="Open when the pointer rests on it" about="Off, it opens only on a click or Alt + Space.">

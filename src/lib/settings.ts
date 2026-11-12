@@ -21,6 +21,8 @@ export interface Settings {
   stepAside: boolean;
   /** A tap when something is pressed, and a few notes when a job starts and ends. */
   sounds: boolean;
+  /** The microphone dictation listens to (its device id); empty for Windows' own default. */
+  microphoneId: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyWhenDone: true,
   stepAside: true,
   sounds: true,
+  microphoneId: '',
 };
 
 const KEY = 'laava.settings';

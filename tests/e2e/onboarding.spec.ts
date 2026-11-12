@@ -47,7 +47,7 @@ test('signed in, it says hello by first name, goes up to the top, speaks its int
   await card.getByRole('button', { name: 'Give me a home' }).click();
 
   // It now hangs from the top edge, in the middle, where the island will be.
-  const top = page.locator('.laava-onboard-top');
+  const top = page.locator('.laava-onboard');
   await expect(top).toContainText('I live up here now.');
   await expect.poll(async () => (await top.boundingBox())!.y).toBe(0);
   const box = (await top.boundingBox())!;
@@ -68,7 +68,7 @@ test('signed in, it says hello by first name, goes up to the top, speaks its int
 
   // AskLaava itself, greeting by the name Google gave; and it is not offered again.
   await expect(page.locator('.laava-island')).toHaveCount(1);
-  await expect(page.locator('.laava-onboard-top')).toHaveCount(0);
+  await expect(page.locator('.laava-onboard')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('laava.settings')!).userName)).toBe('Riya');
   await page.reload();
   await expect(page.locator('.laava-island')).toHaveCount(1);

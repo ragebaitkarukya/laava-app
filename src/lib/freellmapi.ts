@@ -32,8 +32,8 @@ export const FREELLMAPI_CONFIG = {
 export function planTrouble(status: number, body: string): string | null {
   if (status === 401) return 'Sign in again to keep using AskLaava.';
   if (status !== 402) return null;
-  if (body.includes('tasks_used_up')) return "You've used all 17 free agent tasks.";
-  return "You've used all 17 free messages.";
+  if (body.includes('tasks_used_up')) return "You've used this month's 17 free agent tasks. They start again on the 1st.";
+  return "You've used this month's 17 free messages. They start again on the 1st.";
 }
 
 export interface FreeLLMModel {

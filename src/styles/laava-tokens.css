@@ -945,25 +945,22 @@
 }
 
 /*
- * Onboarding (components/onboarding/Onboarding.tsx): a black card in the
- * middle of the screen, then the same black hanging from the top edge where
- * the island lives. AskLaava's mark stirs while it waits and moves while the
- * introduction is spoken.
+ * Onboarding (components/onboarding/Onboarding.tsx): ONE black surface from
+ * the first card to the app. It is a card in the middle of the screen, then it
+ * rises and widens into the shape the open island has, and at the end it draws
+ * in to the island's small bar, where the island itself takes over. It is a
+ * few moves in a person's whole time with the app, so they are given room
+ * (about 0.6 s, a curve that lands softly) and the size itself is animated:
+ * nothing else is on the page to be laid out again.
  */
-.laava-onboard-stage {
+.laava-onboard {
   position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-.laava-onboard-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  left: 50%;
+  top: calc(50% - 220px);
   width: 420px;
   height: 440px;
-  padding: 44px 34px 26px;
+  margin-left: -210px;
+  overflow: hidden;
   border-radius: 28px;
   background: linear-gradient(180deg, #000 0%, #101011 100%);
   box-shadow:
@@ -971,63 +968,114 @@
     0 0 0 1px rgb(255 255 255 / 6%),
     0 40px 90px rgb(0 0 0 / 70%);
   text-align: center;
-  pointer-events: auto;
   transition:
-    opacity 260ms var(--laava-ease-out),
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-@starting-style {
-  .laava-onboard-card {
-    opacity: 0;
-    transform: translateY(14px) scale(0.97);
-  }
-}
-.laava-onboard-top {
-  position: fixed;
-  top: 0;
-  left: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 620px;
-  margin-left: -310px;
-  padding: 20px 32px 22px;
-  border-radius: 0 0 28px 28px;
-  background: #000;
-  box-shadow: 0 30px 80px rgb(0 0 0 / 60%);
-  text-align: center;
-  transition:
-    opacity 240ms var(--laava-ease-out),
+    top 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-left 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 300ms var(--laava-ease-out),
     transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @starting-style {
-  .laava-onboard-top {
+  .laava-onboard {
     opacity: 0;
-    transform: translateY(-100%);
+    transform: translateY(16px) scale(0.96);
   }
 }
+.laava-onboard[data-reading='true'] {
+  top: calc(50% - 300px);
+  width: 560px;
+  height: 600px;
+  margin-left: -280px;
+}
+/* Up to where the island lives: its width, hanging from the top edge. */
+.laava-onboard[data-step='home'],
+.laava-onboard[data-step='intro'] {
+  top: 0;
+  width: 620px;
+  height: 178px;
+  margin-left: -310px;
+  border-radius: 0 0 28px 28px;
+  background: #000;
+}
+/* And in to the island's small bar (the bead: 88 by 10), where the island itself appears. */
+.laava-onboard[data-step='leaving'] {
+  top: 0;
+  width: 88px;
+  height: 10px;
+  margin-left: -44px;
+  border-radius: 0 0 5px 5px;
+  background: #000;
+  box-shadow: none;
+  transition-duration: 600ms;
+}
+.laava-onboard-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 44px 34px 26px;
+  transition:
+    opacity 300ms var(--laava-ease-out) 160ms,
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1) 160ms;
+}
+.laava-onboard[data-step='home'] .laava-onboard-body,
+.laava-onboard[data-step='intro'] .laava-onboard-body {
+  padding: 22px 32px 18px;
+}
+/* What is in the surface changes with it: the new words come up a moment after the shape has begun to move. */
+@starting-style {
+  .laava-onboard-body {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.laava-onboard-glow {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 190px;
+  height: 190px;
+}
+/* A soft light in the job colours behind the mark. */
+.laava-onboard-glow::before {
+  content: '';
+  position: absolute;
+  inset: 18px;
+  border-radius: 50%;
+  background: conic-gradient(from 210deg, #faedcb, #c9e4de, #c6def1, #dbcdf0, #f2c6de, #f7d9c4, #faedcb);
+  filter: blur(34px);
+  opacity: 0.34;
+}
+.laava-onboard-glow[data-small='true'] {
+  width: 44px;
+  height: 40px;
+}
+.laava-onboard-glow[data-small='true']::before {
+  inset: -6px;
+  filter: blur(16px);
+}
 .laava-onboard-mark {
+  position: relative;
   display: block;
   width: 96px;
   height: 82px;
   background: #fff;
   mask: url('/logo.svg') center / contain no-repeat;
   -webkit-mask: url('/logo.svg') center / contain no-repeat;
-  animation: laava-onboard-stir 3.2s ease-in-out infinite;
 }
-.laava-onboard-mark[data-small='true'] {
+.laava-onboard-glow[data-small='true'] .laava-onboard-mark {
   width: 44px;
   height: 38px;
 }
+/* While the introduction is spoken the mark only breathes: no beat. */
 .laava-onboard-mark[data-speaking='true'] {
-  animation: laava-onboard-speak 1.1s ease-in-out infinite;
+  animation: laava-onboard-breathe 2.6s ease-in-out infinite;
 }
-@keyframes laava-onboard-stir {
-  50% { transform: scale(1.04); opacity: 0.86; }
-}
-@keyframes laava-onboard-speak {
-  35% { transform: scale(1.1); }
-  70% { transform: scale(0.97); }
+@keyframes laava-onboard-breathe {
+  50% { opacity: 0.72; }
 }
 /* A line of the introduction: it comes up as the one before it goes. */
 .laava-onboard-line {
@@ -1065,9 +1113,73 @@
   .laava-onboard-mark {
     animation: none;
   }
-  .laava-onboard-card,
-  .laava-onboard-top,
+  .laava-onboard,
+  .laava-onboard-body,
   .laava-onboard-line {
     transition-duration: 0ms;
+    transition-delay: 0ms;
   }
+}
+
+/*
+ * What is left of the month (components/island/UsageRing.tsx): a ring in the
+ * island's bar, and a card that hangs under it while the pointer rests there.
+ */
+.laava-usage-ring {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--laava-chip);
+  transition: transform 150ms var(--laava-ease-out);
+}
+.laava-usage-ring:active {
+  transform: scale(0.9);
+}
+.laava-usage-ring circle {
+  transition: stroke-dasharray 500ms var(--laava-ease-out);
+}
+.laava-usage-card {
+  position: fixed;
+  z-index: 60;
+  width: 232px;
+  margin-left: -116px;
+  padding: 14px 16px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #2a2a2d 0%, #1c1c1e 100%);
+  color: #fff;
+  font-family: var(--laava-font);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    0 18px 40px rgb(0 0 0 / 60%);
+  pointer-events: none;
+  transform-origin: 50% 0;
+  transition:
+    opacity 150ms var(--laava-ease-out),
+    transform 200ms var(--laava-ease-out);
+}
+@starting-style {
+  .laava-usage-card {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+}
+.laava-usage-bar {
+  height: 4px;
+  margin-top: 7px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 14%);
+  overflow: hidden;
+}
+.laava-usage-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #fff;
+  transform-origin: left;
+  transition: transform 400ms var(--laava-ease-out);
+}
+.laava-usage-bar[data-spent='true'] span {
+  background: var(--laava-status-error);
 }

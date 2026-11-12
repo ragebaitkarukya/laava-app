@@ -27,6 +27,7 @@ import { useSettings } from '../../lib/settings';
 import { ActivityIcon, type IconKind } from '../agents/ActivityIcon';
 import { IslandMotion, type IslandShape } from './islandMotion';
 import { TypingDots } from '../chat/TypingDots';
+import { UsageRing } from './UsageRing';
 
 export type IslandTab = 'home' | 'chat' | 'settings';
 export type IslandView = 'bead' | 'pill' | 'notice' | IslandTab;
@@ -176,13 +177,14 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
           <MessageCircle className="size-[15px]" />
         </button>
       </div>
+      <span className="ml-auto mr-1.5">{open && <UsageRing />}</span>
       <button
         type="button"
         role="tab"
         aria-selected={tab === 'settings'}
         aria-label="Settings"
         title="Settings"
-        className={`${barButton} ml-auto w-7 bg-[var(--laava-chip)] aria-selected:bg-[var(--laava-panel-raised)]`}
+        className={`${barButton} w-7 bg-[var(--laava-chip)] aria-selected:bg-[var(--laava-panel-raised)]`}
         onClick={() => onTab(tab === 'settings' ? 'home' : 'settings')}
       >
         <SettingsIcon className="size-[15px]" />

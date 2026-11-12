@@ -74,38 +74,57 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
 interface Meter {
   allowed: boolean;
   left: Record<string, string>;
+  /** What /usage answers with: what is used of each, out of how many, and when the month starts again. */
+  usage: { messages: { used: number; limit: number }; tasks: { used: number; limit: number }; resetsAt: string };
 }
 async function meter(user: string, kind: 'message' | 'task' | 'follow' | 'peek'): Promise<Meter> {
   const { data, error } = await admin.rpc('meter', { p_user: user, p_kind: kind });
   if (error || !data?.[0]) throw new Error(`meter: ${error?.message ?? 'no row'}`);
-  const row = data[0] as { allowed: boolean; used_messages: number; used_tasks: number };
-  return { allowed: row.allowed, left: { 'x-laava-messages-left': String(Math.max(0, FREE.messages - row.used_messages)), 'x-laava-tasks-left': String(Math.max(0, FREE.tasks - row.used_tasks)) } };
+  const row = data[0] as { allowed: boolean; used_messages: number; used_tasks: number; resets_at: string };
+  const usage = { messages: { used: row.used_messages, limit: FREE.messages }, tasks: { used: row.used_tasks, limit: FREE.tasks }, resetsAt: row.resets_at };
+  return { allowed: row.allowed, usage, left: { 'x-laava-messages-left': String(Math.max(0, FREE.messages - row.used_messages)), 'x-laava-tasks-left': String(Math.max(0, FREE.tasks - row.used_tasks)) } };
 }
 
 const MAX_KEYS_TRIED = 3;
 const FIRST_ANSWER_MS = 9000;
-/** Where the next request to each provider starts among its keys, so they wear evenly. */
-const turn: Record<string, number> = {};
+/** A key that a provider has just rate-limited for a model is left alone this long; one it refused outright, much longer. */
+const REST_MS = { limited: 60_000, refused: 30 * 60_000 };
 
 /**
- * Sends one request upstream, trying each key of each provider that has the model. A key that is refused,
- * rate-limited or meets a server error gives way to the next; any other answer (also a 400: the request itself
- * is wrong) is the answer.
+ * How requests are spread. Every request is its own run of this function, and many run at once: two people
+ * asking at the same moment are simply two runs, each with its own key. Each run picks where to start among a
+ * provider's keys at random, so no key is everyone's first choice, and remembers (for as long as this instance
+ * of the function lives, which is many requests) which key was just limited for which model, so the next
+ * request does not spend a second finding that out again. Nothing here is shared state that could be corrupted
+ * by two runs at once: the only shared thing is the count of what each person has used, and that is one atomic
+ * step in the database (public.meter).
+ */
+const resting = new Map<string, number>();
+
+/**
+ * Sends one request upstream, trying a few keys of each provider that has the model. A key that is refused,
+ * rate-limited, slow to begin or meets a server error gives way to the next; any other answer (also a 400: the
+ * request itself is wrong) is the answer.
  */
 async function upstream(model: string, path: string, makeInit: (providerModel: string, key: string) => RequestInit): Promise<Response> {
   let last: Response | null = null;
   for (const [name, providerModel] of routesFor(model)) {
     const provider = PROVIDERS[name];
-    const start = (turn[name] = ((turn[name] ?? Math.floor(Math.random() * 1000)) + 1) % Math.max(1, provider.keys.length));
-    // A few keys, not all of them: a model whose day is used up on one key is usually used up on most, and the
-    // app has its own next model to go to. A key that has not begun to answer in 9 s is passed over.
-    for (let i = 0; i < Math.min(provider.keys.length, MAX_KEYS_TRIED); i++) {
-      const key = provider.keys[(start + i) % provider.keys.length];
+    const count = provider.keys.length;
+    const start = Math.floor(Math.random() * count);
+    const now = Date.now();
+    // Keys that are not resting first, in order from a random start; resting ones only if there is nothing else.
+    const order = Array.from({ length: count }, (_, i) => (start + i) % count);
+    const awake = order.filter((i) => (resting.get(`${name}:${i}:${providerModel}`) ?? 0) <= now);
+    for (const i of (awake.length ? awake : order).slice(0, MAX_KEYS_TRIED)) {
       const slow = new AbortController();
       const timer = setTimeout(() => slow.abort(), FIRST_ANSWER_MS);
-      const res = await fetch(`${provider.base}${path}`, { ...makeInit(providerModel, key), signal: slow.signal }).catch(() => null);
+      const res = await fetch(`${provider.base}${path}`, { ...makeInit(providerModel, provider.keys[i]), signal: slow.signal }).catch(() => null);
       clearTimeout(timer); // once it has begun to answer it may take as long as it needs
       if (res && res.status !== 401 && res.status !== 403 && res.status !== 429 && res.status < 500) return res;
+      // Limited, or too slow to begin (a provider under load hangs rather than refusing): either way, not this key for a minute.
+      if (!res || res.status === 429) resting.set(`${name}:${i}:${providerModel}`, now + REST_MS.limited);
+      if (res?.status === 401 || res?.status === 403) resting.set(`${name}:${i}:${providerModel}`, now + REST_MS.refused);
       await res?.body?.cancel();
       last = res;
     }
@@ -123,7 +142,10 @@ Deno.serve(async (req) => {
   if (!user) return refuse(401, 'signed_out', 'Sign in to use AskLaava.');
 
   try {
-    if (req.method === 'GET' && path === '/usage') return json(200, {}, (await meter(user, 'peek')).left);
+    if (req.method === 'GET' && path === '/usage') {
+      const now = await meter(user, 'peek');
+      return json(200, now.usage, now.left);
+    }
 
     if (req.method === 'POST' && path === '/audio/transcriptions') {
       const spent = await meter(user, 'follow');
@@ -143,7 +165,7 @@ Deno.serve(async (req) => {
       const agentStep = Array.isArray(body.tools) && body.tools.length > 0;
       const kind = !agentStep && req.headers.get('x-laava-kind') === 'message' ? 'message' : 'follow';
       const spent = await meter(user, kind);
-      if (!spent.allowed) return refuse(402, kind === 'message' ? 'messages_used_up' : 'plan_used_up', kind === 'message' ? 'All 17 free messages are used.' : 'The free plan is used up.', spent.left);
+      if (!spent.allowed) return refuse(402, kind === 'message' ? 'messages_used_up' : 'plan_used_up', kind === 'message' ? 'All 17 free messages of this month are used.' : 'The free plan is used up.', spent.left);
 
       const res = await upstream(String(body.model ?? 'auto'), '/chat/completions', (providerModel, key) => ({
         method: 'POST',
@@ -158,7 +180,7 @@ Deno.serve(async (req) => {
       const answer = await res.json();
       if (!answer?.choices?.[0]?.message?.tool_calls?.length) return json(200, answer, headers);
       const task = await meter(user, 'task');
-      if (!task.allowed) return refuse(402, 'tasks_used_up', 'All 17 free agent tasks are used.', task.left);
+      if (!task.allowed) return refuse(402, 'tasks_used_up', 'All 17 free agent tasks of this month are used.', task.left);
       return json(200, answer, { ...headers, ...task.left });
     }
   } catch (err) {

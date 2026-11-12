@@ -44,11 +44,17 @@ try {
   check('the signed-in user can read what is left', usage.ok && usage.headers.get('x-laava-messages-left') !== null, left(usage));
   const messagesLeft = Number(usage.headers.get('x-laava-messages-left'));
 
-  for (const model of ['qwen3.8-27b', 'gpt-oss-120b', 'gemini-3.5-flash', 'gemini-3.6-flash', 'auto']) {
+  // One model per provider must answer. Google's two newest flash models are reported but not required: on the free
+  // tier they sometimes hang for tens of seconds (measured directly, 2026-11-13), which the route answers by giving
+  // up on the key after 9 s, and the app by going to its next model.
+  for (const [model, required] of [['qwen3.8-27b', true], ['gpt-oss-120b', true], ['gemini-3-flash-preview', true], ['gemini-3.1-flash-lite', true], ['auto', true], ['gemini-3.5-flash', false], ['gemini-3.6-flash', false]]) {
     const t0 = performance.now();
     const res = await ask(model, 'follow', model.startsWith('gemini') ? { reasoning_effort: 'none' } : {});
     const text = res.ok ? (await res.json()).choices?.[0]?.message?.content ?? '' : (await res.text()).slice(0, 120);
-    check(`${model} answers`, res.ok && /ready/i.test(text), `${res.status}, ${Math.round(performance.now() - t0)} ms, "${String(text).trim().slice(0, 30)}"`);
+    const answered = res.ok && /ready/i.test(text);
+    const detail = `${res.status}, ${Math.round(performance.now() - t0)} ms, "${String(text).trim().slice(0, 30)}"`;
+    if (required) check(`${model} answers`, answered, detail);
+    else console.log(`${answered ? 'ok  ' : 'slow'} ${model} (not required)  (${detail})`);
   }
 
   const streamed = await ask('qwen3.8-27b', 'message', { stream: true });

@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { speechToText } from '../../lib/dictation';
+import { settingsStore } from '../../lib/settings';
 
 /**
  * `silent`: the microphone is open but gives no signal at all (unplugged, muted, or a virtual device with
@@ -72,7 +73,12 @@ export function useDictation(onText: (text: string) => void) {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return setState('unsupported');
       let stream: MediaStream;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+        const chosen = settingsStore.get().microphoneId;
+        // The microphone chosen in Settings; if it has been unplugged since, Windows' default rather than nothing.
+        stream = await navigator.mediaDevices
+          .getUserMedia({ audio: chosen ? { ...audio, deviceId: { exact: chosen } } : audio })
+          .catch((err) => (chosen ? navigator.mediaDevices.getUserMedia({ audio }) : Promise.reject(err)));
       } catch (err) {
         return setState((err as DOMException).name === 'NotFoundError' ? 'unsupported' : 'denied');
       }

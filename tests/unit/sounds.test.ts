@@ -7,8 +7,9 @@ describe("AskLaava's sounds", () => {
   it('are short and quiet, and say what happened by their shape', () => {
     for (const [name, tones] of Object.entries(SOUNDS)) {
       const length = Math.max(...tones.map((t) => t.at + t.ms));
-      expect(length, `${name} length`).toBeLessThanOrEqual(300);
-      for (const tone of tones) expect(tone.gain, `${name} loudness`).toBeLessThanOrEqual(0.06);
+      expect(length, `${name} length`).toBeLessThanOrEqual(360);
+      // Low tones (onboarding's thumps) are felt more than heard: the ear is far less sensitive down there, so they are given more.
+      for (const tone of tones) expect(tone.gain, `${name} loudness`).toBeLessThanOrEqual(tone.hz < 200 ? 0.35 : 0.06);
     }
     expect(SOUNDS.tap).toHaveLength(1);
     expect(SOUNDS.start[1].hz).toBeGreaterThan(SOUNDS.start[0].hz); // starting: up

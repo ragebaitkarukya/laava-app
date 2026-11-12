@@ -1,13 +1,13 @@
 /**
  * AskLaava's small sounds: a tap when something is pressed, two rising notes
  * when a job starts, a brighter pair when it finishes, a falling pair when it
- * could not. They are made here from plain tones (no sound files), kept short
+ * could not, and two low thumps for onboarding. They are made here from plain tones (no sound files), kept short
  * and quiet, and are silent when the user has turned sounds off.
  */
 
 import { settingsStore } from './settings';
 
-export type Sound = 'tap' | 'start' | 'done' | 'fail';
+export type Sound = 'tap' | 'start' | 'done' | 'fail' | 'thump' | 'settle';
 
 /** One tone: its pitch in Hz, when it starts and how long it rings (ms), and how loud (0..1). */
 export interface Tone {
@@ -27,6 +27,17 @@ export const SOUNDS: Record<Sound, readonly Tone[]> = {
   done: [
     { hz: 784, at: 0, ms: 90, gain: 0.05 },
     { hz: 1047, at: 85, ms: 190, gain: 0.05 },
+  ],
+  // Low and short, like something with weight being set down: onboarding's steps.
+  thump: [
+    { hz: 82, at: 0, ms: 170, gain: 0.3 },
+    { hz: 164, at: 0, ms: 70, gain: 0.08 },
+  ],
+  // The same weight coming to rest in its place, with a small bright note after it.
+  settle: [
+    { hz: 65, at: 0, ms: 240, gain: 0.32 },
+    { hz: 130, at: 0, ms: 90, gain: 0.1 },
+    { hz: 1047, at: 150, ms: 200, gain: 0.035 },
   ],
   fail: [
     { hz: 392, at: 0, ms: 110, gain: 0.045 },

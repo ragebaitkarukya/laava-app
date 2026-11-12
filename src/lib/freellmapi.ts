@@ -12,15 +12,29 @@
 import { buildLaavaMessages, type ChatMessage } from './laava-persona';
 import { quotaManager, modelRouter, estimateTokens } from './quota-gateway';
 import { CHAT_FIRST_TOKEN_DEADLINE_MS, type ModelRoute } from './model-routes';
+import { accessToken, SUPABASE_URL } from './supabase';
 
+/**
+ * Where models are asked: AskLaava's own route on Supabase (supabase/functions/model). It holds the
+ * providers' keys, picks one for each request and counts the free plan; the app holds no key at all.
+ * What a request is made with is the signed-in user's token, read each time it is needed.
+ * (Until 2026-11-13 this was a proxy on the developer's own PC with a key written here.)
+ */
 export const FREELLMAPI_CONFIG = {
-  baseUrl:
-    typeof window !== 'undefined' && window.location.port === '1420'
-      ? '/api/freellm/v1'
-      : 'http://127.0.0.1:31415/v1',
-  apiKey: 'freellmapi-916bbb002996579858d36073864328aaeed3a9d1ed4dbbca',
+  baseUrl: `${SUPABASE_URL}/functions/v1/model`,
+  get apiKey(): string {
+    return accessToken();
+  },
   defaultModel: 'auto',
 };
+
+/** What the route says when it will not answer, in words for the person: signed out, or the free plan used up. Null for any other failure. */
+export function planTrouble(status: number, body: string): string | null {
+  if (status === 401) return 'Sign in again to keep using AskLaava.';
+  if (status !== 402) return null;
+  if (body.includes('tasks_used_up')) return "You've used all 17 free agent tasks.";
+  return "You've used all 17 free messages.";
+}
 
 export interface FreeLLMModel {
   id: string;
@@ -36,12 +50,11 @@ export interface StreamCallbacks {
 }
 
 export class FreeLLMAPIService {
-  private baseUrl: string;
-  private apiKey: string;
-
-  constructor(baseUrl = FREELLMAPI_CONFIG.baseUrl, apiKey = FREELLMAPI_CONFIG.apiKey) {
-    this.baseUrl = baseUrl.replace(/\/+$/, '');
-    this.apiKey = apiKey;
+  private get baseUrl(): string {
+    return FREELLMAPI_CONFIG.baseUrl;
+  }
+  private get apiKey(): string {
+    return FREELLMAPI_CONFIG.apiKey;
   }
 
   /**
@@ -125,6 +138,9 @@ export class FreeLLMAPIService {
           temperature: 0.7,
           maxTokens: Math.min(route.maxTokens, maxTokens ?? Infinity),
           reasoningEffort: route.reasoningEffort,
+          // The reply to what the user said is the one request that counts as a message; a second model
+          // tried because the first stayed silent is the same message.
+          countsAsMessage: i === 0,
           signal: attempt.signal,
           onDelta: (delta) => {
             started = true;
@@ -137,7 +153,8 @@ export class FreeLLMAPIService {
       } catch (err) {
         if (signal?.aborted) return; // client closed: silent exit
         // Once text has reached the user the reply cannot be restarted on another model.
-        if (started || last) {
+        // A refusal by the plan (used up, signed out) is the answer: another model would be a way round it.
+        if (started || last || (err as { plan?: boolean }).plan) {
           callbacks.onError(err as Error);
           return;
         }
@@ -160,10 +177,12 @@ export class FreeLLMAPIService {
     maxTokens?: number;
     /** Sent as `reasoning_effort`; 'none' stops a reasoning model spending its budget on hidden thinking. */
     reasoningEffort?: 'none' | 'low';
+    /** This request is the reply to a message of the user's: the route counts it against the free plan. */
+    countsAsMessage?: boolean;
     signal?: AbortSignal;
     onDelta: (delta: string) => void;
   }): Promise<string> {
-    const { messages, model = FREELLMAPI_CONFIG.defaultModel, temperature, maxTokens, reasoningEffort, signal, onDelta } = request;
+    const { messages, model = FREELLMAPI_CONFIG.defaultModel, temperature, maxTokens, reasoningEffort, countsAsMessage, signal, onDelta } = request;
 
     const inputTokens = estimateTokens(JSON.stringify(messages));
     const reservationMaxTokens = maxTokens ?? 1000;
@@ -184,6 +203,7 @@ export class FreeLLMAPIService {
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
           'Content-Type': 'application/json',
+          'x-laava-kind': countsAsMessage ? 'message' : 'follow',
         },
         body: JSON.stringify({
           model: targetModel,
@@ -199,6 +219,8 @@ export class FreeLLMAPIService {
       if (!res.ok || !res.body) {
         breaker.recordFailure();
         const errorText = res.ok ? 'Response stream unavailable' : await res.text().catch(() => '');
+        const plan = planTrouble(res.status, errorText);
+        if (plan) throw Object.assign(new Error(plan), { plan: true });
         throw new Error(`AI Gateway HTTP ${res.status}: ${errorText}`);
       }
       breaker.recordSuccess();

@@ -24,6 +24,15 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
 });
 
+/**
+ * The signed-in user's token, kept current: what every request to the model route is made with
+ * (see FREELLMAPI_CONFIG). Empty when nobody is signed in; the route then refuses.
+ */
+let token = '';
+void supabase.auth.getSession().then(({ data }) => (token = data.session?.access_token ?? token));
+supabase.auth.onAuthStateChange((_event, session) => (token = session?.access_token ?? ''));
+export const accessToken = () => token;
+
 /** "Manas" from "Manas J", for a greeting. */
 export const firstName = (full: string) => full.trim().split(/\s+/)[0] ?? '';
 

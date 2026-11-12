@@ -947,8 +947,8 @@
 /*
  * Onboarding (components/onboarding/Onboarding.tsx): a black card in the
  * middle of the screen, then the same black hanging from the top edge where
- * the island lives. The five bars are AskLaava's voice: they stir while it
- * waits and move while the introduction is spoken.
+ * the island lives. AskLaava's mark stirs while it waits and moves while the
+ * introduction is spoken.
  */
 .laava-onboard-stage {
   position: fixed;
@@ -1006,30 +1006,28 @@
     transform: translateY(-100%);
   }
 }
-.laava-onboard-voice {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  height: 44px;
-}
-.laava-onboard-voice i {
-  width: 5px;
-  height: 36px;
-  border-radius: 999px;
+.laava-onboard-mark {
+  display: block;
+  width: 96px;
+  height: 82px;
   background: #fff;
-  box-shadow: 0 0 14px rgb(255 255 255 / 35%);
-  transform: scaleY(0.22);
-  animation: laava-onboard-stir 2.4s ease-in-out calc(var(--n) * -0.37s) infinite;
+  mask: url('/logo.svg') center / contain no-repeat;
+  -webkit-mask: url('/logo.svg') center / contain no-repeat;
+  animation: laava-onboard-stir 3.2s ease-in-out infinite;
 }
-.laava-onboard-voice[data-speaking='true'] i {
-  animation: laava-onboard-speak calc(0.62s + var(--n) * 0.09s) ease-in-out calc(var(--n) * -0.21s) infinite alternate;
+.laava-onboard-mark[data-small='true'] {
+  width: 44px;
+  height: 38px;
+}
+.laava-onboard-mark[data-speaking='true'] {
+  animation: laava-onboard-speak 1.1s ease-in-out infinite;
 }
 @keyframes laava-onboard-stir {
-  50% { transform: scaleY(0.4); }
+  50% { transform: scale(1.04); opacity: 0.86; }
 }
 @keyframes laava-onboard-speak {
-  from { transform: scaleY(0.25); }
-  to { transform: scaleY(1); }
+  35% { transform: scale(1.1); }
+  70% { transform: scale(0.97); }
 }
 /* A line of the introduction: it comes up as the one before it goes. */
 .laava-onboard-line {
@@ -1064,9 +1062,8 @@
   transition: transform 120ms linear;
 }
 @media (prefers-reduced-motion: reduce) {
-  .laava-onboard-voice i {
+  .laava-onboard-mark {
     animation: none;
-    transform: scaleY(0.5);
   }
   .laava-onboard-card,
   .laava-onboard-top,

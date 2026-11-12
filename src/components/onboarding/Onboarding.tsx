@@ -28,14 +28,8 @@ export interface OnboardingProps {
 const button = 'laava-raised laava-press rounded-full bg-white px-5 py-2.5 text-[14px] font-semibold text-[#111] disabled:opacity-60';
 const quiet = 'text-[12px] text-[var(--laava-muted)] underline decoration-[var(--laava-border-strong)] underline-offset-2 transition-colors duration-150 hover:text-white';
 
-/** AskLaava's voice: five bars that stir while it waits and move while it speaks. */
-const Voice = ({ speaking = false }: { speaking?: boolean }) => (
-  <span className="laava-onboard-voice" data-speaking={speaking} aria-hidden>
-    {[0, 1, 2, 3, 4].map((n) => (
-      <i key={n} style={{ '--n': n } as React.CSSProperties} />
-    ))}
-  </span>
-);
+/** AskLaava's mark (public/logo.svg), in white; it stirs gently, and a little more while the introduction is spoken. */
+const Mark = ({ speaking = false, small = false }: { speaking?: boolean; small?: boolean }) => <span className="laava-onboard-mark" data-speaking={speaking} data-small={small} role="img" aria-label="AskLaava" />;
 
 export const Onboarding: React.FC<OnboardingProps> = ({ onDone, signIn = signInWithGoogle }) => {
   const [step, setStep] = useState<Step>('welcome');
@@ -105,7 +99,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onDone, signIn = signInW
             <h1 className="text-[22px] font-bold tracking-[-0.02em]">Welcome to AskLaava.</h1>
             <p className="mt-1.5 text-[14px] text-[var(--laava-muted)]">A small AI companion that lives at the top of your screen.</p>
             <div className="grid flex-1 place-items-center">
-              <Voice />
+              <Mark />
             </div>
             <button type="button" className={button} disabled={busy} onClick={start}>
               {busy ? 'Waiting for Google…' : 'Sign in with Google'}
@@ -139,7 +133,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onDone, signIn = signInW
             <h1 className="text-[22px] font-bold tracking-[-0.02em]">{name ? `Hi, ${name}.` : 'Hi.'}</h1>
             <p className="mt-1.5 text-[14px] text-[var(--laava-muted)]">I'm AskLaava.</p>
             <div className="grid flex-1 place-items-center">
-              <Voice speaking />
+              <Mark speaking />
             </div>
             <button type="button" className={button} onClick={() => setStep('home')}>
               Give me a home
@@ -184,7 +178,7 @@ function Intro({ onDone }: { onDone: () => void }) {
   const index = lineAt(now);
   return (
     <div className="laava-surface laava-onboard-top" data-speaking>
-      <Voice speaking />
+      <Mark speaking small />
       <p key={index} className="laava-onboard-line" aria-live="polite">
         {INTRO_LINES[index].text}
       </p>

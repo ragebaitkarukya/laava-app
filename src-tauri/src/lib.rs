@@ -23,6 +23,7 @@
 mod computer;
 mod desktop;
 mod media;
+mod signin;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -179,6 +180,7 @@ pub fn run() {
       media::media_now,
       media::media_control,
       media::spotify_play,
+      signin::await_sign_in,
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

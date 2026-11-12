@@ -1,92 +1,62 @@
-import { createClient, User, Session } from '@supabase/supabase-js';
+/**
+ * The account: sign-in with Google through Supabase. Nothing else is offered.
+ *
+ * In a browser the page goes to Google and comes back. On the desktop the
+ * app's window is an overlay with no address bar, so Google is opened in the
+ * user's own browser and comes back to a door the shell holds open on this
+ * computer for that one visit (`await_sign_in`, 127.0.0.1); the code it brings
+ * is exchanged here for the session (PKCE: the code is useless to anyone who
+ * did not start the sign-in).
+ */
 
-export const SUPABASE_URL = 'https://qslnvjpzqhhekdvdrjej.supabase.co';
-export const SUPABASE_ANON_KEY = 'sb_publishable_-SEZjWIP6mO9ZbAe8qUbVw_wZ5-rYRy';
+import { createClient } from '@supabase/supabase-js';
+import { invoke } from '@tauri-apps/api/core';
+import { isDesktopShell, openInBrowser } from './desktop-shell';
+
+export const SUPABASE_URL = 'https://gdawgslubzadzlnaywhw.supabase.co';
+/** The publishable key: made to be shipped in the app. It can do only what the database's rules allow a signed-in user. */
+export const SUPABASE_ANON_KEY = 'sb_publishable_pjnIVEJPwCOF8eaKfWsnFA_EWubXDH_';
+
+/** Where Google sends the user's browser back to on the desktop. Must be listed under Redirect URLs in the Supabase project. */
+export const DESKTOP_CALLBACK = 'http://127.0.0.1:47813/callback';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-  },
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
 });
 
-export interface AuthState {
-  user: User | null;
-  session: Session | null;
-  loading: boolean;
+/** "Manas" from "Manas J", for a greeting. */
+export const firstName = (full: string) => full.trim().split(/\s+/)[0] ?? '';
+
+/** The signed-in user's name as Google gave it, or null when nobody is signed in. */
+export async function signedInName(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  const user = data.session?.user;
+  if (!user) return null;
+  const meta = user.user_metadata as { full_name?: string; name?: string };
+  return meta.full_name ?? meta.name ?? user.email?.split('@')[0] ?? '';
 }
 
 /**
- * Initiates Google OAuth flow.
- * In Tauri, opens the default system browser and redirects back via deep link `laava://auth/callback`.
+ * Signs in with Google and gives the user's name. In a browser this leaves the page (the name is read with
+ * `signedInName` when it comes back) and never resolves. Throws with a sentence a person can read.
  */
-export async function signInWithGoogle(): Promise<{ url?: string; error?: string }> {
-  try {
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: 'laava://auth/callback',
-        skipBrowserRedirect: true, // We open in external browser or handle redirect cleanly
-      },
-    });
+export async function signInWithGoogle(): Promise<string> {
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: isDesktopShell ? DESKTOP_CALLBACK : window.location.href, skipBrowserRedirect: isDesktopShell },
+  });
+  if (error || !data.url) throw new Error("Couldn't reach the sign-in service. Check your connection and try again.");
+  if (!isDesktopShell) return new Promise<string>(() => {}); // the page is on its way to Google
 
-    if (error) {
-      return { error: error.message };
-    }
-
-    if (data?.url) {
-      // In web or Tauri, attempt to open system browser
-      if (typeof window !== 'undefined') {
-        window.open(data.url, '_blank');
-      }
-      return { url: data.url };
-    }
-
-    return { error: 'No OAuth URL returned' };
-  } catch (err) {
-    return { error: (err as Error).message };
-  }
+  await openInBrowser(data.url);
+  const query = await invoke<string>('await_sign_in').catch(() => {
+    throw new Error("The sign-in didn't come back. Try again.");
+  });
+  const code = new URLSearchParams(query).get('code');
+  if (!code) throw new Error('Google sign-in was cancelled.');
+  const exchanged = await supabase.auth.exchangeCodeForSession(code);
+  if (exchanged.error) throw new Error("Couldn't finish signing in. Try again.");
+  return (await signedInName()) ?? '';
 }
 
-/**
- * Branded Email OTP sign in (passwordless, zero-vendor branding).
- */
-export async function signInWithEmailOtp(email: string): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: 'laava://auth/callback',
-      },
-    });
-    if (error) return { ok: false, error: error.message };
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: (err as Error).message };
-  }
-}
-
-/**
- * Verify Email OTP token.
- */
-export async function verifyEmailOtp(email: string, token: string): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const { data, error } = await supabase.auth.verifyOtp({
-      email,
-      token,
-      type: 'email',
-    });
-    if (error) return { ok: false, error: error.message };
-    return { ok: Boolean(data.session) };
-  } catch (err) {
-    return { ok: false, error: (err as Error).message };
-  }
-}
-
-/**
- * Signs the current user out.
- */
-export async function signOut(): Promise<void> {
-  await supabase.auth.signOut();
-}
+export const signOut = () => supabase.auth.signOut();

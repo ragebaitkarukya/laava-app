@@ -943,3 +943,134 @@
     border: 1px solid CanvasText;
   }
 }
+
+/*
+ * Onboarding (components/onboarding/Onboarding.tsx): a black card in the
+ * middle of the screen, then the same black hanging from the top edge where
+ * the island lives. The five bars are AskLaava's voice: they stir while it
+ * waits and move while the introduction is spoken.
+ */
+.laava-onboard-stage {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.laava-onboard-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 420px;
+  height: 440px;
+  padding: 44px 34px 26px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #000 0%, #101011 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 9%),
+    0 0 0 1px rgb(255 255 255 / 6%),
+    0 40px 90px rgb(0 0 0 / 70%);
+  text-align: center;
+  pointer-events: auto;
+  transition:
+    opacity 260ms var(--laava-ease-out),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@starting-style {
+  .laava-onboard-card {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+.laava-onboard-top {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 620px;
+  margin-left: -310px;
+  padding: 20px 32px 22px;
+  border-radius: 0 0 28px 28px;
+  background: #000;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 60%);
+  text-align: center;
+  transition:
+    opacity 240ms var(--laava-ease-out),
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@starting-style {
+  .laava-onboard-top {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+.laava-onboard-voice {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 44px;
+}
+.laava-onboard-voice i {
+  width: 5px;
+  height: 36px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 14px rgb(255 255 255 / 35%);
+  transform: scaleY(0.22);
+  animation: laava-onboard-stir 2.4s ease-in-out calc(var(--n) * -0.37s) infinite;
+}
+.laava-onboard-voice[data-speaking='true'] i {
+  animation: laava-onboard-speak calc(0.62s + var(--n) * 0.09s) ease-in-out calc(var(--n) * -0.21s) infinite alternate;
+}
+@keyframes laava-onboard-stir {
+  50% { transform: scaleY(0.4); }
+}
+@keyframes laava-onboard-speak {
+  from { transform: scaleY(0.25); }
+  to { transform: scaleY(1); }
+}
+/* A line of the introduction: it comes up as the one before it goes. */
+.laava-onboard-line {
+  min-height: 3.1em;
+  margin-top: 16px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
+  transition:
+    opacity 260ms var(--laava-ease-out),
+    transform 320ms var(--laava-ease-out);
+}
+@starting-style {
+  .laava-onboard-line {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.laava-onboard-progress {
+  width: 100%;
+  height: 2px;
+  margin-top: 12px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 12%);
+  overflow: hidden;
+}
+.laava-onboard-progress span {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform-origin: left;
+  transition: transform 120ms linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .laava-onboard-voice i {
+    animation: none;
+    transform: scaleY(0.5);
+  }
+  .laava-onboard-card,
+  .laava-onboard-top,
+  .laava-onboard-line {
+    transition-duration: 0ms;
+  }
+}

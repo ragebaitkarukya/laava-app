@@ -8,10 +8,11 @@ import { test, expect, type Page } from '@playwright/test';
  *
  * The desktop shell is imitated by defining the object its bridge looks for.
  */
-async function pretendDesktopShell(page: Page) {
-  await page.addInitScript(() => {
+async function pretendDesktopShell(page: Page, { onboarded = true } = {}) {
+  await page.addInitScript((done) => {
+    if (done) localStorage.setItem('laava.onboarded', 'true');
     (window as unknown as { __TAURI_INTERNALS__: object }).__TAURI_INTERNALS__ = { invoke: async () => 0, transformCallback: () => 0 };
-  });
+  }, onboarded);
 }
 
 const pageBackground = (page: Page) =>
@@ -25,13 +26,13 @@ test('the desktop page is see-through while the companion runs', async ({ page }
   expect(await pageBackground(page)).toEqual(SEE_THROUGH);
 });
 
-test('the desktop page stays see-through when the whole interface dies', async ({ page }) => {
-  await pretendDesktopShell(page);
-  // Settings that parse but are not an object: the app mounts, then fails on its next render and unmounts entirely.
-  await page.addInitScript(() => localStorage.setItem('laava_config', 'null'));
+test('the desktop page is see-through during onboarding too: only the welcome card is on the screen', async ({ page }) => {
+  await pretendDesktopShell(page, { onboarded: false });
   await page.goto('/');
-  await expect(page.locator('#root')).toBeEmpty();
+  await expect(page.getByRole('dialog', { name: 'Welcome to AskLaava' })).toBeVisible();
   expect(await pageBackground(page)).toEqual(SEE_THROUGH);
+  // No stand-in desktop is painted behind it on the real desktop.
+  expect(await page.evaluate(() => [...document.querySelectorAll('*')].filter((el) => getComputedStyle(el).backgroundImage.includes('desktop-wallpaper')).length)).toBe(0);
 });
 
 test('a crash inside the companion leaves a pill with a way back, not an empty screen', async ({ page }) => {

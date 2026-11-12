@@ -1,83 +1,50 @@
-import { lazy, Suspense, useState, useEffect } from 'react';
-import { LaavaHeroPreloader } from './components/hero/LaavaHeroPreloader';
-import { LaavaAuthScreen } from './components/auth/LaavaAuthScreen';
-import { SetupLaavaScreen } from './components/setup/SetupLaavaScreen';
+import { lazy, Suspense, useState } from 'react';
 import { DesktopCompanion } from './components/desktop/DesktopCompanion';
+import { Onboarding } from './components/onboarding/Onboarding';
 import { isDesktopShell } from './lib/desktop-shell';
 import { CrashGuard } from './components/ui/CrashGuard';
 
-/** `agents` is a page for looking at the agents' drawings and tracks (browser preview only; see AgentsPreview). */
-type AppPhase = 'preloader' | 'auth' | 'setup' | 'mascot' | 'agents';
+/**
+ * `onboarding` is the first minutes on a computer (sign in, hello, the spoken introduction); `mascot` is
+ * AskLaava itself; `agents` is a page for looking at the agents' drawings (browser preview only; see AgentsPreview).
+ */
+type AppPhase = 'onboarding' | 'mascot' | 'agents';
 
 const AgentsPreview = lazy(() => import('./components/agents/AgentsPreview'));
+/** Set once the introduction has been heard (or skipped) on this computer. */
+export const ONBOARDED_KEY = 'laava.onboarded';
+
+function firstPhase(): AppPhase {
+  try {
+    const forced = new URLSearchParams(window.location.search).get('phase');
+    if (forced === 'onboarding' || forced === 'mascot' || forced === 'agents') return forced;
+    if (localStorage.getItem(ONBOARDED_KEY) === 'true') return 'mascot';
+  } catch {
+    // unreadable storage: onboarding is shown again, which does no harm
+  }
+  return 'onboarding';
+}
 
 export function App() {
-  const [phase, setPhase] = useState<AppPhase>(() => {
-    try {
-      // On the real desktop the app is the companion overlay: no landing page, sign-in or setup screens over the user's work.
-      if (isDesktopShell) return 'mascot';
-      const urlParams = new URLSearchParams(window.location.search);
-      const forced = urlParams.get('phase') as AppPhase;
-      if (forced && ['preloader', 'auth', 'setup', 'mascot', 'agents'].includes(forced)) {
-        return forced;
-      }
-      if (localStorage.getItem('laava_config') || localStorage.getItem('laava_onboarding_completed') === 'true') {
-        return 'mascot';
-      }
-    } catch {}
-    return 'preloader';
-  });
-  const [companionConfig, setCompanionConfig] = useState({
-    companionName: 'AskLaava',
-    keybind: 'Alt + Space',
-    userName: '',
-    userContext: '',
-  });
+  const [phase, setPhase] = useState<AppPhase>(firstPhase);
 
-  // Load stored preferences if available
-  useEffect(() => {
+  const onboarded = () => {
     try {
-      const stored = localStorage.getItem('laava_config');
-      if (stored) {
-        setCompanionConfig(JSON.parse(stored));
-      }
+      localStorage.setItem(ONBOARDED_KEY, 'true');
     } catch {
-      // Clean fallback
+      // it will be offered again next time
     }
-  }, []);
-
-  const handlePreloaderContinue = () => {
-    setPhase('auth');
-  };
-
-  const handleAuthSuccess = () => {
-    setPhase('setup');
-  };
-
-  const handleSetupComplete = (config: {
-    companionName: string;
-    keybind: string;
-    userName: string;
-    userContext: string;
-  }) => {
-    setCompanionConfig(config);
-    localStorage.setItem('laava_config', JSON.stringify(config));
-    localStorage.setItem('laava_onboarding_completed', 'true');
     setPhase('mascot');
   };
 
   return (
     <div className="w-screen h-screen overflow-hidden select-none bg-transparent relative">
-      {phase === 'preloader' && (
-        <LaavaHeroPreloader onContinue={handlePreloaderContinue} />
-      )}
-
-      {phase === 'auth' && (
-        <LaavaAuthScreen onSuccess={handleAuthSuccess} />
-      )}
-
-      {phase === 'setup' && (
-        <SetupLaavaScreen onComplete={handleSetupComplete} />
+      {phase === 'onboarding' && (
+        <CrashGuard>
+          {/* In a browser there is no desktop behind the page: the same stand-in the companion uses. */}
+          {!isDesktopShell && <div className="pointer-events-none absolute inset-0 bg-cover bg-center brightness-95" style={{ backgroundImage: `url('/desktop-wallpaper.jpg')` }} />}
+          <Onboarding onDone={onboarded} />
+        </CrashGuard>
       )}
 
       {phase === 'agents' && (
@@ -90,7 +57,7 @@ export function App() {
 
       {phase === 'mascot' && (
         <CrashGuard>
-          <DesktopCompanion companionName={companionConfig.companionName} />
+          <DesktopCompanion />
         </CrashGuard>
       )}
     </div>

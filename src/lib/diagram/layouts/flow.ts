@@ -13,7 +13,7 @@ import { FONT, formatScience, textWidth, wrap, lineHeight } from '../text';
 type Flow = z.infer<typeof FlowSchema>;
 
 /** Wrap width for node text: narrower when ranks run left to right, so the chain stays compact. */
-const MAX_NODE_TEXT = { LR: 112, TB: 150 } as const;
+const MAX_NODE_TEXT = { LR: 112, TB: 230 } as const;
 const PAD_X = 14;
 const PAD_Y = 10;
 

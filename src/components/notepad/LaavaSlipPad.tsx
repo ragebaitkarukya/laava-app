@@ -10,9 +10,21 @@ import { useLesson } from './useLesson';
 import { RotateCcw, Copy, Check, X, GripVertical } from 'lucide-react';
 import { useDraggable } from '../ui/useDraggable';
 
-/** Every card is the same size so two sit side by side on a 1366-px-wide screen. */
+/** Every card is the same width so two sit side by side on a 1366-px-wide screen. */
 const PAD_SIZE = { w: 640, h: 480 };
 const CARD_GAP = 20;
+/** The card around the drawing: title bar, padding, the narration line and the chips row (and borders). */
+const CHROME_H = 151;
+const DRAWING_W = PAD_SIZE.w - 34;
+
+/**
+ * The card is as tall as its drawing needs to fill the card's width: a taller canvas (a long flowchart) makes a
+ * taller card rather than a smaller drawing. Never shorter than usual, never taller than the screen.
+ */
+export function cardHeight(canvas: { w: number; h: number } | undefined, vh = window.innerHeight): number {
+  if (!canvas) return PAD_SIZE.h;
+  return Math.max(PAD_SIZE.h, Math.min(vh - 32, Math.round(CHROME_H + (DRAWING_W * canvas.h) / canvas.w)));
+}
 
 const paperButton =
   'flex size-8 items-center justify-center rounded-full transition-colors duration-150 hover:bg-black/5 hover:text-[var(--laava-ink)] disabled:opacity-40';
@@ -40,8 +52,8 @@ export interface LaavaSlipPadProps {
  * the open island. Several: side by side along the lower part of the screen
  * when they fit, otherwise cascaded.
  */
-export function defaultCardPosition(index: number, count: number, dock: { x: number; y: number }, vw = window.innerWidth, vh = window.innerHeight) {
-  const { w, h } = PAD_SIZE;
+export function defaultCardPosition(index: number, count: number, dock: { x: number; y: number }, vw = window.innerWidth, vh = window.innerHeight, h = PAD_SIZE.h) {
+  const { w } = PAD_SIZE;
   const y = Math.max(16, vh - h - 72);
   if (count <= 1) {
     const x = dock.x > vw / 2 ? 32 : vw - w - 32;
@@ -108,11 +120,13 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
     };
   }, [visible, prompt, events, screenContext]);
 
-  const { w: padWidth, h: padHeight } = PAD_SIZE;
-  const defaultPosition = defaultCardPosition(cardIndex, cardCount, dockPosition);
+  const begin = events?.find((e) => e.t === 'scene.begin');
+  const padWidth = PAD_SIZE.w;
+  const padHeight = cardHeight(begin?.t === 'scene.begin' ? begin.canvas : undefined);
+  const defaultPosition = defaultCardPosition(cardIndex, cardCount, dockPosition, window.innerWidth, window.innerHeight, padHeight);
   const drag = useDraggable({
     storageKey: cardIndex === 0 ? 'laava.slippad.position' : `laava.slippad.position.${cardIndex}`,
-    size: PAD_SIZE,
+    size: { w: padWidth, h: padHeight },
     defaultPosition,
   });
 

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { DiagramCompiler, CANVAS, type EventBody } from '../../src/lib/diagram/compile.ts';
+import { DiagramCompiler, CANVAS, MAX_CANVAS_H, type EventBody } from '../../src/lib/diagram/compile.ts';
 import { SlipPadEventStream, type StreamIssue } from '../../src/lib/drawing-engine/event-stream.ts';
 import type { SlipPadEvent, SceneObject } from '../../src/lib/drawing-engine/protocol.ts';
-import { formatScience, textWidth } from '../../src/lib/diagram/text.ts';
+import { FONT, formatScience, textWidth } from '../../src/lib/diagram/text.ts';
 import { compileFormula, niceTicks, resolveMark } from '../../src/lib/diagram/layouts/plot.ts';
 import { moleculeGeometry } from '../../src/lib/diagram/layouts/chem.ts';
 import { parseLenient, splitObjects, DiagramStream } from '../../src/lib/diagram/stream.ts';
@@ -38,15 +38,15 @@ function textBox(o: Extract<SceneObject, { type: 'text' }>): Box {
 const overlap = (a: Box, b: Box, pad = 0.5) => a[0] < b[2] - pad && b[0] < a[2] - pad && a[1] < b[3] - pad && b[1] < a[3] - pad;
 const inside = (a: Box, b: Box) => a[0] >= b[0] - 0.5 && a[2] <= b[2] + 0.5 && a[1] >= b[1] - 0.5 && a[3] <= b[3] + 0.5;
 
-function expectCleanLayout(objects: SceneObject[]) {
+function expectCleanLayout(objects: SceneObject[], canvas: { w: number; h: number } = CANVAS) {
   const texts = objects.filter((o): o is Extract<SceneObject, { type: 'text' }> => o.type === 'text');
   const rects = objects.filter((o): o is Extract<SceneObject, { type: 'rect' }> => o.type === 'rect');
   const boxes = texts.map(textBox);
   for (const [i, b] of boxes.entries()) {
     expect(b[0], `"${texts[i].text}" left of canvas`).toBeGreaterThanOrEqual(-1);
-    expect(b[2], `"${texts[i].text}" right of canvas`).toBeLessThanOrEqual(CANVAS.w + 1);
+    expect(b[2], `"${texts[i].text}" right of canvas`).toBeLessThanOrEqual(canvas.w + 1);
     expect(b[1], `"${texts[i].text}" above canvas`).toBeGreaterThanOrEqual(-1);
-    expect(b[3], `"${texts[i].text}" below canvas`).toBeLessThanOrEqual(CANVAS.h + 1);
+    expect(b[3], `"${texts[i].text}" below canvas`).toBeLessThanOrEqual(canvas.h + 1);
     for (let j = i + 1; j < boxes.length; j++) {
       expect(overlap(b, boxes[j]), `"${texts[i].text}" overlaps "${texts[j].text}"`).toBe(false);
     }
@@ -63,15 +63,74 @@ describe('diagram engine: every card kind compiles to valid, clean drawings', ()
       const { events, issues, compileIssues, objects } = run(lines);
       expect(compileIssues).toEqual([]);
       expect(issues.filter((i) => i.stage !== 'repair')).toEqual([]);
-      expect(events[0]).toMatchObject({ t: 'scene.begin', canvas: CANVAS });
+      // The usual canvas, or a taller one (same width) for a picture too tall to read on it.
+      const begin = events[0] as Extract<SlipPadEvent, { t: 'scene.begin' }>;
+      expect(begin.t).toBe('scene.begin');
+      expect(begin.canvas.w).toBe(CANVAS.w);
+      expect(begin.canvas.h).toBeGreaterThanOrEqual(CANVAS.h);
+      expect(begin.canvas.h).toBeLessThanOrEqual(MAX_CANVAS_H);
       expect(events.at(-1)?.t).toBe('scene.end');
       expect(objects.length).toBeGreaterThan(3);
-      expectCleanLayout(objects);
+      expectCleanLayout(objects, begin.canvas);
       // Every step that showed something has its narration.
       const says = lines.filter((l: any) => l.t === 'step' || (l.t === 'part' && l.say)).length;
       expect(events.filter((e) => e.t === 'narration.add').length).toBe(says);
     });
   }
+});
+
+/**
+ * The flowchart the owner showed on 2026-11-13 (weight sharing in the Transformer): right, but drawn at about half
+ * size on the usual canvas (0.43), so its words could not be read. It now gets a taller canvas, and its words stay
+ * at least four fifths of their usual size.
+ */
+describe('diagram engine: a tall flowchart stays readable', () => {
+  const transformer = [
+    { t: 'title', text: 'Weight sharing in the Transformer' },
+    {
+      t: 'card',
+      kind: 'flow',
+      dir: 'TB',
+      nodes: [
+        { id: 'in', text: 'Input token ID', tone: 'input' },
+        { id: 'emb', text: 'Embedding Layer W = [Vocab × d_model]', shape: 'box' },
+        { id: 'vec', text: 'Dense vector d_model', shape: 'round' },
+        { id: 'tf', text: 'Transformer Layers', shape: 'box', tone: 'muted' },
+        { id: 'hid', text: 'Hidden state d_model', shape: 'round' },
+        { id: 'proj', text: 'Linear Projection Wᵀ = [d_model × Vocab]', shape: 'box' },
+        { id: 'soft', text: 'Softmax', tone: 'output' },
+        { id: 'out', text: 'Word probabilities', tone: 'output' },
+      ],
+      edges: [
+        { from: 'in', to: 'emb' },
+        { from: 'emb', to: 'vec' },
+        { from: 'vec', to: 'tf' },
+        { from: 'tf', to: 'hid' },
+        { from: 'hid', to: 'proj' },
+        { from: 'emb', to: 'proj', text: 'Shared weight matrix W' },
+        { from: 'proj', to: 'soft' },
+        { from: 'soft', to: 'out' },
+      ],
+    },
+    { t: 'step', show: ['in', 'emb'], say: 'A token is looked up in W.' },
+    { t: 'step', show: ['proj', 'soft', 'out'], say: 'The same W, transposed, turns states back into words.' },
+  ];
+
+  it('is drawn on a taller canvas with its words at least four fifths of their usual size, and nothing overlaps', () => {
+    const { events, objects, compileIssues } = run(transformer);
+    expect(compileIssues).toEqual([]);
+    const begin = events[0] as Extract<SlipPadEvent, { t: 'scene.begin' }>;
+    expect(begin.canvas.h).toBeGreaterThan(CANVAS.h);
+    const words = objects.filter((o): o is Extract<SceneObject, { type: 'text' }> => o.type === 'text' && o.px !== FONT.title);
+    expect(words.length).toBeGreaterThanOrEqual(9);
+    for (const t of words) expect(t.px ?? 16, t.text).toBeGreaterThanOrEqual(0.8 * (t.role === 'context' ? FONT.note : FONT.label));
+    expectCleanLayout(objects, begin.canvas);
+  });
+
+  it('a short flowchart keeps the usual card', () => {
+    const { events } = run([{ t: 'card', kind: 'flow', nodes: [{ id: 'a', text: 'Rain' }, { id: 'b', text: 'River' }], edges: [{ from: 'a', to: 'b' }] }]);
+    expect((events[0] as Extract<SlipPadEvent, { t: 'scene.begin' }>).canvas).toEqual(CANVAS);
+  });
 });
 
 describe('diagram engine: reveal order', () => {

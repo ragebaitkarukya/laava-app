@@ -36,6 +36,14 @@ const MAX_GROUP = SLIPPAD_CONFIG.limits.maxObjectsPerGroup;
 const MAX_NARRATION = SLIPPAD_CONFIG.limits.maxNarrationLength;
 /** Small pictures may grow this much to use the card; text stays proportionate to the title. */
 const MAX_UPSCALE = 1.25;
+/**
+ * A picture that would have to shrink below this to fit the usual canvas gets a taller canvas instead (the card
+ * grows to match), up to MAX_CANVAS_H: a tall flowchart shrunk to half its size had text too small to read
+ * (owner, 2026-11-13).
+ */
+export const READABLE_SCALE = 0.9;
+export const MAX_CANVAS_H = 640;
+const BOTTOM = CANVAS.h - CONTENT_TOP - CONTENT_AREA.h;
 
 /** Protocol event without the envelope (v/seq/scene are stamped by the event stream). */
 export type EventBody = Record<string, unknown> & { t: string };
@@ -45,6 +53,8 @@ export interface Laid {
   /** Uniform scale applied to fit the canvas (1 = natural size). */
   k: number;
   map: (p: Pt) => Pt;
+  /** The canvas this card is drawn on: the usual one, or a taller one for a picture that would otherwise be too small. */
+  canvas: { w: number; h: number };
 }
 
 function draw(card: Card, compact = false): Sketch {
@@ -68,13 +78,23 @@ function draw(card: Card, compact = false): Sketch {
   return sketch;
 }
 
-function fit(sketch: Sketch, b: Box = sketch.bounds()): Laid {
+function fit(sketch: Sketch, b: Box = sketch.bounds(), mayGrow = true): Laid {
   const w = Math.max(1, b.maxX - b.minX);
   const h = Math.max(1, b.maxY - b.minY);
-  const k = Math.min(MAX_UPSCALE, AREA.w / w, AREA.h / h);
+  let k = Math.min(MAX_UPSCALE, AREA.w / w, AREA.h / h);
+  let areaH: number = AREA.h;
+  // Too tall to be read on the usual canvas: the canvas grows downwards as far as the width allows (never past
+  // natural size), and the card grows with it.
+  if (mayGrow && k < READABLE_SCALE) {
+    const tall = Math.min(1, AREA.w / w, (MAX_CANVAS_H - CONTENT_TOP - BOTTOM) / h);
+    if (tall > k) {
+      k = tall;
+      areaH = Math.max(AREA.h, h * k);
+    }
+  }
   const ox = AREA.x + (AREA.w - w * k) / 2;
-  const oy = AREA.y + (AREA.h - h * k) / 2;
-  return { sketch, k, map: ([x, y]) => [ox + (x - b.minX) * k, oy + (y - b.minY) * k] };
+  const oy = AREA.y + (areaH - h * k) / 2;
+  return { sketch, k, map: ([x, y]) => [ox + (x - b.minX) * k, oy + (y - b.minY) * k], canvas: { w: CANVAS.w, h: Math.round(CONTENT_TOP + areaH + BOTTOM) } };
 }
 
 /**
@@ -85,14 +105,15 @@ function fit(sketch: Sketch, b: Box = sketch.bounds()): Laid {
  */
 export function layoutCard(card: Card): Laid {
   // A drawing's parts arrive one at a time, so it is fitted to its whole canvas (labels included) before any is there.
-  if (card.kind === 'drawing') return fit(new Sketch(), drawingFrame(drawingView(card.box)));
+  if (card.kind === 'drawing') return fit(new Sketch(), drawingFrame(drawingView(card.box)), false);
   if (card.kind === 'flow') {
     const other = { ...card, dir: card.dir === 'LR' ? ('TB' as const) : ('LR' as const) };
     let best = fit(draw(card));
     for (const [variant, compact] of [[card, true], [other, false], [other, true]] as const) {
-      if (best.k >= 1) break;
+      if (best.k >= 1 && best.canvas.h === CANVAS.h) break;
       const laid = fit(draw(variant, compact));
-      if (laid.k > best.k + 0.05) best = laid;
+      // Bigger wins; on a near tie, the one that keeps the usual card size.
+      if (laid.k > best.k + 0.05 || (laid.k > best.k - 0.05 && laid.canvas.h < best.canvas.h)) best = laid;
     }
     return best;
   }
@@ -278,7 +299,7 @@ export class DiagramCompiler {
   private begin(card: CardState, title: string): void {
     card.begun = true;
     const text = clip(formatScience(title || 'Sketch'), SLIPPAD_CONFIG.limits.maxTitleLength);
-    this.emit(card, { t: 'scene.begin', title: text, canvas: { ...CANVAS }, mode: 'card' });
+    this.emit(card, { t: 'scene.begin', title: text, canvas: { ...card.laid.canvas }, mode: 'card' });
     if (title) {
       const group = this.openGroup(card);
       const id = this.nextId();

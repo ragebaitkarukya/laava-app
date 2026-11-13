@@ -85,7 +85,12 @@ async function meter(user: string, kind: 'message' | 'task' | 'follow' | 'peek')
   return { allowed: row.allowed, usage, left: { 'x-laava-messages-left': String(Math.max(0, FREE.messages - row.used_messages)), 'x-laava-tasks-left': String(Math.max(0, FREE.tasks - row.used_tasks)) } };
 }
 
-const MAX_KEYS_TRIED = 3;
+/**
+ * How many of a provider's keys one request may try: three, and more for a provider with many keys (Gemini has
+ * two dozen, and a key whose daily allowance is spent refuses in a fraction of a second, so trying a few more is
+ * cheap and finds one that still has some).
+ */
+const keysToTry = (count: number) => Math.min(count, Math.max(3, Math.ceil(count / 4)));
 /** A key that has not begun to answer in this long gives way to the next (a provider under load hangs rather than refusing). */
 const FIRST_ANSWER_MS = 9000;
 /**
@@ -95,8 +100,33 @@ const FIRST_ANSWER_MS = 9000;
  * longer; a recording (dictation) is never sent twice.
  */
 const HEDGE_MS = { stream: 2500, whole: 7000 } as const;
-/** A key that a provider has just rate-limited for a model is left alone this long (longer each time in a row); one it refused outright, much longer. */
-const REST_MS = { limited: 45_000, refused: 30 * 60_000 };
+/**
+ * How long a key is left alone after a refusal, by what the refusal says:
+ * - limited for now (requests per minute): 45 s, longer each time in a row;
+ * - its allowance for the day spent (Gemini's free tier counts per project, per model, per day): until the day
+ *   starts again for the provider (Google resets at midnight, Pacific time), for that model only;
+ * - payment wanted (an Ollama account with no credit): six hours;
+ * - refused outright (a key revoked or not allowed): thirty minutes.
+ * "Too large" (413) and a bad request (400) say nothing about the key, so it is not rested for them.
+ */
+const REST_MS = { limited: 45_000, refused: 30 * 60_000, unpaid: 6 * 60 * 60_000 };
+
+/** Milliseconds until the next midnight in California, when Google's daily allowances start again. */
+export function untilPacificMidnight(now = new Date()): number {
+  const pacific = new Date(now.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
+  const midnight = new Date(pacific);
+  midnight.setHours(24, 0, 30, 0); // half a minute past, to be safe
+  return Math.max(60_000, midnight.getTime() - pacific.getTime());
+}
+
+/** How long to rest a key after this refusal (see REST_MS), from its status and the start of its message. */
+export function restFor(status: number | null, message: string, streak: number): number {
+  if (status === 413 || status === 400) return 0;
+  if (status === 402) return REST_MS.unpaid;
+  if (status === 401 || status === 403) return REST_MS.refused;
+  if (status === 429 && /per ?day|PerDay|daily/i.test(message)) return untilPacificMidnight();
+  return REST_MS.limited * Math.min(Math.max(streak, 1), 4);
+}
 
 /**
  * How requests are spread. Every request is its own run of this function, and many run at once: two people
@@ -165,7 +195,7 @@ const answered = (res: Response | null): boolean => !!res && ![401, 402, 403, 41
 async function upstream(model: string, path: string, makeInit: (providerModel: string, key: string) => RequestInit, hedgeMs = 0): Promise<Response> {
   const attempts: Attempt[] = routesFor(model).flatMap(([name, providerModel]) =>
     keyOrder(name, providerModel, PROVIDERS[name].keys.length)
-      .slice(0, MAX_KEYS_TRIED)
+      .slice(0, keysToTry(PROVIDERS[name].keys.length))
       .map((key) => ({ name, providerModel, key }))
   );
   if (!attempts.length) return refuse(404, 'unknown_model', `No route for the model "${model}".`);
@@ -219,10 +249,12 @@ async function upstream(model: string, path: string, makeInit: (providerModel: s
             finish(res!);
             return;
           }
-          h.streak++;
-          const rest = res?.status === 401 || res?.status === 403 ? REST_MS.refused : REST_MS.limited * Math.min(h.streak, 4);
-          resting.set(`${name}:${key}:${providerModel}`, Date.now() + rest);
-          await res?.body?.cancel().catch(() => {});
+          // What the refusal says decides how long this key is left alone (its first 600 characters are enough).
+          const message = res && (res.status === 429 || res.status === 402) ? (await res.text().catch(() => '')).slice(0, 600) : '';
+          if (!message) await res?.body?.cancel().catch(() => {});
+          if (res?.status !== 413 && res?.status !== 400) h.streak++;
+          const rest = restFor(res?.status ?? null, message, h.streak);
+          if (rest) resting.set(`${name}:${key}:${providerModel}`, Date.now() + rest);
           if (res) last = res;
           launch(); // a failure moves on at once, without waiting for the hedge time
         });

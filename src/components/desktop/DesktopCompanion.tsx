@@ -29,7 +29,7 @@ import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surfa
 import { playSound, tapOnPress } from '../../lib/sounds';
 import type { Area } from '../../lib/focus-area';
 import { FocusArea } from './FocusArea';
-import { keepUpToDate } from '../../lib/updates';
+import { keepUpToDate, useUpdateState } from '../../lib/updates';
 import { useDictation } from '../chat/useDictation';
 import { DICTATION_TROUBLE } from '../chat/LaavaComposer';
 import { focusArea } from '../../lib/focus-area';
@@ -223,8 +223,10 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   }, [surface, openPanel, setCardOpen, listenOrStop]);
 
   const cardCount = Math.max(1, lessonState.cards.length);
-  const status: IslandProps['status'] = updating
-    ? { label: `Updating to ${updating}. Back in a moment.`, tone: 'working' }
+  const update = useUpdateState();
+  const installingVersion = updating ?? (update.status === 'installing' ? update.version : null);
+  const status: IslandProps['status'] = installingVersion
+    ? { label: `Updating to ${installingVersion}. Back in a moment.`, tone: 'working' }
     : voice.state === 'listening'
       ? { label: 'Listening…', tone: 'working', voice: voice.level }
       : voice.state === 'writing'

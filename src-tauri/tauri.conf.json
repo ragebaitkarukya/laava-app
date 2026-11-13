@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "AskLaava",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "identifier": "com.asklaava.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -22,6 +22,7 @@
         "shadow": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
+        "contentProtected": true,
         "resizable": false,
         "visible": false
       }

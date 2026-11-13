@@ -199,16 +199,13 @@
   margin-left: -850px;
   z-index: 39;
   pointer-events: none;
-  background: radial-gradient(ellipse 50% 100% at 50% 0, rgb(0 0 0 / 82%), rgb(0 0 0 / 58%) 40%, rgb(0 0 0 / 24%) 62%, transparent 82%);
+  background: radial-gradient(ellipse 42% 62% at 50% 0, rgb(0 0 0 / 62%), rgb(0 0 0 / 30%) 45%, transparent 80%);
   opacity: 0;
   transition: opacity 260ms var(--laava-ease-out);
 }
-.laava-island-shade:not([data-on='off']) {
+.laava-island-shade[data-on='true'] {
   opacity: 1;
   transition-duration: 420ms;
-}
-.laava-island-shade[data-on='jobs'] {
-  background: radial-gradient(ellipse 42% 62% at 50% 0, rgb(0 0 0 / 62%), rgb(0 0 0 / 30%) 45%, transparent 80%);
 }
 
 /* The field you type in, wherever it appears: white, with dark ink, standing a little off the island. */
@@ -1549,6 +1546,31 @@
 }
 @starting-style {
   .laava-source {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+/* Home's Update button: a small pill under the greeting, only while a downloaded update waits. */
+.laava-update-chip {
+  margin-top: 6px;
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #fff;
+  color: #1d1d1d;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: transform 150ms var(--laava-ease-out), opacity 200ms var(--laava-ease-out);
+}
+.laava-update-chip:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.laava-update-chip:disabled {
+  opacity: 0.6;
+}
+@starting-style {
+  .laava-update-chip {
     opacity: 0;
     transform: scale(0.9);
   }

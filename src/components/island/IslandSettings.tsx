@@ -9,6 +9,7 @@ import pkg from '../../../package.json';
 import { INTEGRATIONS } from '../../lib/agents/integrations';
 import { callShell, isDesktopShell } from '../../lib/desktop-shell';
 import { settingsStore, useSettings, type Settings } from '../../lib/settings';
+import { checkForUpdate, installUpdate, useUpdateState } from '../../lib/updates';
 
 type SectionId = 'general' | 'agents' | 'apps' | 'keys';
 
@@ -150,6 +151,7 @@ function General({ s }: { s: Settings }) {
       </Group>
       {isDesktopShell && (
         <Group label="AskLaava">
+          <UpdateRow />
           <Row title="Quit" about="Closes AskLaava. Any job still running stops.">
             <button
               type="button"
@@ -163,6 +165,32 @@ function General({ s }: { s: Settings }) {
       )}
       <p className="px-1 text-[11px] text-[var(--laava-muted)]">Version {pkg.version}</p>
     </>
+  );
+}
+
+/** Updates: a newer version, once downloaded, is one press away; or ask now whether there is one. */
+function UpdateRow() {
+  const update = useUpdateState();
+  const ready = update.status === 'ready' || update.status === 'installing';
+  const about = {
+    idle: `You have ${pkg.version}. AskLaava also looks by itself every few hours.`,
+    checking: 'Looking for a newer version…',
+    none: `${pkg.version} is the newest version.`,
+    failed: "Couldn't reach the update server. Try again in a moment.",
+    ready: `${'version' in update ? update.version : ''} is ready. AskLaava closes for a few seconds and comes back.`,
+    installing: 'Updating. AskLaava closes for a few seconds and comes back.',
+  }[update.status];
+  return (
+    <Row title={ready ? 'An update is ready' : 'Updates'} about={about}>
+      <button
+        type="button"
+        disabled={update.status === 'checking' || update.status === 'installing'}
+        onClick={() => void (ready ? installUpdate() : checkForUpdate())}
+        className={`h-8 shrink-0 rounded-full px-3.5 text-[12px] font-medium transition-transform duration-150 active:scale-[0.97] disabled:opacity-50 ${ready ? 'bg-[var(--laava-accent)] text-[var(--laava-accent-ink)]' : 'border border-[var(--laava-border-strong)]'}`}
+      >
+        {ready && 'version' in update ? `Update to ${update.version}` : 'Check for updates'}
+      </button>
+    </Row>
   );
 }
 

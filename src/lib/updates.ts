@@ -12,8 +12,22 @@
  * scripts/publish-release.mjs); releases are signed with it at build time.
  */
 
+import { useSyncExternalStore } from 'react';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { isDesktopShell } from './desktop-shell';
+
+/** Where updating stands, for the Update button (Settings and Home). */
+export type UpdateState = { status: 'idle' | 'checking' | 'none' | 'failed' } | { status: 'ready' | 'installing'; version: string };
+let state: UpdateState = { status: 'idle' };
+const listeners = new Set<() => void>();
+const setState = (next: UpdateState) => {
+  state = next;
+  listeners.forEach((l) => l());
+};
+export const getUpdateState = () => state;
+export function useUpdateState(): UpdateState {
+  return useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), getUpdateState);
+}
 
 /** How often a running copy asks again. */
 const EVERY_MS = 4 * 60 * 60 * 1000;
@@ -32,29 +46,44 @@ export interface UpdateHooks {
 let ready: Update | null = null;
 
 async function lookForUpdate(): Promise<void> {
-  if (ready) return;
+  if (ready || state.status === 'checking' || state.status === 'installing') return;
+  setState({ status: 'checking' });
   try {
     const update = await check();
-    if (!update) return;
+    if (!update) return setState({ status: 'none' });
     await update.download();
     ready = update;
+    setState({ status: 'ready', version: update.version });
   } catch (err) {
     // No network, or no release published yet: nothing to do until the next time.
     console.warn('Update check failed:', err);
+    setState({ status: 'failed' });
+  }
+}
+
+/** The "Check for updates" button: asks now instead of waiting for the next time. */
+export const checkForUpdate = (): Promise<void> => (isDesktopShell ? lookForUpdate() : Promise.resolve());
+
+/** The "Update" button: puts the downloaded version in place now (AskLaava closes and comes back). */
+export async function installUpdate(): Promise<void> {
+  const update = ready;
+  if (!update) return;
+  ready = null;
+  setState({ status: 'installing', version: update.version });
+  try {
+    await update.install();
+  } catch (err) {
+    console.warn('Update install failed:', err);
+    ready = update;
+    setState({ status: 'ready', version: update.version });
   }
 }
 
 async function installWhenFree(hooks: UpdateHooks): Promise<void> {
   if (!ready || hooks.busy()) return;
-  const update = ready;
-  ready = null;
-  hooks.installing?.(update.version);
+  hooks.installing?.(ready.version);
   await new Promise((settle) => setTimeout(settle, 1500)); // long enough to read the notice
-  try {
-    await update.install();
-  } catch (err) {
-    console.warn('Update install failed:', err);
-  }
+  await installUpdate();
 }
 
 /** Starts looking for updates (desktop only). Returns a function that stops it. */

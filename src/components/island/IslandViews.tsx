@@ -10,6 +10,7 @@ import type { AgentHub, AgentJob } from '../../lib/agents/agent-hub';
 import { getTimePeriodInfo } from '../../lib/greetings';
 import { ActivityIcon, jobActivity } from '../agents/ActivityIcon';
 import { JobCarousel } from '../agents/JobCarousel';
+import { installUpdate, useUpdateState } from '../../lib/updates';
 import { jobTitle, useAgentJob, useAgentJobs } from '../agents/useAgents';
 
 /** A job that ended this recently still has its card on Home, so its result can be read there. */
@@ -40,6 +41,7 @@ export function useHomeJobs(hub: AgentHub): AgentJob[] {
 /** Home: say hello and show the jobs in hand. Asking is done in the chat (one click on the tab beside Home). */
 export const IslandHome: React.FC<{ hub: AgentHub; userName: string }> = ({ hub, userName }) => {
   const jobs = useHomeJobs(hub);
+  const update = useUpdateState();
   const running = jobs.filter((job) => job.status === 'running').length;
   // "Good evening, Manas", or just "Good evening" before AskLaava knows a name.
   const greeting = userName.trim() ? getTimePeriodInfo(userName).timeGreeting : getTimePeriodInfo('you').timeGreeting.replace(', you', '');
@@ -48,6 +50,11 @@ export const IslandHome: React.FC<{ hub: AgentHub; userName: string }> = ({ hub,
       <div className="text-center">
         <p className="text-[19px] font-bold tracking-[-0.02em]">{/[?!.]$/.test(greeting) ? greeting : `${greeting}.`}</p>
         <p className="mt-0.5 text-[12.5px] text-[var(--laava-muted)]">{running === 0 ? 'Ask me anything in the chat.' : running === 1 ? '1 job running' : `${running} jobs running`}</p>
+        {(update.status === 'ready' || update.status === 'installing') && (
+          <button type="button" className="laava-update-chip" disabled={update.status === 'installing'} onClick={() => void installUpdate()}>
+            {update.status === 'installing' ? `Updating to ${update.version}…` : `Update to ${update.version}`}
+          </button>
+        )}
       </div>
       {jobs.length > 0 && <JobCarousel hub={hub} jobs={jobs} />}
     </div>

@@ -75,6 +75,8 @@ async function watch(name) {
 }
 
 let failures = [];
+let shade = '0';
+let darkness = 0;
 try {
   await yt.waitForSelector('video', { timeout: 20000 });
   await yt.waitForTimeout(2500);
@@ -106,10 +108,47 @@ try {
   await island.mouse.up();
   await island.waitForTimeout(600);
 
-  // Exactly what Alt+Space and the tray do.
+  // Exactly what Alt+Space and the tray do: AskLaava listens on the island (the chat stays shut).
   await island.evaluate(() => window.__TAURI_INTERNALS__.invoke('debug_summon'));
   await island.waitForTimeout(900);
-  const summoned = await watch('4 summoned: AskLaava has the keyboard');
+  const summoned = await watch('4 summoned: AskLaava listens');
+  await island.evaluate(() => window.__TAURI_INTERNALS__.invoke('debug_summon')); // the same keys again stop listening
+  await island.waitForTimeout(600);
+  await island.keyboard.press('Escape');
+
+  // The chat open over the video (as it opens after something was said): no shade over the screen, and a
+  // screenshot (AskLaava's own, the way any app takes one) has the video in it and not AskLaava.
+  await island.locator('.laava-island').getByRole('button', { name: /^(?:Summon AskLaava|Open AskLaava)/ }).first().click({ force: true });
+  await island.waitForFunction(() => document.querySelector('.laava-island')?.getAttribute('data-view') === 'chat', null, { timeout: 5000 });
+  await island.waitForTimeout(700);
+  await watch('6 the chat open over the video');
+  shade = await island.evaluate(() => getComputedStyle(document.querySelector('.laava-island-shade')).opacity);
+  const islandBox = await island.evaluate(() => {
+    const r = document.querySelector('[data-layer="chat"]').getBoundingClientRect();
+    return { x: r.x * devicePixelRatio, y: r.y * devicePixelRatio, w: r.width * devicePixelRatio, h: r.height * devicePixelRatio };
+  });
+  const shot = await island.evaluate(() => window.__TAURI_INTERNALS__.invoke('capture_screen'));
+  // How dark the screenshot is where the (black) chat is on screen: dark means AskLaava is in the picture.
+  darkness = await island.evaluate(async ({ shot, box }) => {
+    const img = new Image();
+    img.src = shot;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const k = img.width / (screen.width * devicePixelRatio);
+    const d = ctx.getImageData(Math.round((box.x + box.w * 0.25) * k), Math.round((box.y + box.h * 0.3) * k), Math.round(box.w * 0.5 * k), Math.round(box.h * 0.4 * k)).data;
+    let dark = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 40) dark++;
+    return dark / (d.length / 4);
+  }, { shot, box: islandBox });
+  console.log(`   shade over the screen: opacity ${shade}; screenshot where the chat is: ${Math.round(darkness * 100)}% near-black`);
+  if (shotsDir) writeFileSync(path.join(shotsDir, 'screenshot-with-chat-open.jpg'), Buffer.from(shot.split(',')[1], 'base64'));
+  await island.keyboard.press('Escape');
+  await island.keyboard.press('Escape');
+  await island.waitForTimeout(1200);
 
   await island.keyboard.press('Escape');
   await island.keyboard.press('Escape');
@@ -117,7 +156,9 @@ try {
   const after = await watch('5 island put away after the summon');
 
   failures = results.filter((r) => r.paused || r.advancedMs < WINDOW_MS / 2 || r.frames < 20).map((r) => `the video stopped while: ${r.name}`);
-  if (!summoned.overlay.hasKeyboard) failures.push('a summon did not give AskLaava the keyboard');
+  if (summoned.overlay.hasKeyboard) failures.push('Alt+Space took the keyboard from the browser (it should only listen)');
+  if (Number(shade) > 0.01) failures.push(`with the chat open the screen behind is shaded (opacity ${shade})`);
+  if (darkness > 0.5) failures.push(`AskLaava is in screenshots (${Math.round(darkness * 100)}% of where the chat is came out near-black)`);
   // AskLaava takes clicks exactly when the real pointer is on one of its surfaces, and never otherwise.
   for (const r of [idle, summoned, after]) {
     if (r.overlay.clickThrough === r.overlay.pointerOnAskLaava) failures.push(`${r.name}: the real pointer was ${r.overlay.pointerOnAskLaava ? 'on' : 'not on'} AskLaava, yet clicks ${r.overlay.clickThrough ? 'passed through' : 'were taken'}`);

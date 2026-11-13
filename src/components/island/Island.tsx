@@ -210,8 +210,9 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
   return (
     <>
       {/* While the island is open, the top of the screen darkens a little behind it. */}
-      {/* The shade behind the island: as it was for the chat; lighter and only near the top for Home's job cards; none otherwise. */}
-      <div className="laava-island-shade" data-on={view === 'chat' ? 'chat' : view === 'home' && homeRows > 0 ? 'jobs' : 'off'} aria-hidden />
+      {/* A light shade near the top, only behind Home's job cards. None for the chat or anything else: a dark shade over a
+          video playing underneath made it look dimmed and blurred (owner, 2026-11-13). */}
+      <div className="laava-island-shade" data-on={view === 'home' && homeRows > 0} aria-hidden />
       <div ref={rootRef} className="laava-island pointer-events-none fixed left-1/2 top-0 z-40" style={{ width: 0, height: 0 }} data-view={view}>
         {/* What the shell is told is "the UI" (clicks pass through everywhere else), and what the pointer rests on. */}
         <div data-hit-region className="pointer-events-auto absolute top-0" style={{ width: reach.w, height: reach.h, marginLeft: -reach.w / 2 }} onPointerEnter={onEnter} onPointerLeave={onLeave} onClick={open ? undefined : () => onOpen(false)}>

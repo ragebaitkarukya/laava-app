@@ -21,6 +21,15 @@ async function signedInAs(page: import('@playwright/test').Page, name: string) {
     localStorage.setItem('sb-gdawgslubzadzlnaywhw-auth-token', JSON.stringify(session));
   }, name);
   await page.route('**/auth/v1/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  // The apps on offer in Integrations, as AskLaava's server lists them for a signed-in user.
+  await page.route('**/functions/v1/apps', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      body: JSON.stringify({ apps: [{ slug: 'gmail', name: 'Gmail', about: 'Read, write and send email.', logo: '' }, { slug: 'slack', name: 'Slack', about: 'Messages and channels.', logo: '' }], accounts: [] }),
+    })
+  );
 }
 
 test('a new computer is welcomed, and offered only Google to sign in with, with the terms one click away', async ({ page }) => {
@@ -66,14 +75,38 @@ test('signed in, it says hello by first name, goes up to the top, and AskLaava s
   await expect(page.locator('.laava-tour-line')).toContainText("Hey, I'm Manas. I built AskLaava");
   await expect(page.locator('.laava-tour-tag')).toHaveText('Laava');
 
+  // First the cursor writes "hi" by hand (about 2.1 s, HELLO_MS in Tour.tsx), then the recording starts.
+  await expect(page.locator('.laava-tour-ink g[data-ink="hi"] path')).not.toHaveCount(0);
+  await page.clock.runFor(2_000);
+  await expect(page.locator('.laava-tour-ink g[data-ink="hi"] path')).toHaveCount(3); // the h, the hump running into the i, the dot
   // Line 4, "Rest your mouse on it, and it opens": the island opens by itself (the test's pointer is nowhere near).
-  await page.clock.runFor(18_700);
+  await page.clock.runFor(18_700 + 2_200 - 2_000);
+  await expect(page.locator('.laava-tour-ink g[data-ink="hi"]')).toHaveCount(0); // smudged away at line 2
   await expect(island).toHaveAttribute('data-view', 'home');
   // Line 6, "Hold Alt and Space": the island listens (no microphone).
   await page.clock.runFor(8_400);
   await expect(island.getByText('Listening…')).toBeVisible();
 
   // To the end: the tour is gone and the island is AskLaava's own again; greeted by the name Google gave.
+  // Line 12, "Connect Gmail...": Integrations, and a loop drawn by hand round Gmail, gone again at line 13.
+  // The page's clock stands still from here unless the test moves it, so waiting for the server costs no tour time.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1));
+  const caption = page.locator('.laava-tour-line');
+  while (!((await caption.textContent()) ?? '').startsWith('Connect Gmail')) await page.clock.runFor(200);
+  await page.clock.runFor(400); // Integrations opens and asks the server for its apps...
+  await page.waitForTimeout(800); // ...which (pretending) answers in real time
+  await page.clock.runFor(3_000);
+  const loop = page.locator('.laava-tour-ink g[data-ink="gmail"] path');
+  await expect(loop).toHaveCount(1);
+  const gmail = (await page.locator('.laava-app-row', { hasText: 'Gmail' }).boundingBox())!;
+  const ring = (await loop.boundingBox())!;
+  expect(ring.x).toBeLessThan(gmail.x);
+  expect(ring.x + ring.width).toBeGreaterThan(gmail.x + gmail.width);
+  expect(ring.y).toBeLessThan(gmail.y);
+  expect(ring.y + ring.height).toBeGreaterThan(gmail.y + gmail.height);
+  await page.clock.runFor(2_500);
+  await expect(page.locator('.laava-tour-ink g[data-ink="gmail"]')).toHaveCount(0);
+
   await page.clock.runFor(60_000);
   await expect(page.locator('.laava-tour')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('laava.settings')!).userName)).toBe('Riya');

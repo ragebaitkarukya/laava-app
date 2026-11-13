@@ -129,12 +129,23 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
   // Follow new content (messages, streamed text, the job card growing) only while the reader is at the bottom.
   const contentRef = useRef<HTMLDivElement>(null);
+  /** Where following last put the view (null until it has, and again after each message sent). */
+  const followedToRef = useRef<number | null>(null);
   useEffect(() => {
     const el = scrollRef.current;
     const content = contentRef.current;
     if (!el || !content) return;
     const follow = () => {
-      if (stickToBottomRef.current) el.scrollTop = el.scrollHeight;
+      if (!stickToBottomRef.current) return;
+      // The view has moved up since it was last put at the bottom, and is not at the bottom now: the reader scrolled
+      // up, and their scroll event has not arrived yet (it would find the view already pulled back down). Let go.
+      const set = followedToRef.current;
+      if (set !== null && el.scrollTop < set - 2 && el.scrollHeight - el.scrollTop - el.clientHeight > STICK_THRESHOLD) {
+        stickToBottomRef.current = false;
+        return;
+      }
+      el.scrollTop = el.scrollHeight;
+      followedToRef.current = el.scrollTop;
     };
     const ro = new ResizeObserver(follow);
     ro.observe(content);
@@ -158,6 +169,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     setErrorNotice(null);
     setAgentsBusy(false);
     stickToBottomRef.current = true;
+    followedToRef.current = null;
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,

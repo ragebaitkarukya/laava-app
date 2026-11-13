@@ -63,7 +63,8 @@ test('the conversation follows a long reply to the end, but not after the reader
 
   // Reader scrolls up during a second long reply: it must stay where they put it.
   await askInChat(page, 'Another long story');
-  await page.waitForTimeout(300);
+  // Once the reply is well past the bottom of the view (within 48 px counts as still at the bottom).
+  await expect.poll(() => log.evaluate((el) => el.scrollHeight - el.clientHeight), { timeout: 10_000 }).toBeGreaterThan(160);
   await log.evaluate((el) => (el.scrollTop = 0));
   await expect(page.getByText('token219').nth(1)).toBeAttached({ timeout: 15_000 });
   expect(await log.evaluate((el) => el.scrollTop)).toBe(0);

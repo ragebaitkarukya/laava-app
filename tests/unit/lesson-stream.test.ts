@@ -153,6 +153,33 @@ describe('streamLesson model fallback', () => {
     expect(result.attempts.map((a) => a.outcome)).toEqual(['declined', 'drew']);
   });
 
+  it('says a drawing is certain once, as soon as the first whole line is part of one, with its title', async () => {
+    const committed: (string | null)[] = [];
+    const lines = ['{"t":"title","text":"Box"}', '{"t":"card","kind":"steps","items":[{"id":"a","text":"One"}]}'];
+    await streamLesson([{ role: 'user', content: 'show steps' }], {
+      onEvent: () => {},
+      onCommitted: (title) => committed.push(title),
+      complete: (async (req: { onDelta: (d: string) => void }) => {
+        for (const line of lines) req.onDelta(`${line}\n`);
+        return lines.join('\n');
+      }) as never,
+    });
+    expect(committed).toEqual(['Box']);
+  });
+
+  it('never says so when the model answers NONE', async () => {
+    const committed: (string | null)[] = [];
+    await streamLesson([{ role: 'user', content: 'hi' }], {
+      onEvent: () => {},
+      onCommitted: (title) => committed.push(title),
+      complete: (async (req: { onDelta: (d: string) => void }) => {
+        req.onDelta('NONE\n');
+        return 'NONE';
+      }) as never,
+    });
+    expect(committed).toEqual([]);
+  });
+
   it('tells the model when the user explicitly asked for a drawing', async () => {
     let prompt = '';
     await streamLesson([{ role: 'user', content: 'Draw a box' }], {

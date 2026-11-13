@@ -14,7 +14,8 @@ import type { SlipPadEvent } from './drawing-engine/protocol';
 import { decideSketch } from './presentation-policy';
 
 /** running: request in flight, nothing drawn yet; drawing: groups arriving. */
-export type LessonStatus = 'idle' | 'running' | 'drawing' | 'done' | 'declined' | 'failed' | 'cancelled';
+/** running: deciding whether to draw (most questions get no drawing); sketching: certain, the first strokes are on their way; drawing: on the card. */
+export type LessonStatus = 'idle' | 'running' | 'sketching' | 'drawing' | 'done' | 'declined' | 'failed' | 'cancelled';
 
 export interface LessonSnapshot {
   /** Increments per lesson; a job card is keyed by it. */
@@ -98,6 +99,9 @@ export class LessonController {
       intent,
       seen,
       ...(replay ? { complete: replayLines(replay) } : {}),
+      onCommitted: (title) => {
+        if (current() && this.snapshot.status === 'running') this.update({ status: 'sketching', ...(title ? { title } : {}) });
+      },
       onEvent: (event) => {
         if (!current()) return;
         let card = cards.find((c) => c.scene === event.scene);
@@ -135,7 +139,7 @@ export class LessonController {
     if (!this.abort) return;
     this.abort.abort();
     this.abort = null;
-    if (this.snapshot.status === 'running' || this.snapshot.status === 'drawing') this.update({ status: 'cancelled' });
+    if (this.snapshot.status === 'running' || this.snapshot.status === 'sketching' || this.snapshot.status === 'drawing') this.update({ status: 'cancelled' });
   }
 
   private update(patch: Partial<LessonSnapshot>): void {

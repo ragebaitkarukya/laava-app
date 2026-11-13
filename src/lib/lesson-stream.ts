@@ -228,6 +228,12 @@ export async function streamLesson(
      * look at it, answered. Without it "what is this?" or "solve this" carries nothing to draw.
      */
     seen?: string;
+    /**
+     * Called once, the moment it is certain there will be a drawing: the model's first whole line is part of one
+     * (not NONE). Seconds can pass before its first stroke, while the model writes the rest; this lets the user
+     * know at once. `title` is the drawing's title when that first line is it.
+     */
+    onCommitted?: (title: string | null) => void;
   }
 ): Promise<LessonResult> {
   const complete: Complete = options.complete ?? ((request) => brainService.streamCompletion(request));
@@ -242,6 +248,7 @@ export async function streamLesson(
   const messages = lessonMessages(history, mustDraw, options.seen);
 
   const waited = new Set<string>();
+  let committed = false;
   for (let r = 0; r < DRAWING_ROUTES.length; r++) {
     const route = DRAWING_ROUTES[r];
     const model = route.model;
@@ -301,6 +308,20 @@ export async function streamLesson(
             messages: round === 0 ? messages : [...messages, { role: 'assistant' as const, content: text }, { role: 'user' as const, content: CONTINUE_NOTE }],
             onDelta: (delta) => {
               text += delta;
+              if (!committed && text.includes('\n')) {
+                const first = text.slice(0, text.indexOf('\n')).trim();
+                if (first && first !== 'NONE') {
+                  committed = true;
+                  let title: string | null = null;
+                  try {
+                    const line = JSON.parse(first) as { t?: unknown; text?: unknown };
+                    if (line.t === 'title' && typeof line.text === 'string') title = line.text;
+                  } catch {
+                    /* a line the diagram stream will repair or skip: still a drawing on its way */
+                  }
+                  options.onCommitted?.(title);
+                }
+              }
               diagram.push(delta);
             },
           });

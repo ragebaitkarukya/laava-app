@@ -14,21 +14,23 @@ import { actionButton } from './jobCardStyles';
 
 // Not while it is only being decided whether to draw (most questions get no sketch): a notice that came and went
 // for a question about the screen read as a sketch that failed (the owner, 2026-11-13).
-const VISIBLE = new Set(['drawing', 'done', 'failed', 'cancelled']);
+// From the moment a drawing is certain ("sketching"), though, it shows at once, before the first stroke.
+const VISIBLE = new Set(['sketching', 'drawing', 'done', 'failed', 'cancelled']);
 
 export const LessonJobCard: React.FC<{ lesson: LessonController; onShowCard: () => void }> = ({ lesson, onShowCard }) => {
   const { id, status, title, question, error } = useLesson(lesson);
   const [dismissedId, setDismissedId] = useState(0);
   if (!VISIBLE.has(status) || dismissedId === id) return null;
 
-  const working = status === 'drawing';
+  const working = status === 'sketching' || status === 'drawing';
   const label = title ?? question;
   const state = {
+    sketching: { icon: <PenLine className="size-3.5" />, text: 'Sketching it for you…', tone: 'text-[var(--laava-status-working)]' },
     drawing: { icon: <PenLine className="size-3.5" />, text: 'Drawing on the card…', tone: 'text-[var(--laava-status-working)]' },
     done: { icon: <Check className="size-3.5" />, text: 'Sketch ready', tone: 'text-[var(--laava-status-working)]' },
     cancelled: { icon: <Square className="size-3 fill-current" />, text: 'Stopped. What was drawn stays on the card.', tone: 'text-[var(--laava-muted)]' },
     failed: { icon: <AlertCircle className="size-3.5" />, text: error ?? "Couldn't draw this one.", tone: 'text-[var(--laava-status-error)]' },
-  }[status as 'drawing' | 'done' | 'cancelled' | 'failed'];
+  }[status as 'sketching' | 'drawing' | 'done' | 'cancelled' | 'failed'];
 
   return (
     <div

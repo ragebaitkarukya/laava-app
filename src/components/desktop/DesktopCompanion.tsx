@@ -429,7 +429,7 @@ function islandStatus(
   // Agents at work: how many (a number on the left), and for one alone, what it is doing.
   if (working.length > 1) return { label: 'jobs working', tone: 'working', count: working.length };
   if (working.length === 1) return { label: agentLine(working[0]).text, tone: 'working', count: 1 };
-  if (lessonStatus === 'drawing') return { label: `Sketching${lessonTitle ? `: ${lessonTitle}` : '…'}`, tone: 'working' };
+  if (lessonStatus === 'sketching' || lessonStatus === 'drawing') return { label: `Sketching${lessonTitle ? `: ${lessonTitle}` : '…'}`, tone: 'working' };
   if (conversation === 'error') return { label: 'Reply failed. Open to see why.', tone: 'error' };
   if (lessonStatus === 'failed') return { label: "Couldn't sketch that", tone: 'error' };
   // The newest agent's outcome stays on the capsule until something newer replaces it.

@@ -19,8 +19,8 @@ const result = (outcome: 'drew' | 'declined' | 'empty'): LessonResult => ({
 
 /** A fake stream the test drives by hand. */
 function fakeStream() {
-  const runs: { onEvent: (e: SlipPadEvent) => void; signal?: AbortSignal; finish: (r: LessonResult) => void; fail: (e: Error) => void }[] = [];
-  const stream = ((_h: unknown, opts: { onEvent: (e: SlipPadEvent) => void; signal?: AbortSignal }) =>
+  const runs: { onEvent: (e: SlipPadEvent) => void; onCommitted?: (title: string | null) => void; signal?: AbortSignal; finish: (r: LessonResult) => void; fail: (e: Error) => void }[] = [];
+  const stream = ((_h: unknown, opts: { onEvent: (e: SlipPadEvent) => void; onCommitted?: (title: string | null) => void; signal?: AbortSignal }) =>
     new Promise<LessonResult>((finish, fail) => runs.push({ ...opts, finish, fail }))) as never;
   return { stream, runs };
 }
@@ -44,6 +44,23 @@ describe('LessonController', () => {
     await tick();
     expect(c.getSnapshot().status).toBe('done');
     expect(seen).toEqual(['running:0', 'running:0', 'drawing:3', 'done:3']);
+  });
+
+  it('says "sketching" the moment a drawing is certain, before its first stroke (with its title when known)', async () => {
+    const { stream, runs } = fakeStream();
+    const c = new LessonController(stream);
+    ask(c, 'how does the heart pump blood?');
+    expect(c.getSnapshot().status).toBe('running'); // still deciding: nothing is shown yet
+    runs[0].onCommitted?.('Four chambers of the heart');
+    expect(c.getSnapshot()).toMatchObject({ status: 'sketching', title: 'Four chambers of the heart', cards: [] });
+    SCENE.forEach((e) => runs[0].onEvent(e));
+    expect(c.getSnapshot().status).toBe('drawing');
+    // Stopping while sketching is a stop like any other.
+    ask(c, 'and the lungs?');
+    runs[1].onCommitted?.(null);
+    expect(c.getSnapshot().status).toBe('sketching');
+    c.cancel();
+    expect(c.getSnapshot().status).toBe('cancelled');
   });
 
   it('keeps the previous drawing when the next question is declined', async () => {

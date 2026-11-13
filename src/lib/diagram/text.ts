@@ -5,6 +5,8 @@
  * few percent of error never causes overlap.
  */
 
+import { plainMath } from '../../components/chat/plainMath';
+
 export const FONT = {
   title: 26,
   heading: 21,
@@ -29,7 +31,9 @@ const FORMULA = /^(?:\(?[A-Z][a-z]?\d*\)?\d*)+[+−-]?$/;
  *   - digits inside chemical formulas become subscripts: H2O -> H₂O, (CH3CO)2O -> (CH₃CO)₂O
  *   - a trailing + or - on a formula becomes a charge: H3O+ -> H₃O⁺
  */
-export function formatScience(input: string): string {
+export function formatScience(raw: string): string {
+  // Models write LaTeX in spite of being asked not to (\le, \in W \times W, \text{...}): it becomes the signs themselves.
+  const input = plainMath(raw);
   // A one- or two-letter symbol with a short subscript: v_x -> vₓ, a_0 -> a₀; where Unicode has no
   // subscript form (y, g) the underscore is dropped, as it would be in handwriting: v_y -> vy.
   const withSub = input.replace(/(?<![A-Za-z])([A-Za-z]{1,2})_(\{[^}]*\}|[0-9a-z]{1,3})(?![A-Za-z0-9_])/g, (_whole, base: string, sub: string) => {

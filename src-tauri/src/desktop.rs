@@ -123,7 +123,7 @@ mod win {
   use windows::Win32::System::Threading::{OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
   use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_MENU};
   use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow, GetShellWindow, GetWindowLongW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SetForegroundWindow, WM_CLOSE, WS_EX_TOOLWINDOW,
+    EnumWindows, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow, GetShellWindow, GetWindowLongW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SetForegroundWindow, SetWindowLongW, WM_CLOSE, WS_EX_TOOLWINDOW,
   };
   use windows::core::{BOOL, PWSTR};
 
@@ -252,6 +252,20 @@ mod win {
     unsafe { SetForegroundWindow(handle(hwnd)).as_bool() }
   }
 
+  /// Marks AskLaava's overlay as a tool window, again whenever its styles were rewritten (tao rewrites them each time
+  /// clicks start or stop passing through). Browsers (Chrome, Edge, Firefox) work out whether a page is covered by
+  /// another window and stop drawing a video that is; they leave tool windows out of that, as AskLaava's mostly
+  /// see-through overlay must be. Without it, holding Alt (the overlay then takes the mouse, so it is no longer
+  /// see-through to Windows) and clicking made YouTube underneath look blurred.
+  pub fn keep_tool_window(hwnd: isize) {
+    unsafe {
+      let style = GetWindowLongW(handle(hwnd), GWL_EXSTYLE);
+      if style & WS_EX_TOOLWINDOW.0 as i32 == 0 {
+        SetWindowLongW(handle(hwnd), GWL_EXSTYLE, style | WS_EX_TOOLWINDOW.0 as i32);
+      }
+    }
+  }
+
   /// Asks a window to close, exactly as its own X button does.
   pub fn ask_to_close(hwnd: isize) {
     unsafe {
@@ -290,10 +304,11 @@ mod win {
   pub fn give_keyboard_to(_: isize) -> bool {
     false
   }
+  pub fn keep_tool_window(_: isize) {}
   pub fn ask_to_close(_: isize) {}
 }
 
-pub use win::{alt_down, foreground, foreground_handle, give_keyboard_to, is_open, open_windows, own_window_is_foreground};
+pub use win::{alt_down, foreground, foreground_handle, give_keyboard_to, is_open, keep_tool_window, open_windows, own_window_is_foreground};
 
 /// The app window the user was last in (AskLaava's own window does not count), kept by the shell's loop.
 #[derive(Default)]

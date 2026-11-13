@@ -165,7 +165,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
     },
     [openPanel]
   );
-  const startLesson = useCallback((history: Parameters<LessonController['start']>[0]) => lesson.start(history), [lesson]);
+  const startLesson = useCallback((history: Parameters<LessonController['start']>[0], seen?: string) => lesson.start(history, seen), [lesson]);
 
   // Alt + Space (and marking a part of the screen with Alt) start listening right there on the island: no chat
   // opens until something has been said. What was said is then asked, and the chat opens on the answer.

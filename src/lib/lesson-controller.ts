@@ -55,19 +55,21 @@ export class LessonController {
   getSnapshot = (): LessonSnapshot => this.snapshot;
 
   private lastHistory: readonly LessonTurn[] | null = null;
+  private lastSeen: string | undefined;
 
   /**
    * Starts a sketch for the latest message, unless the presentation policy
    * says this message gets none (then nothing changes, and a sketch already
    * in progress keeps going).
    */
-  start(history: readonly LessonTurn[]): void {
+  start(history: readonly LessonTurn[], seen?: string): void {
     const question = history[history.length - 1]?.content ?? '';
     const { intent } = decideSketch(question);
     if (intent === 'no-draw') return;
 
     this.cancel();
     this.lastHistory = history;
+    this.lastSeen = seen;
     const controller = new AbortController();
     this.abort = controller;
     const id = this.snapshot.id + 1;
@@ -79,6 +81,7 @@ export class LessonController {
     this.stream(history, {
       signal: controller.signal,
       intent,
+      seen,
       onEvent: (event) => {
         if (!current()) return;
         let card = cards.find((c) => c.scene === event.scene);
@@ -108,7 +111,7 @@ export class LessonController {
 
   /** Runs the last sketch request again (a new lesson id; nothing from the old attempt is reused). */
   retry(): void {
-    if (this.lastHistory) this.start(this.lastHistory);
+    if (this.lastHistory) this.start(this.lastHistory, this.lastSeen);
   }
 
   /** Stops the running lesson; whatever was already drawn stays on the card. */

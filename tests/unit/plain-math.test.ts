@@ -16,6 +16,17 @@ describe('plainMath', () => {
     expect(plainMath(input)).toBe(output);
   });
 
+  // The lines of a proof the slip pad showed as raw LaTeX (owner, 2026-11-13).
+  it.each([
+    ['R = \\{(x,y) \\in W \\times W \\mid x \\le y^2\\}', 'R = {(x,y) ∈ W × W | x ≤ y²}'],
+    ['x \\le x^2 \\quad \\forall x \\in W', 'x ≤ x² ∀ x ∈ W'],
+    ['1 R 3 \\implies 1 \\le 3^2 \\text{ (True)}, \\text{ but } 3 \\not\\le 1^2 \\implies 3 \\not R 1', '1 R 3 ⇒ 1 ≤ 3² (True), but 3 ≰ 1² ⇒ 3 R̸ 1'],
+    ['5 R 3 \\text{ and } 3 R 2, \\text{ but } 5 \\not\\le 2^2 \\implies 5 \\not R 2', '5 R 3 and 3 R 2, but 5 ≰ 2² ⇒ 5 R̸ 2'],
+    ['x \\in \\mathbb{R}, \\; y \\notin \\mathbb{N}', 'x ∈ ℝ, y ∉ ℕ'],
+  ])('a proof line: %s', (input, output) => {
+    expect(plainMath(input)).toBe(output);
+  });
+
   it('leaves ordinary text and prices alone', () => {
     expect(plainMath('It costs 5 dollars, not $5.')).toBe('It costs 5 dollars, not $5.');
     expect(plainMath('No maths here.')).toBe('No maths here.');

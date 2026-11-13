@@ -156,6 +156,9 @@ try {
   const after = await watch('5 island put away after the summon');
 
   failures = results.filter((r) => r.paused || r.advancedMs < WINDOW_MS / 2 || r.frames < 20).map((r) => `the video stopped while: ${r.name}`);
+  // A browser leaves tool windows out when it works out whether its page is covered (and a covered page's video is
+  // not drawn): AskLaava must be one in every state, above all while it takes the mouse (Alt held, marking).
+  for (const r of results) if (!r.overlay.toolWindow) failures.push(`${r.name}: AskLaava's window is not a tool window, so a browser may count its page as covered`);
   if (summoned.overlay.hasKeyboard) failures.push('Alt+Space took the keyboard from the browser (it should only listen)');
   if (Number(shade) > 0.01) failures.push(`with the chat open the screen behind is shaded (opacity ${shade})`);
   if (darkness > 0.5) failures.push(`AskLaava is in screenshots (${Math.round(darkness * 100)}% of where the chat is came out near-black)`);

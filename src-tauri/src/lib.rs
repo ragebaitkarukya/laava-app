@@ -311,6 +311,11 @@ pub fn run() {
             ignoring = !over_ui;
             let _ = window.set_ignore_cursor_events(ignoring);
           }
+          // Kept a tool window (the line above rewrites the window's styles), so a browser underneath never counts
+          // AskLaava as covering its page; see desktop::keep_tool_window.
+          if let Ok(hwnd) = window.hwnd() {
+            desktop::keep_tool_window(hwnd.0 as isize);
+          }
         }
       });
       Ok(())

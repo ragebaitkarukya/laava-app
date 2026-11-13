@@ -166,6 +166,21 @@ describe('streamLesson model fallback', () => {
     });
     expect(prompt).toMatch(/explicitly asked for a drawing/);
   });
+
+  it('for a question about the screen, gives the model what was on it (it never sees the screen itself)', async () => {
+    let prompt = '';
+    await streamLesson([{ role: 'user', content: 'how do I solve this' }], {
+      seen: 'The question on screen: a ball thrown at 15 m/s from a 45 m cliff lands 45 m out.',
+      onEvent: () => {},
+      complete: (async (req: { messages: { content: string }[]; onDelta: (d: string) => void }) => {
+        prompt = req.messages[1].content;
+        req.onDelta(LESSON);
+        return LESSON;
+      }) as never,
+    });
+    expect(prompt).toContain('how do I solve this');
+    expect(prompt).toMatch(/On their screen[\s\S]*15 m\/s from a 45 m cliff/);
+  });
 });
 
 /**

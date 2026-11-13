@@ -44,7 +44,8 @@ interface LaavaCompanionChatProps {
   /** A picture of the screen, or of the part of it the user marked. */
   onCaptureScreen?: (area: Area | null) => Promise<string | null>;
   /** Called with the conversation (ending in the new user message) each time the user sends. */
-  onUserMessage?: (history: { role: 'user' | 'assistant'; content: string }[]) => void;
+  /** A sketch may be wanted for the latest message. `seen`: for a question about the screen, the answer given (what was on it). */
+  onUserMessage?: (history: { role: 'user' | 'assistant'; content: string }[], seen?: string) => void;
   onConversationModeChange?: (mode: ConversationMode) => void;
   /** Rendered after the conversation: status of a background job (the sketch). */
   jobCard?: React.ReactNode;
@@ -197,8 +198,9 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     const marked = focusArea.get();
     const isVisualQuery = marked !== null || asksAboutScreen(text);
 
-    // The sketch request runs alongside this reply.
-    onUserMessage?.(historyPayload);
+    // The sketch request runs alongside this reply. For a question about the screen it waits for the reply instead:
+    // the drawing model never sees the screen, so the answer is what tells it what was there.
+    if (!isVisualQuery) onUserMessage?.(historyPayload);
 
     let ambientScreen: string | undefined;
     if (onCaptureScreen && isVisualQuery) {
@@ -250,6 +252,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           setStreamingDelta('');
           streamedTextRef.current = '';
           setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: shown(fullText), timestamp: Date.now() }]);
+          if (isVisualQuery && fullText.trim()) onUserMessage?.(historyPayload, shown(fullText));
         },
         onError: (err) => {
           setIsStreaming(false);

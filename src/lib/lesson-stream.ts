@@ -19,6 +19,8 @@ Draw when a picture teaches something words alone would not: how a thing is buil
 
 A latest message that is only a topic name (\"Lens formula\", \"Glucose vs fructose\") is a follow-up to the conversation: draw that topic.
 
+A message about something on the user's screen comes with "On their screen" (what AskLaava saw there and answered; you cannot see the screen yourself). Treat what is on the screen as the question being asked: a problem or exercise (maths, physics, chemistry, a circuit, a graph) is drawn as its worked solution, and a thing, process or concept is drawn as its diagram. "How do I solve this", "explain this" and "what is this" about the screen are never advice or small talk.
+
 Output exactly NONE (nothing else) when there is nothing to picture: greetings, thanks, small talk, questions about AskLaava or you (who are you, how are you, what can you do), opinions and advice, a fact or definition that fits in one sentence, yes/no questions, requests to write, rewrite, translate or fix text or code. Never draw a picture of AskLaava, of a feeling, or of the conversation itself. If unsure whether a picture would help, answer NONE.
 
 Pick the ONE kind that shows the idea best:
@@ -47,6 +49,8 @@ Output ONLY these JSON lines, one per line, no prose, no markdown:
 {"t":"chips","options":["follow-up topic","follow-up topic"]}
 
 Usually one card. Use 2 (at most 3) cards when the answer has distinct parts that each deserve a picture: two reactions, a structure and the process it runs, before and after, two models side by side. For each extra card repeat: title line, card line, its steps. Put chips once, at the end.
+
+Write maths as it is printed, with the signs themselves: x², ≤, ≥, ≠, ∈, ∉, ×, ÷, √, π, ∀, ∃, ⇒, ⇔, ℕ, ℝ, and words for words ("but", "true"). Never LaTeX: no backslashes, no \\text{}, no $...$.
 
 Card content by kind (ids: short lowercase words; tones: main, input, output, warn, muted, accent, alt):
 flow: {"t":"card","kind":"flow","dir":"LR","nodes":[{"id":"a","text":"Input","tone":"input"},{"id":"b","text":"Model","shape":"box"},{"id":"c","text":"Correct?","shape":"diamond"}],"edges":[{"from":"a","to":"b","text":"data"},{"from":"b","to":"c"}]}   shapes: box, round, diamond, circle
@@ -219,6 +223,11 @@ export async function streamLesson(
     intent?: SketchIntent;
     /** The completion transport; defaults to the quota-gated brain service. */
     complete?: Complete;
+    /**
+     * For a question about something on the user's screen (which this model never sees): what AskLaava, which did
+     * look at it, answered. Without it "what is this?" or "solve this" carries nothing to draw.
+     */
+    seen?: string;
   }
 ): Promise<LessonResult> {
   const complete: Complete = options.complete ?? ((request) => brainService.streamCompletion(request));
@@ -230,7 +239,7 @@ export async function streamLesson(
   let firstCommitMs: number | null = null;
 
   const mustDraw = options.intent === 'must-draw';
-  const messages = lessonMessages(history, mustDraw);
+  const messages = lessonMessages(history, mustDraw, options.seen);
 
   const waited = new Set<string>();
   for (let r = 0; r < DRAWING_ROUTES.length; r++) {
@@ -370,7 +379,11 @@ export function drawingCutShort(text: string): boolean {
 
 const MUST_DRAW_NOTE = '\n\n(The user explicitly asked for a drawing. Draw it; do not answer NONE.)';
 
-function lessonMessages(history: readonly LessonTurn[], mustDraw: boolean) {
+/** A question about the screen: what was on it (as AskLaava answered), for the rule in the prompt about "On their screen". */
+export const screenNote = (answer: string) =>
+  `\n\nOn their screen (AskLaava looked and answered):\n---\n${answer.slice(0, 2500)}\n---\nDraw the picture that teaches this. Answer NONE only if all there is to it is a name, a one-sentence fact, a translation, or text or code.`;
+
+function lessonMessages(history: readonly LessonTurn[], mustDraw: boolean, seen?: string) {
   const recent = history.slice(-CONTEXT_TURNS);
   const latest = recent[recent.length - 1];
   const context = recent
@@ -383,6 +396,7 @@ function lessonMessages(history: readonly LessonTurn[], mustDraw: boolean) {
       role: 'user' as const,
       content:
         (context ? `Conversation so far:\n${context}\n\nLatest message: ${latest?.content ?? ''}` : latest?.content ?? '') +
+        (seen ? screenNote(seen) : '') +
         (mustDraw ? MUST_DRAW_NOTE : ''),
     },
   ];

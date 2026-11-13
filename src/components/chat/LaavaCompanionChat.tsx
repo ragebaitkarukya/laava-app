@@ -16,6 +16,7 @@ import { JobTrack } from '../agents/JobTrack';
 import { deleteChat, listChats, newChatId, saveChat, whenOf, type SavedChat, type SavedEntry } from '../../lib/chat-history';
 import { LaavaComposer } from './LaavaComposer';
 import { SafeMarkdown } from './SafeMarkdown';
+import { isLongAnswer, LongAnswer } from './LongAnswer';
 
 export interface ChatMessage {
   id: string;
@@ -400,6 +401,11 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             <JobTrack key={msg.id} hub={ENDED} job={msg.job} />
           ) : 'agentJobId' in msg ? (
             <AgentJobCard key={msg.id} hub={agents} jobId={msg.agentJobId} />
+          ) : msg.role === 'assistant' && isLongAnswer(msg.content) ? (
+            // A long reply is a card to copy or open, not a long scroll (short replies stay messages).
+            <div key={msg.id} className="laava-enter flex max-w-[88%] flex-col items-start">
+              <LongAnswer text={msg.content} />
+            </div>
           ) : (
             <div key={msg.id} className={`laava-enter flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
               <div

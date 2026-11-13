@@ -15,7 +15,7 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import type { AgentHub, AgentJob, AgentStep } from '../../lib/agents/agent-hub';
 import { TypingDots } from '../chat/TypingDots';
-import { SafeMarkdown } from '../chat/SafeMarkdown';
+import { isLongAnswer, LongAnswer } from '../chat/LongAnswer';
 import { openInBrowser } from '../../lib/desktop-shell';
 import { ActivityIcon, jobActivity, type IconKind } from './ActivityIcon';
 import { agentLine, jobColour, jobTitle, JOB_COLOURS, reportMessages, STATUS_WORD, stillWorkingNote, useJobTime } from './useAgents';
@@ -118,8 +118,8 @@ export const JobTrack: React.FC<JobTrackProps> = ({ hub, job, children }) => {
   const line = agentLine(job);
   const tileRef = useDoneBurst(job);
   // What it reports, then (as a person would add) what else is still in hand. Read once the job has ended; it cannot change after.
-  // A research job's report is read as one piece (a title and its points); anything else as a few short messages.
-  const report = !running && job.sources.length > 0 && /\n\s*(?:- |\||#)/.test(job.result ?? '');
+  // A research report, or any long result, is a card to copy (or open), not a wall of messages; anything else is a few short messages.
+  const report = !running && !!job.result && (isLongAnswer(job.result) || (job.sources.length > 0 && /\n\s*(?:- |\||#)/.test(job.result)));
   const says = running ? [] : [...(report ? [] : reportMessages(job.result ?? '')), ...stillWorkingNote(job, hub.getSnapshot())];
 
   return (
@@ -149,11 +149,7 @@ export const JobTrack: React.FC<JobTrackProps> = ({ hub, job, children }) => {
         </div>
       ) : (
         <div className="flex flex-col items-start gap-1">
-          {report && (
-            <div className="laava-say laava-report select-text">
-              <SafeMarkdown text={job.result ?? ''} />
-            </div>
-          )}
+          {report && <LongAnswer text={job.result ?? ''} kind={job.sources.length ? 'report' : 'answer'} asked={jobTitle(job)} sources={job.sources} />}
           {says.map((text, i) => (
             <p key={i} className="laava-say select-text" style={{ '--i': i } as React.CSSProperties}>
               {text}

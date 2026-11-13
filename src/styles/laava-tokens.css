@@ -1609,3 +1609,67 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
+
+/* A long answer as a card (components/chat/LongAnswer.tsx): title, the first lines, Copy and Show. */
+.laava-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 440px);
+  padding: 12px 12px 10px;
+  border-radius: 16px;
+  background: var(--laava-bubble-assistant);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 7%),
+    0 4px 12px rgb(0 0 0 / 35%);
+}
+.laava-doc-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #c6def1;
+  color: #22313f;
+}
+.laava-doc-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--laava-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.laava-doc-body {
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 4px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.laava-doc-copy,
+.laava-doc-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: transform 150ms var(--laava-ease-out);
+}
+.laava-doc-copy {
+  background: #fff;
+  color: #1d1d1d;
+}
+.laava-doc-show {
+  background: var(--laava-chip);
+  color: var(--laava-text);
+}
+.laava-doc-copy:active,
+.laava-doc-show:active {
+  transform: scale(0.96);
+}

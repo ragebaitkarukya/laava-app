@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { AlertCircle, History, Plus, X } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { brainService, newTurn } from '../../lib/freellmapi';
 import { CHAT_ROUTES, MARKING_CHAT_ROUTES } from '../../lib/model-routes';
 import type { Look } from '../../lib/screen-marks/look';
@@ -16,7 +16,7 @@ import { mayBeTask } from '../../lib/agents/integrations';
 import { settingsStore } from '../../lib/settings';
 import { AgentJobCard } from '../agents/AgentJobCard';
 import { JobTrack } from '../agents/JobTrack';
-import { deleteChat, listChats, newChatId, saveChat, whenOf, type SavedChat, type SavedEntry } from '../../lib/chat-history';
+import { loadConversation, recentForModels, saveConversation, type SavedEntry } from '../../lib/chat-history';
 import { LaavaComposer } from './LaavaComposer';
 import { SafeMarkdown } from './SafeMarkdown';
 import { isLongAnswer, LongAnswer } from './LongAnswer';
@@ -36,11 +36,6 @@ type ConversationEntry = ChatMessage | { id: string; agentJobId: number } | { id
 
 /** A job from a restored chat is over: its card needs no hub (nothing to stop, nothing still running beside it). */
 const ENDED: AgentHub = { stop: () => {}, getSnapshot: () => [] } as unknown as AgentHub;
-
-/** The chat to open on: the one last used, if any. */
-function latestChat(): SavedChat | null {
-  return listChats()[0] ?? null;
-}
 
 interface LaavaCompanionChatProps {
   companionName?: string;
@@ -101,11 +96,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   focusRequest,
   askRequest,
 }) => {
-  // The last chat is still there when AskLaava starts again; older ones are in History.
-  const [chatId, setChatId] = useState(() => latestChat()?.id ?? newChatId());
-  const [messages, setMessages] = useState<ConversationEntry[]>(() => latestChat()?.entries ?? []);
-  const [showHistory, setShowHistory] = useState(false);
-  const [chats, setChats] = useState<SavedChat[]>([]);
+  // One conversation for good: every message is still there when AskLaava starts again (no History, no New chat).
+  const [messages, setMessages] = useState<ConversationEntry[]>(() => loadConversation());
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingDelta, setStreamingDelta] = useState('');
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
@@ -184,7 +176,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     // One id for what the user said: its reply and its sketch are counted together (a sketch makes it a task).
     const turn = newTurn();
     // An agent's entry reaches the models as a note of what it was asked and what came of it.
-    const historyPayload = newHistory.map((m) =>
+    // The models hear the latest part of the conversation (it is one conversation for good, and grows).
+    const historyPayload = recentForModels(newHistory).map((m) =>
       'agentJobId' in m
         ? { role: 'assistant' as const, content: agents.describe(m.agentJobId) }
         : 'job' in m
@@ -346,8 +339,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   // Kept on this computer as it changes, with each job as it stands (a job that ends later is saved again then).
   useEffect(() => {
     const save = () =>
-      saveChat(
-        chatId,
+      void saveConversation(
         messages.flatMap((m): SavedEntry[] => {
           if (!('agentJobId' in m)) return [m];
           const job = agents.getJob(m.agentJobId);
@@ -356,18 +348,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       );
     save();
     return agents.on('finished', save);
-  }, [chatId, messages, agents]);
-
-  const openChat = (chat: SavedChat | null) => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-    setIsStreaming(false);
-    setErrorNotice(null);
-    setChatId(chat?.id ?? newChatId());
-    setMessages(chat?.entries ?? []);
-    setShowHistory(false);
-    stickToBottomRef.current = true;
-  };
+  }, [messages, agents]);
 
   const hasMessages = messages.length > 0 || isStreaming;
   const markedArea = useFocusArea();
@@ -377,49 +358,6 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       aria-label={companionName}
       className="relative flex h-full w-full flex-col overflow-hidden"
     >
-      {/* This chat's own controls: past chats, and a new one. */}
-      <div className="laava-chat-bar">
-        <button type="button" className="laava-chat-tool" aria-expanded={showHistory} onClick={() => (setChats(listChats()), setShowHistory((open) => !open))}>
-          <History className="size-3.5" aria-hidden />
-          History
-        </button>
-        <button type="button" className="laava-chat-tool" onClick={() => openChat(null)} disabled={messages.length === 0}>
-          <Plus className="size-3.5" aria-hidden />
-          New chat
-        </button>
-      </div>
-      {showHistory && (
-        <div className="laava-history" role="dialog" aria-label="Past chats">
-          {chats.length === 0 ? (
-            <p className="px-3 py-6 text-center text-[13px] text-[var(--laava-muted)]">No chats yet.</p>
-          ) : (
-            <ul>
-              {chats.map((chat) => (
-                <li key={chat.id} className="laava-history-row" data-current={chat.id === chatId}>
-                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openChat(chat)}>
-                    <span className="block truncate text-[13.5px] font-medium">{chat.title}</span>
-                    <span className="block text-[11.5px] text-[var(--laava-muted)]">{whenOf(chat.updatedAt)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete “${chat.title}”`}
-                    title="Delete"
-                    className="laava-history-delete"
-                    onClick={() => {
-                      deleteChat(chat.id);
-                      setChats(listChats());
-                      if (chat.id === chatId) openChat(null);
-                    }}
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-
       {/* Conversation */}
       <div
         ref={scrollRef}

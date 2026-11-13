@@ -175,7 +175,10 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   // otherwise its window is invisible and the shell gives the keyboard back to the app the user was in.
   useEffect(() => trackKeyboardWish(() => surfaceNow.current === 'expanded'), []);
   useEffect(() => keyboardWishChanged(), [surface]);
-  useEffect(() => agents.on('shownElsewhere', () => settingsStore.get().stepAside && dispatch({ type: 'collapse' })), [agents]);
+  // During the tour the island stays open on the job it is showing (the video opening in the browser is the point).
+  const touringNow = useRef(touring);
+  touringNow.current = touring;
+  useEffect(() => agents.on('shownElsewhere', () => settingsStore.get().stepAside && !touringNow.current && dispatch({ type: 'collapse' })), [agents]);
   // Small sounds: a tap on anything pressed, notes when a job starts and when it ends (Settings can turn them off).
   useEffect(() => tapOnPress(), []);
   useEffect(() => agents.on('started', () => playSound('start')), [agents]);

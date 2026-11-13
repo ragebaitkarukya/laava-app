@@ -61,7 +61,8 @@ interface Step {
 
 /** The tour, step by step (line numbers are the script's, from 1). */
 const STEPS: Step[] = [
-  // 1. Hello: the cursor appears beside the island and waves.
+  // 1. Hello: the island starts closed (it may have been open on Settings), the cursor appears beside it and waves.
+  { line: 1, after: 0, run: (c) => (c.setTab('home'), c.close()) },
   { line: 1, after: 0.2, run: (_c, k) => (k.show(W() / 2 + 300, 70), k.wave()) },
   // 2. "AskLaava will show you around itself": it glides in under the island.
   { line: 2, after: 2.5, run: (_c, k) => k.move(W() / 2 + 40, 150, 1100) },

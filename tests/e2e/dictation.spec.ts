@@ -124,3 +124,17 @@ test('Alt + Space, then a brush with Alt still held: it listens, and the questio
   await expect(island).toHaveAttribute('data-view', 'chat', { timeout: 10_000 });
   await expect(page.getByRole('status').filter({ hasText: 'Looking only at the part you marked' })).toBeVisible();
 });
+
+test('hold to talk: Alt + Space held, then Alt let go, ends the listening at once and asks', async ({ page }) => {
+  await script(page, { heard: 'what time is it in tokyo', tidied: 'What time is it in Tokyo?' });
+  await page.goto('/?phase=mascot');
+  await page.waitForTimeout(800);
+  await page.keyboard.down('Alt');
+  await page.keyboard.press('Space');
+  const island = page.locator('.laava-island');
+  await expect(island.getByText('Listening…')).toBeVisible();
+  await page.waitForTimeout(1200); // talking, keys held
+  await page.keyboard.up('Alt'); // let go: no second press
+  await expect(island).toHaveAttribute('data-view', 'chat', { timeout: 10_000 });
+  await expect(page.locator('[data-layer="chat"]').getByText('What time is it in Tokyo?', { exact: true })).toBeVisible();
+});

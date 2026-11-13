@@ -8,7 +8,9 @@
 import { useEffect, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { INTEGRATIONS } from '../../lib/agents/integrations';
-import { cancelConnecting, connectApp, disconnectApp, refreshApps, useConnectedApps, type AppInfo, type ConnectedAccount } from '../../lib/connected-apps';
+import { ACCESS_ABOUT, ACCESS_LABEL, type Access } from '../../lib/app-access';
+import { settingsStore, useSettings } from '../../lib/settings';
+import { cancelConnecting, connectApp, disconnectApp, refreshApps, useConnectedApps, whoIsSignedIn, type AppInfo, type ConnectedAccount } from '../../lib/connected-apps';
 
 const since = (iso: string) => {
   const d = new Date(iso);
@@ -25,13 +27,27 @@ export function AppLogo({ app, size = 30 }: { app: Pick<AppInfo, 'logo' | 'name'
   );
 }
 
-function AccountRow({ account, onRemoved }: { account: ConnectedAccount; onRemoved: () => void }) {
+/**
+ * A connected account's face: the picture the app gives; the user's own Google picture when it is the account
+ * they signed in to AskLaava with; otherwise the app's own icon.
+ */
+function AccountPicture({ account, app, me }: { account: ConnectedAccount; app: AppInfo; me: { email: string; picture: string } | null }) {
+  const [failed, setFailed] = useState(false);
+  const own = !!me?.picture && !!account.label && account.label.toLowerCase() === me.email.toLowerCase();
+  const src = account.picture || (own ? me!.picture : '');
+  if (src && !failed) return <img className="laava-app-avatar" src={src} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+  return (
+    <span className="laava-app-avatar laava-app-avatar-icon" aria-hidden>
+      <img src={app.logo} alt="" />
+    </span>
+  );
+}
+
+function AccountRow({ account, app, me, onRemoved }: { account: ConnectedAccount; app: AppInfo; me: { email: string; picture: string } | null; onRemoved: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
     <div className="laava-app-account">
-      <span className="laava-app-avatar" aria-hidden>
-        {(account.label || '?').charAt(0).toUpperCase()}
-      </span>
+      <AccountPicture account={account} app={app} me={me} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13px] font-medium">{account.label || 'Connected account'}</p>
         <p className="text-[11.5px] text-[var(--laava-muted)]">
@@ -51,6 +67,24 @@ function AccountRow({ account, onRemoved }: { account: ConnectedAccount; onRemov
       >
         {busy ? 'Removing…' : 'Disconnect'}
       </button>
+    </div>
+  );
+}
+
+/** What AskLaava may do in one connected app: three choices, with a line saying what the chosen one means. */
+function AccessChoice({ app }: { app: AppInfo }) {
+  const chosen: Access = useSettings().appAccess[app.slug] ?? 'all';
+  const choose = (access: Access) => settingsStore.set({ appAccess: { ...settingsStore.get().appAccess, [app.slug]: access } });
+  return (
+    <div className="laava-app-access">
+      <div role="radiogroup" aria-label={`What AskLaava may do in ${app.name}`} className="laava-app-segments">
+        {(['read', 'write', 'all'] as const).map((access) => (
+          <button key={access} type="button" role="radio" aria-checked={chosen === access} onClick={() => choose(access)}>
+            {ACCESS_LABEL[access]}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[11.5px] leading-[1.45] text-[var(--laava-muted)]">{ACCESS_ABOUT[chosen]}</p>
     </div>
   );
 }
@@ -76,8 +110,10 @@ function ConnectButton({ app }: { app: AppInfo }) {
 export function IntegrationsPage() {
   const { apps, accounts, loaded, error, connecting } = useConnectedApps();
   const [query, setQuery] = useState('');
+  const [me, setMe] = useState<{ email: string; picture: string } | null>(null);
   useEffect(() => {
     void refreshApps();
+    void whoIsSignedIn().then(setMe);
   }, []);
 
   const q = query.trim().toLowerCase();
@@ -124,11 +160,12 @@ export function IntegrationsPage() {
                     <p className="text-[12px] leading-[1.45] text-[var(--laava-muted)]">{app.about}</p>
                   </div>
                 </div>
+                <AccessChoice app={app} />
                 <div className="laava-app-accounts">
                   {accounts
                     .filter((a) => a.app === app.slug)
                     .map((account) => (
-                      <AccountRow key={account.id} account={account} onRemoved={() => void refreshApps()} />
+                      <AccountRow key={account.id} account={account} app={app} me={me} onRemoved={() => void refreshApps()} />
                     ))}
                   <button type="button" className="laava-app-add" disabled={!!connecting} onClick={() => void connectApp(app.slug)}>
                     <span className="laava-app-avatar" aria-hidden>

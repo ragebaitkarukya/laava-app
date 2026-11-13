@@ -34,11 +34,14 @@ import { keepUpToDate, useUpdateState } from '../../lib/updates';
 import { useDictation } from '../chat/useDictation';
 import { DICTATION_TROUBLE } from '../chat/LaavaComposer';
 import { focusArea } from '../../lib/focus-area';
-import { isDesktopShell, callShell, captureScreen, keyboardWishChanged, onSummon, trackKeyboardWish } from '../../lib/desktop-shell';
+import { isDesktopShell, callShell, captureScreen, keyboardWishChanged, onFocusKey, onSummon, trackKeyboardWish } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
   companionName?: string;
 }
+
+/** Alt + Space held longer than this is "hold to talk": letting go ends the listening. Shorter is a tap. */
+export const HOLD_TO_TALK_MS = 350;
 
 export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionName = 'AskLaava' }) => {
   const [surface, dispatch] = useReducer(surfaceReducer, 'hidden');
@@ -197,12 +200,35 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   const voice = useDictation((text) => text.trim() && askInChat(text.trim()));
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
+  /** When the keys that started listening went down (null once they are let go, or when a press stops it). */
+  const heldSince = useRef<number | null>(null);
   const listenOrStop = useCallback(() => {
     const v = voiceRef.current;
+    heldSince.current = null;
     if (v.state === 'listening') return v.stop();
     if (v.state === 'writing') return;
     if (surfaceNow.current === 'expanded') dispatch({ type: 'toggle' });
+    heldSince.current = performance.now();
     void v.start('');
+  }, []);
+  // Hold to talk: keys held down past a tap, then let go, end the listening at once and what was said is asked
+  // (owner, 2026-11-13: it went on listening after the keys were released). The keys are Alt + Space, and Alt is
+  // what is watched: it is still down while a part of the screen is being marked. A quick tap keeps listening
+  // until the pause at the end of what is said, or the next press.
+  useEffect(() => {
+    const released = () => {
+      const since = heldSince.current;
+      heldSince.current = null;
+      if (since === null || voiceRef.current.state !== 'listening') return;
+      if (performance.now() - since >= HOLD_TO_TALK_MS) voiceRef.current.stop();
+    };
+    const offShell = onFocusKey((down) => !down && released());
+    const onKeyUp = (e: KeyboardEvent) => e.key === 'Alt' && released();
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      offShell();
+      window.removeEventListener('keyup', onKeyUp);
+    };
   }, []);
   // A part of the screen was just marked: listen for the question about it.
   useEffect(() => {

@@ -27,6 +27,8 @@ export interface Settings {
   showInCaptures: boolean;
   /** AskLaava starts when Windows does, so the island is there from login. */
   startWithWindows: boolean;
+  /** What AskLaava may do in each connected app, by its slug (lib/app-access.ts); an app not listed: everything. */
+  appAccess: Record<string, 'read' | 'write' | 'all'>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   microphoneId: '',
   showInCaptures: false,
   startWithWindows: true,
+  appAccess: {},
 };
 
 const KEY = 'laava.settings';
@@ -52,7 +55,7 @@ export function readSettings(saved: unknown): Settings {
   if (saved && typeof saved === 'object') {
     for (const [key, fallback] of Object.entries(DEFAULT_SETTINGS)) {
       const value = (saved as Record<string, unknown>)[key];
-      if (typeof value === typeof fallback) out[key] = value;
+      if (typeof value === typeof fallback && value !== null && Array.isArray(value) === Array.isArray(fallback)) out[key] = value;
     }
   }
   return out as unknown as Settings;

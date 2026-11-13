@@ -77,20 +77,36 @@ interface Account {
   app: string;
   /** Who the account is, when the app says (an email address, a username). */
   label: string;
+  /** The account's picture, when the app gives one. */
+  picture: string;
   since: string;
+}
+
+/** Gmail does not say whose account it is in the connection itself: its profile is asked once, and remembered. */
+const gmailAddress = new Map<string, string>();
+async function gmailProfile(user: string, account: string): Promise<string> {
+  if (gmailAddress.has(account)) return gmailAddress.get(account)!;
+  const ran = await composio('/tools/execute/GMAIL_GET_PROFILE', { method: 'POST', body: JSON.stringify({ user_id: user, connected_account_id: account, arguments: { user_id: 'me' } }) });
+  const data = ran.body?.data ?? {};
+  const email = String(data.emailAddress ?? data.response_data?.emailAddress ?? '');
+  if (email) gmailAddress.set(account, email);
+  return email;
 }
 
 /** The user's live connections. */
 async function accountsOf(user: string): Promise<Account[]> {
   const { body } = await composio(`/connected_accounts?user_ids=${encodeURIComponent(user)}&statuses=ACTIVE&limit=100`);
   const items: any[] = body?.items ?? [];
-  return items
+  const accounts = items
     .filter((a) => OFFERED.has(a?.toolkit?.slug))
     .map((a) => {
       const val = a?.state?.val ?? a?.data ?? {};
       const label = [val.email, val.user_email, val.displayName, val.display_name, val.username, val.account_id].find((v) => typeof v === 'string' && v.trim()) ?? '';
-      return { id: String(a.id), app: String(a.toolkit.slug), label: String(label), since: String(a.created_at ?? '') };
+      const picture = [val.picture, val.avatar_url, val.avatar, val.profile_image_url, val.image].find((v) => typeof v === 'string' && /^https:\/\//.test(v)) ?? '';
+      return { id: String(a.id), app: String(a.toolkit.slug), label: String(label), picture: String(picture), since: String(a.created_at ?? '') };
     });
+  for (const account of accounts) if (!account.label && account.app === 'gmail') account.label = await gmailProfile(user, account.id).catch(() => '');
+  return accounts;
 }
 
 /** The auth config to connect an app with: the project's Composio-managed one, made the first time it is needed. */

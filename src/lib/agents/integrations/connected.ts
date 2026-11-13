@@ -7,6 +7,8 @@
 
 import { connectedApps, findActions, refreshApps, runAction } from '../../connected-apps';
 import { checkOk, outwardKind } from './screen';
+import { ACCESS_LABEL, actionKind, allows, appOfAction } from '../../app-access';
+import { settingsStore } from '../../settings';
 import { requireString, type AgentTool, type Integration } from '../tools';
 
 const APP = 'Connected apps';
@@ -45,9 +47,17 @@ export function connectedTools(): AgentTool[] {
       if (!app || !accounts.some((a) => a.app === app.slug)) {
         throw new Error(`${app?.name ?? wanted} is not connected to AskLaava.${connected.length ? ` Connected: ${connected.join(', ')}.` : ' No apps are connected yet.'} The user connects apps in Settings > Integrations; if the app is open on the PC, its window can be used instead.`);
       }
-      const actions = await findActions(app.slug, requireString(args, 'what'));
-      if (!actions.length) throw new Error(`Nothing in ${app.name} matches that. Try other words.`);
-      return { summary: `Found ${actions.length} actions in ${app.name}`, data: { app: app.name, actions } };
+      // Only what the user lets AskLaava do in this app is offered.
+      const access = settingsStore.get().appAccess[app.slug] ?? 'all';
+      const all = await findActions(app.slug, requireString(args, 'what'));
+      const actions = all.filter((a) => allows(access, actionKind(a.action, app.slug)));
+      if (!actions.length)
+        throw new Error(
+          all.length
+            ? `The user lets AskLaava only ${access === 'read' ? 'read' : 'read and write (no sending or deleting)'} in ${app.name}, and that needs more. They can change it in Settings > Integrations.`
+            : `Nothing in ${app.name} matches that. Try other words.`
+        );
+      return { summary: `Found ${actions.length} actions in ${app.name}`, data: { app: app.name, allowed: ACCESS_LABEL[access], actions } };
     },
   };
 
@@ -67,8 +77,17 @@ export function connectedTools(): AgentTool[] {
     },
     async run(args, ctx) {
       const action = requireString(args, 'action');
+      // What the user lets AskLaava do in this app comes first: an action it does not cover is refused outright.
+      const { apps } = connectedApps.get();
+      const slug = appOfAction(action, apps.map((a) => a.slug));
+      const access = (slug && settingsStore.get().appAccess[slug]) || 'all';
+      const kind = actionKind(action, slug ?? '');
+      if (!allows(access, kind)) {
+        const name = apps.find((a) => a.slug === slug)?.name ?? 'that app';
+        throw new Error(`The user lets AskLaava only ${access === 'read' ? 'read' : 'read and write (no sending or deleting)'} in ${name}, so it did not ${kind} anything. They can change that in Settings > Integrations.`);
+      }
       // Sending, posting, deleting: the user asked for it plainly, or gave their OK.
-      checkOk(outwardKind(action.toLowerCase().replace(/_/g, ' ')), ctx);
+      checkOk(kind === 'send' ? 'message' : kind === 'delete' ? 'delete' : outwardKind(action.toLowerCase().replace(/_/g, ' ')), ctx);
       const inputs = args.args && typeof args.args === 'object' ? (args.args as Record<string, unknown>) : {};
       const result = await runAction(action, inputs);
       if (!result.successful) throw new Error(result.error ?? 'The app did not do it.');

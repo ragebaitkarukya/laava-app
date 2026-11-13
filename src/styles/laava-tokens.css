@@ -1889,3 +1889,39 @@
 @media (prefers-reduced-motion: reduce) {
   .laava-island[data-buzz='true'] { animation: none; }
 }
+
+/* What AskLaava may do in a connected app: three choices in a row. */
+.laava-app-access {
+  margin: 10px 0 0 42px;
+}
+.laava-app-segments {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 5%);
+}
+.laava-app-segments button {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  color: var(--laava-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: background-color 150ms var(--laava-ease-out), color 150ms var(--laava-ease-out);
+}
+.laava-app-segments button[aria-checked='true'] {
+  background: #c6def1;
+  color: #1b2b3a;
+  font-weight: 600;
+}
+img.laava-app-avatar {
+  object-fit: cover;
+}
+.laava-app-avatar-icon {
+  background: #fff;
+}
+.laava-app-avatar-icon img {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+}

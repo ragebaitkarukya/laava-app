@@ -19,6 +19,8 @@ export interface ConnectedAccount {
   app: string;
   /** Who it is in that app, when the app says (an email address). */
   label: string;
+  /** The account's picture, when the app gives one. */
+  picture?: string;
   since: string;
 }
 
@@ -146,11 +148,11 @@ export async function deleteAccount(): Promise<void> {
   window.location.reload();
 }
 
-/** The signed-in user's name and email, for the Account page. */
-export async function whoIsSignedIn(): Promise<{ name: string; email: string } | null> {
+/** The signed-in user's name, email and Google picture, for the Account page and their own connected accounts. */
+export async function whoIsSignedIn(): Promise<{ name: string; email: string; picture: string } | null> {
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
   if (!user) return null;
-  const meta = user.user_metadata as { full_name?: string; name?: string };
-  return { name: meta.full_name ?? meta.name ?? '', email: user.email ?? '' };
+  const meta = user.user_metadata as { full_name?: string; name?: string; avatar_url?: string; picture?: string };
+  return { name: meta.full_name ?? meta.name ?? '', email: user.email ?? '', picture: meta.avatar_url ?? meta.picture ?? '' };
 }

@@ -1575,3 +1575,37 @@
     transform: scale(0.9);
   }
 }
+
+/* A table in a report (SafeMarkdown): hairlines, a header row, and it scrolls sideways rather than overflow. */
+.laava-md-table {
+  overflow-x: auto;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+}
+.laava-md-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.laava-md-table th,
+.laava-md-table td {
+  padding: 6px 9px;
+  text-align: left;
+  vertical-align: top;
+}
+.laava-md-table th {
+  font-weight: 600;
+  background: rgb(255 255 255 / 6%);
+}
+.laava-md-table tr + tr td,
+.laava-md-table tbody tr:first-child td {
+  border-top: 1px solid rgb(255 255 255 / 8%);
+}
+/* A source's number, as the report cites it ([2]). */
+.laava-source-n {
+  min-width: 14px;
+  color: var(--laava-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}

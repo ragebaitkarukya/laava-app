@@ -19,11 +19,14 @@ export interface QuotaConfig {
   reservationMaxTokens: number; // Heuristic reservation for completion (default: 1000)
 }
 
+// Set when one free key served the app directly. Requests now go through AskLaava's own route, which spreads them
+// over many keys and providers and keeps the monthly plan itself; these only stop a runaway loop on this PC.
+// (Two at a time queued a research run's parallel steps behind a chat reply and a drawing, 2026-11-13.)
 export const DEFAULT_QUOTA_CONFIG: QuotaConfig = {
-  maxRpm: 30,
-  maxTpm: 60000,
-  maxDailyTokens: 1000000,
-  maxConcurrency: 2,
+  maxRpm: 120,
+  maxTpm: 400000,
+  maxDailyTokens: 4000000,
+  maxConcurrency: 10,
   reservationMaxTokens: 1000,
 };
 

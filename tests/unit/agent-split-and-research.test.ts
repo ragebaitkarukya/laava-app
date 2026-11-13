@@ -145,9 +145,29 @@ describe('research on the web', () => {
   });
 
   it('will not read something that is not a web page, and says when a page gives nothing to read', async () => {
-    const [, readPage] = webTools(async () => '<html><body><p>Hi</p></body></html>');
+    const readPage = webTools(async () => '<html><body><p>Hi</p></body></html>').find((t) => t.name === 'read_page')!;
     const ctx = { signal: new AbortController().signal } as never;
     await expect(readPage.run({ url: 'file:///C:/secret.txt' }, ctx)).rejects.toThrow(/not a web address/);
     await expect(readPage.run({ url: 'https://example.com/' }, ctx)).rejects.toThrow(/almost no text/);
+  });
+});
+
+describe('a tool that writes the answer itself (research)', () => {
+  it('ends the job with its report word for word, its sources exactly as numbered, and its stages on the trail', async () => {
+    const researchTool = tool('research', async (_args, ctx) => {
+      ctx.progress?.('Searching “sea level rise”', 'search');
+      ctx.progress?.('Reading climate.nasa.gov', 'read');
+      return { summary: 'Researched 2 sources', data: {}, sources: [{ title: 'NASA', url: 'https://climate.nasa.gov/sea' }, { title: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Sea_level_rise' }], final: 'Seas are rising [1][2].\n\n## What the sources say\n- About 10 cm since 1993 [1].' };
+    });
+    const { complete } = byRequest((_request, done) => (done === 0 ? calls(['research', { question: 'why are seas rising' }]) : says('A summary the model would have written instead.')));
+    const hub = new AgentHub(complete, [researchTool]);
+    hub.start('research why the seas are rising');
+    await settle();
+    const job = hub.getSnapshot()[0];
+    expect(job.status).toBe('done');
+    expect(job.result).toBe('Seas are rising [1][2].\n\n## What the sources say\n- About 10 cm since 1993 [1].');
+    expect(job.sources.map((s) => s.url)).toEqual(['https://climate.nasa.gov/sea', 'https://en.wikipedia.org/wiki/Sea_level_rise']);
+    expect(job.steps.map((s) => s.label)).toEqual(['Researched 2 sources', 'Searching “sea level rise”', 'Reading climate.nasa.gov']);
+    expect(job.steps.every((s) => s.status === 'done')).toBe(true);
   });
 });

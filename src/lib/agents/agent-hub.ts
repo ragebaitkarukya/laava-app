@@ -126,7 +126,7 @@ You can start and close installed apps, play music in Spotify, pause, resume and
 - To make something the user wants kept (a note, a file, a document, a web page, a script, or anything they ask to save or put somewhere), write the complete content yourself with write_file, and open it afterwards when it is something the user would want to see. "Make a list", "write a poem" or "draft an email" with no word about a file, a note or saving is something to read in the chat: do not create a file for it.
 - Delete or change only what the user named. If "the old files" or "everything" is unclear, look first and act only on what plainly matches.
 - On your FIRST reply to a message, when split_into_jobs is offered and the message asks for two or more separate things (joined by "and", "also", "then", commas), call split_into_jobs with each of them, and nothing else. They then run as separate jobs at the same time.
-- Research (the user asks you to search, look something up, find out, compare, or write a report or summary): use web_search, then read_page on three to five good pages from different sites, then write the report yourself from what the pages said: a short title line, then the findings as 4 to 8 short points, each on its own line starting with "- ". Plain words, specific facts and numbers from the pages, no links in the text (the sources are listed for the user). Do not report from search snippets alone, and never from your own memory.
+- Research (the user asks you to search, look something up, find out, compare, explain with sources, or write a report or summary): call research once, with the whole question in the user's words. It does the searching, reading, cross-checking and writing, and its answer goes to the user as it is. Use web_search only to find a page to open or act on, and read_page only to read one page the user named.
 - Do only what was asked. Never close an app, discard or overwrite someone's work, or answer a dialog about unsaved work unless the user asked for exactly that; if something stands in the way, stop and say what.
 - When the task is done, report it the way a person texts a friend: one to three short plain sentences, each on its own line. First what was done; then, only if there is something worth knowing, the specifics (names, titles, where it was saved). Each sentence under 15 words. No markdown, no offers, no questions.
 - If a tool fails, do not repeat the same call and do not work around it by guessing: reply with one sentence saying what stopped it. Never say something was done when it was not.
@@ -289,6 +289,11 @@ export class AgentHub {
         for (const call of turn.calls) {
           const outcome = await this.runTool(id, call.name, call.args, signal);
           if (signal.aborted) return;
+          if ('final' in outcome && outcome.final) {
+            // The tool wrote the answer itself (a research report): it is the job's result, word for word.
+            this.finish(id, 'done', outcome.final);
+            return;
+          }
           lastStepFailed = 'error' in outcome;
           messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(outcome) });
         }
@@ -301,18 +306,27 @@ export class AgentHub {
   }
 
   /** Runs one tool as one step in the log. A failure is returned (for the model to react to), not thrown. */
-  private async runTool(id: number, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ result: unknown } | { error: string }> {
+  private async runTool(id: number, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ result: unknown; final?: string } | { error: string }> {
     const tool = this.tools.find((t) => t.name === name);
     const stepId = this.addStep(id, tool ? tool.describe(args) : `Tried “${name}”, which it cannot do`, tool ? kindOf(tool, args) : null, tool?.app, name);
     try {
       if (!tool) throw new Error(`There is no tool named ${name}.`);
-      const outcome = await tool.run(args, { signal, jobId: id, request: this.getJob(id)?.request });
+      // A long tool's stages go on the trail as steps of their own; the tool's own step is the last, when it ends.
+      let stage: number | null = null;
+      const progress = (label: string, kind: ActivityKind) => {
+        if (signal.aborted) return;
+        if (stage !== null) this.endStep(id, stage, { status: 'done' });
+        stage = this.addStep(id, label, kind, tool.app, name);
+      };
+      const outcome = await tool.run(args, { signal, jobId: id, request: this.getJob(id)?.request, progress });
       if (signal.aborted) return { error: 'Stopped.' };
+      if (stage !== null) this.endStep(id, stage, { status: 'done' });
       this.endStep(id, stepId, { status: 'done', label: outcome.summary });
       const read = outcome.sources;
-      if (read?.length) this.patch(id, (j) => ({ ...j, sources: [...j.sources, ...read.filter((s) => !j.sources.some((had) => had.url === s.url))] }));
+      if (outcome.final) this.patch(id, (j) => ({ ...j, sources: read ?? [] }));
+      else if (read?.length) this.patch(id, (j) => ({ ...j, sources: [...j.sources, ...read.filter((s) => !j.sources.some((had) => had.url === s.url))] }));
       if (outcome.showsElsewhere) this.emit('shownElsewhere', id);
-      return { result: outcome.data };
+      return { result: outcome.data, ...(outcome.final ? { final: outcome.final } : {}) };
     } catch (err) {
       const message = (err instanceof Error && err.message) || 'It failed, with no reason given.';
       if (!signal.aborted) this.endStep(id, stepId, { status: 'failed', detail: message });

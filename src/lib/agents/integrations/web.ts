@@ -12,6 +12,9 @@
  */
 
 import { callShell } from '../../desktop-shell';
+import { brainService } from '../../freellmapi';
+import { RESEARCH_ROUTES } from '../../model-routes';
+import { research, type ResearchDeps } from '../../research/research';
 import { requireString, type AgentTool, type Integration, type Source } from '../tools';
 
 const APP = 'Web';
@@ -62,18 +65,8 @@ export function parseBraveResults(html: string): { title: string; url: string; s
   return out;
 }
 
-/** A page's readable text: its title and the words of its main content, without menus, scripts or footers. */
-export function readableText(html: string): { title: string; text: string } {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  for (const el of doc.querySelectorAll('script, style, noscript, svg, nav, header, footer, aside, form, iframe, [aria-hidden="true"], [role="navigation"], .cookie, .advert, .ad')) el.remove();
-  const main = doc.querySelector('article') ?? doc.querySelector('main') ?? doc.body;
-  const blocks = [...(main?.querySelectorAll('h1, h2, h3, h4, p, li, td, blockquote, pre') ?? [])]
-    .map((el) => el.textContent?.replace(/\s+/g, ' ').trim() ?? '')
-    .filter((text) => text.length > 1);
-  // Fall back to all the text when the page has no paragraphs (a plain text page).
-  const text = (blocks.length ? [...new Set(blocks)].join('\n') : (main?.textContent ?? '').replace(/\s+/g, ' ')).trim();
-  return { title: doc.title.trim(), text };
-}
+export { readableText } from '../../research/page-text';
+import { readableText } from '../../research/page-text';
 
 const host = (url: string) => {
   try {
@@ -87,20 +80,71 @@ const host = (url: string) => {
 export type FetchPage = (url: string, signal?: AbortSignal) => Promise<string>;
 const shellFetchPage: FetchPage = (url) => callShell<string>('web_get', { url });
 
-export function webTools(fetchPage: FetchPage = shellFetchPage): AgentTool[] {
+/** One search: Brave Search's page, or DuckDuckGo's plain page when Brave gives nothing. */
+export async function searchWeb(query: string, fetchPage: FetchPage, signal?: AbortSignal) {
+  const q = encodeURIComponent(query);
+  let results = parseBraveResults(await fetchPage(`https://search.brave.com/search?q=${q}`, signal).catch(() => ''));
+  if (!results.length) results = parseResults(await fetchPage(`https://html.duckduckgo.com/html/?q=${q}`, signal).catch(() => ''));
+  return results;
+}
+
+/** A research step's model call gives up after this long and the next route is asked (a call that hangs once stalled a whole run). */
+const ASK_DEADLINE_MS = 40_000;
+
+/** One model call for research, on the routes for it, each tried in turn until one answers. */
+const askModel: ResearchDeps['ask'] = async (messages, { maxTokens, signal }) => {
+  let lastError: unknown = null;
+  for (const route of RESEARCH_ROUTES) {
+    const deadline = AbortSignal.timeout(ASK_DEADLINE_MS);
+    try {
+      const text = await brainService.streamCompletion({ model: route.model, messages, temperature: 0.2, maxTokens: Math.min(maxTokens, route.maxTokens), reasoningEffort: route.reasoningEffort, signal: signal ? AbortSignal.any([signal, deadline]) : deadline, onDelta: () => {} });
+      if (text.trim()) return text;
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('No model answered.');
+};
+
+export function webTools(fetchPage: FetchPage = shellFetchPage, ask: ResearchDeps['ask'] = askModel): AgentTool[] {
+  const researchTool: AgentTool<{ question?: unknown }> = {
+    name: 'research',
+    app: APP,
+    kind: 'search',
+    description:
+      'Researches a question on the web properly and gives back the finished answer, with numbered citations and the list of sources: it plans what to look for, runs several searches, picks trustworthy and independent sites, reads them, follows useful links, cross-checks the facts and writes the answer. Use it for anything that needs looking up beyond one quick fact: research, reports, comparisons, "what is the latest on", "find out", explanations that need sources. Its answer is shown to the user as it is: do not call anything after it.',
+    parameters: { type: 'object', properties: { question: { type: 'string', description: "The question to research, in full, in the user's words with any detail they gave" } }, required: ['question'] },
+    describe: (args) => `Researching “${typeof args.question === 'string' ? args.question : ''}”`,
+    async run(args, ctx) {
+      const question = requireString(args, 'question');
+      const found = await research(question, {
+        search: (q, signal) => searchWeb(q, fetchPage, signal),
+        fetchPage: (url, signal) => fetchPage(url, signal),
+        ask,
+        signal: ctx.signal,
+        progress: (label, kind) => ctx.progress?.(label, kind),
+      });
+      return {
+        summary: `Researched ${found.sources.length} ${found.sources.length === 1 ? 'source' : 'sources'}`,
+        data: { answer: found.report },
+        sources: found.sources.map((s) => ({ title: s.title, url: s.url })),
+        final: found.report,
+      };
+    },
+  };
+
   const webSearch: AgentTool<{ query?: unknown }> = {
     name: 'web_search',
     app: APP,
     kind: 'search',
     description:
-      'Searches the web and gives back the top results: title, address and a short snippet each. Use it whenever the user asks you to search, look something up, research, find out, compare, or write a report or summary about a topic: then read the best pages with read_page. Snippets alone are not enough for a report.',
+      'Searches the web and gives back the top results: title, address and a short snippet each. For one quick fact, or to find a page to open or work with. For research, reports or anything that needs sources, use research instead.',
     parameters: { type: 'object', properties: { query: { type: 'string', description: 'What to search for, as you would type it into a search engine' } }, required: ['query'] },
     describe: (args) => `Searching for “${typeof args.query === 'string' ? args.query : ''}”`,
     async run(args, ctx) {
       const query = requireString(args, 'query');
-      const q = encodeURIComponent(query);
-      let results = parseBraveResults(await fetchPage(`https://search.brave.com/search?q=${q}`, ctx.signal).catch(() => ''));
-      if (!results.length) results = parseResults(await fetchPage(`https://html.duckduckgo.com/html/?q=${q}`, ctx.signal).catch(() => ''));
+      const results = await searchWeb(query, fetchPage, ctx.signal);
       if (!results.length) throw new Error(`The search for "${query}" found nothing. Try other words.`);
       return { summary: `Found ${results.length} results for “${query}”`, data: { results } };
     },
@@ -125,13 +169,13 @@ export function webTools(fetchPage: FetchPage = shellFetchPage): AgentTool[] {
     },
   };
 
-  return [webSearch, readPage];
+  return [researchTool, webSearch, readPage];
 }
 
 export const web: Integration = {
   id: 'web',
   name: APP,
-  summary: 'Search the web and read pages for you, then report what they say with the sources it read.',
+  summary: 'Research questions on the web: several searches, trustworthy sources read and cross-checked, and an answer with numbered citations.',
   cues: /\b(?:search|research|look (?:it |this |that )?up|look into|find out|google|report|summar(?:y|ise|ize)|sources?|latest news|compare|investigate)\b/i,
   tools: webTools(),
 };

@@ -2,7 +2,7 @@
  * A small Markdown renderer for assistant replies that builds React elements
  * directly: model text is never turned into HTML, so it cannot inject markup
  * or scripts. Supports what chat replies actually use: paragraphs, #-headings,
- * bulleted and numbered lists, fenced code blocks, `code`, **bold**, *italic*.
+ * bulleted and numbered lists, tables (| a | b |), fenced code blocks, `code`, **bold**, *italic*.
  * Anything else is shown as plain text. LaTeX in prose (which chat models
  * emit anyway) is converted to Unicode; code is left exactly as written.
  */
@@ -14,12 +14,16 @@ type Block =
   | { kind: 'p'; text: string }
   | { kind: 'h'; text: string }
   | { kind: 'ul' | 'ol'; items: string[] }
-  | { kind: 'code'; text: string };
+  | { kind: 'code'; text: string }
+  | { kind: 'table'; head: string[]; rows: string[][] };
 
 const BULLET = /^\s*[-*•]\s+(.*)$/;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
 const HEADING = /^\s*#{1,6}\s+(.*)$/;
 const FENCE = /^\s*```/;
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
 
 export function parseBlocks(text: string): Block[] {
   const blocks: Block[] = [];
@@ -37,6 +41,16 @@ export function parseBlocks(text: string): Block[] {
       const code: string[] = [];
       for (i++; i < lines.length && !FENCE.test(lines[i]); i++) code.push(lines[i]);
       blocks.push({ kind: 'code', text: code.join('\n') });
+      continue;
+    }
+    // A table: a header row, a rule (| --- | --- |), then rows.
+    if (TABLE_ROW.test(line) && TABLE_RULE.test(lines[i + 1] ?? '')) {
+      flush();
+      const head = cells(line);
+      const rows: string[][] = [];
+      for (i += 2; i < lines.length && TABLE_ROW.test(lines[i]); i++) rows.push(cells(lines[i]).slice(0, head.length));
+      i--;
+      blocks.push({ kind: 'table', head, rows });
       continue;
     }
     const heading = line.match(HEADING);
@@ -105,6 +119,29 @@ export const SafeMarkdown: React.FC<{ text: string }> = ({ text }) => (
             </List>
           );
         }
+        case 'table':
+          return (
+            <div key={i} className="laava-md-table">
+              <table>
+                <thead>
+                  <tr>
+                    {block.head.map((cell, j) => (
+                      <th key={j}>{renderInline(cell)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, r) => (
+                    <tr key={r}>
+                      {block.head.map((_, j) => (
+                        <td key={j}>{renderInline(row[j] ?? '')}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
         case 'code':
           return (
             <pre key={i} className="overflow-x-auto rounded-lg bg-black/30 p-2.5 font-mono text-[12.5px] leading-snug">

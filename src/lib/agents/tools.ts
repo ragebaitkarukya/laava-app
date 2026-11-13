@@ -12,6 +12,8 @@ export interface ToolContext {
   jobId?: number;
   /** What the user asked for, in their words: a tool that changes something irreversible checks it was asked for. */
   request?: string;
+  /** A long tool's stages, each shown on the job's trail as it starts ("Reading nasa.gov"). */
+  progress?: (label: string, kind: ActivityKind) => void;
 }
 
 /**
@@ -36,6 +38,11 @@ export interface ToolOutcome {
   showsElsewhere?: boolean;
   /** Pages this step read: listed on the job's card as its sources. */
   sources?: Source[];
+  /**
+   * The job's finished answer, written by the tool itself (a research report): the job ends with it, as is, and
+   * its sources are exactly `sources`, in their order (the report cites them by number).
+   */
+  final?: string;
 }
 
 export interface AgentTool<Args = Record<string, unknown>> {

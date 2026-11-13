@@ -86,50 +86,146 @@ async function meter(user: string, kind: 'message' | 'task' | 'follow' | 'peek')
 }
 
 const MAX_KEYS_TRIED = 3;
+/** A key that has not begun to answer in this long gives way to the next (a provider under load hangs rather than refusing). */
 const FIRST_ANSWER_MS = 9000;
-/** A key that a provider has just rate-limited for a model is left alone this long; one it refused outright, much longer. */
-const REST_MS = { limited: 60_000, refused: 30 * 60_000 };
+/**
+ * Hedging: when the key asked first has not begun to answer in this long, a second key is asked as well and the
+ * first to answer is used (the other is cancelled). Most answers begin well inside it; the ones that do not are
+ * the slow tail people notice. A non-streamed answer (an agent's step) only begins when it is whole, so it waits
+ * longer; a recording (dictation) is never sent twice.
+ */
+const HEDGE_MS = { stream: 2500, whole: 7000 } as const;
+/** A key that a provider has just rate-limited for a model is left alone this long (longer each time in a row); one it refused outright, much longer. */
+const REST_MS = { limited: 45_000, refused: 30 * 60_000 };
 
 /**
  * How requests are spread. Every request is its own run of this function, and many run at once: two people
- * asking at the same moment are simply two runs, each with its own key. Each run picks where to start among a
- * provider's keys at random, so no key is everyone's first choice, and remembers (for as long as this instance
- * of the function lives, which is many requests) which key was just limited for which model, so the next
- * request does not spend a second finding that out again. Nothing here is shared state that could be corrupted
- * by two runs at once: the only shared thing is the count of what each person has used, and that is one atomic
- * step in the database (public.meter).
+ * asking at the same moment are simply two runs. For each request the keys of a provider are put in an order of
+ * their own: from a random shuffle, each next key is the better of two, judged by how many requests it has in
+ * flight right now, how fast it has been answering lately and whether it has just failed ("the power of two
+ * choices": load spreads evenly without every request going to the one best key). Keys that are resting come
+ * last. What a run learns (a key limited for a model, how fast each key is) lasts as long as this instance of
+ * the function, which is many requests. The only state shared between users that matters is the count of what
+ * each person has used, and that is one atomic step in the database (public.meter).
  */
 const resting = new Map<string, number>();
+interface KeyHealth {
+  inFlight: number;
+  /** How long it has lately taken to begin answering (ms, a moving average). */
+  ms: number;
+  /** Failures in a row. */
+  streak: number;
+}
+const health = new Map<string, KeyHealth>();
+const healthOf = (id: string): KeyHealth => {
+  let h = health.get(id);
+  if (!h) health.set(id, (h = { inFlight: 0, ms: 1500, streak: 0 }));
+  return h;
+};
+const busyness = (h: KeyHealth) => h.ms + h.inFlight * 2000 + h.streak * 4000;
+
+function shuffled<T>(items: T[]): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** The order to try one provider's keys in for a model (see above). */
+function keyOrder(name: string, providerModel: string, count: number, now = Date.now()): number[] {
+  const all = Array.from({ length: count }, (_, i) => i);
+  const awake = shuffled(all.filter((i) => (resting.get(`${name}:${i}:${providerModel}`) ?? 0) <= now));
+  const tired = shuffled(all.filter((i) => !awake.includes(i)));
+  const out: number[] = [];
+  while (awake.length > 1) {
+    const [a, b] = [healthOf(`${name}:${awake[0]}`), healthOf(`${name}:${awake[1]}`)];
+    out.push(awake.splice(busyness(a) <= busyness(b) ? 0 : 1, 1)[0]);
+  }
+  return [...out, ...awake, ...tired];
+}
+
+interface Attempt {
+  name: string;
+  providerModel: string;
+  key: number;
+}
+const answered = (res: Response | null): boolean => !!res && res.status !== 401 && res.status !== 403 && res.status !== 429 && res.status < 500;
 
 /**
- * Sends one request upstream, trying a few keys of each provider that has the model. A key that is refused,
- * rate-limited, slow to begin or meets a server error gives way to the next; any other answer (also a 400: the
- * request itself is wrong) is the answer.
+ * Sends one request upstream. The keys of each provider that has the model are tried in their order; a key that
+ * is refused, rate-limited, slow to begin or meets a server error gives way to the next at once, and a key that
+ * is merely slow is joined by the next after the hedge time. The first proper answer (also a 400: the request
+ * itself is wrong) is the answer; every other attempt still running is cancelled.
  */
-async function upstream(model: string, path: string, makeInit: (providerModel: string, key: string) => RequestInit): Promise<Response> {
-  let last: Response | null = null;
-  for (const [name, providerModel] of routesFor(model)) {
-    const provider = PROVIDERS[name];
-    const count = provider.keys.length;
-    const start = Math.floor(Math.random() * count);
-    const now = Date.now();
-    // Keys that are not resting first, in order from a random start; resting ones only if there is nothing else.
-    const order = Array.from({ length: count }, (_, i) => (start + i) % count);
-    const awake = order.filter((i) => (resting.get(`${name}:${i}:${providerModel}`) ?? 0) <= now);
-    for (const i of (awake.length ? awake : order).slice(0, MAX_KEYS_TRIED)) {
-      const slow = new AbortController();
-      const timer = setTimeout(() => slow.abort(), FIRST_ANSWER_MS);
-      const res = await fetch(`${provider.base}${path}`, { ...makeInit(providerModel, provider.keys[i]), signal: slow.signal }).catch(() => null);
-      clearTimeout(timer); // once it has begun to answer it may take as long as it needs
-      if (res && res.status !== 401 && res.status !== 403 && res.status !== 429 && res.status < 500) return res;
-      // Limited, or too slow to begin (a provider under load hangs rather than refusing): either way, not this key for a minute.
-      if (!res || res.status === 429) resting.set(`${name}:${i}:${providerModel}`, now + REST_MS.limited);
-      if (res?.status === 401 || res?.status === 403) resting.set(`${name}:${i}:${providerModel}`, now + REST_MS.refused);
-      await res?.body?.cancel();
-      last = res;
-    }
-  }
-  return last ? refuse(last.status === 429 ? 429 : 503, 'all_busy', 'Every route for this model is busy just now.') : refuse(404, 'unknown_model', `No route for the model "${model}".`);
+async function upstream(model: string, path: string, makeInit: (providerModel: string, key: string) => RequestInit, hedgeMs = 0): Promise<Response> {
+  const attempts: Attempt[] = routesFor(model).flatMap(([name, providerModel]) =>
+    keyOrder(name, providerModel, PROVIDERS[name].keys.length)
+      .slice(0, MAX_KEYS_TRIED)
+      .map((key) => ({ name, providerModel, key }))
+  );
+  if (!attempts.length) return refuse(404, 'unknown_model', `No route for the model "${model}".`);
+
+  return await new Promise<Response>((resolve) => {
+    let next = 0;
+    let running = 0;
+    let done = false;
+    let last: Response | null = null;
+    let hedge: ReturnType<typeof setTimeout> | undefined;
+    const live = new Set<AbortController>();
+    const finish = (res: Response) => {
+      done = true;
+      clearTimeout(hedge);
+      for (const other of live) other.abort();
+      resolve(res);
+    };
+    const busy = () => refuse(last?.status === 429 ? 429 : 503, 'all_busy', 'Every route for this model is busy just now.');
+
+    const launch = () => {
+      if (done) return;
+      if (next >= attempts.length) {
+        if (!running) finish(busy());
+        return;
+      }
+      const { name, providerModel, key } = attempts[next++];
+      const h = healthOf(`${name}:${key}`);
+      const control = new AbortController();
+      live.add(control);
+      running++;
+      h.inFlight++;
+      const began = Date.now();
+      const tooSlow = setTimeout(() => control.abort(), FIRST_ANSWER_MS);
+      clearTimeout(hedge);
+      if (hedgeMs) hedge = setTimeout(launch, hedgeMs);
+
+      fetch(`${PROVIDERS[name].base}${path}`, { ...makeInit(providerModel, PROVIDERS[name].keys[key]), signal: control.signal })
+        .catch(() => null)
+        .then(async (res) => {
+          clearTimeout(tooSlow); // once it has begun to answer it may take as long as it needs
+          running--;
+          h.inFlight--;
+          live.delete(control); // the winner keeps streaming: it is not among those cancelled
+          if (done) {
+            await res?.body?.cancel().catch(() => {});
+            return;
+          }
+          if (answered(res)) {
+            h.ms = h.ms * 0.7 + (Date.now() - began) * 0.3;
+            h.streak = 0;
+            finish(res!);
+            return;
+          }
+          h.streak++;
+          const rest = res?.status === 401 || res?.status === 403 ? REST_MS.refused : REST_MS.limited * Math.min(h.streak, 4);
+          resting.set(`${name}:${key}:${providerModel}`, Date.now() + rest);
+          await res?.body?.cancel().catch(() => {});
+          if (res) last = res;
+          launch(); // a failure moves on at once, without waiting for the hedge time
+        });
+    };
+    launch();
+  });
 }
 
 Deno.serve(async (req) => {
@@ -156,7 +252,7 @@ Deno.serve(async (req) => {
         const copy = new FormData();
         for (const [name, value] of form.entries()) copy.append(name, name === 'model' ? providerModel : value);
         return { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: copy };
-      });
+      }); // no hedging: a recording is never sent twice
       return new Response(res.body, { status: res.status, headers: { ...CORS, ...spent.left, 'Content-Type': res.headers.get('Content-Type') ?? 'application/json' } });
     }
 
@@ -171,7 +267,7 @@ Deno.serve(async (req) => {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...body, model: providerModel }),
-      }));
+      }), body.stream ? HEDGE_MS.stream : HEDGE_MS.whole);
       const headers = { ...CORS, ...spent.left, 'Content-Type': res.headers.get('Content-Type') ?? 'application/json' };
 
       // An agent's step that starts acting (tool calls, and no tool has answered yet in this conversation) is one task.

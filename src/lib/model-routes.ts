@@ -133,6 +133,16 @@ export const AGENT_ROUTES: readonly ModelRoute[] = [
   { model: 'qwen3.8-27b', maxTokens: 900 },
 ];
 
+/**
+ * Research (lib/research): planning, notes from each page and the written answer. Gemini first: fast, and it
+ * reads long pages well; the answers are a few hundred words.
+ */
+export const RESEARCH_ROUTES: readonly ModelRoute[] = [
+  { model: 'gemini-3.6-flash', maxTokens: 1600, reasoningEffort: 'none' },
+  { model: 'gemini-3.5-flash', maxTokens: 1600, reasoningEffort: 'none' },
+  { model: 'gpt-oss-120b', maxTokens: 1600 },
+];
+
 /** An agent model that has not answered by this point is dropped for the next one (the last one gets three times as long). */
 export const AGENT_STEP_DEADLINE_MS = 8000;
 

@@ -119,7 +119,7 @@ export const JobTrack: React.FC<JobTrackProps> = ({ hub, job, children }) => {
   const tileRef = useDoneBurst(job);
   // What it reports, then (as a person would add) what else is still in hand. Read once the job has ended; it cannot change after.
   // A research job's report is read as one piece (a title and its points); anything else as a few short messages.
-  const report = !running && job.sources.length > 0 && /\n\s*- /.test(job.result ?? '');
+  const report = !running && job.sources.length > 0 && /\n\s*(?:- |\||#)/.test(job.result ?? '');
   const says = running ? [] : [...(report ? [] : reportMessages(job.result ?? '')), ...stillWorkingNote(job, hub.getSnapshot())];
 
   return (
@@ -202,9 +202,10 @@ function Sources({ sources, reading = false }: { sources: readonly { title: stri
         {reading && '…'}
       </p>
       <ul className="flex flex-wrap gap-1.5">
-        {sources.map((source) => (
+        {sources.map((source, i) => (
           <li key={source.url}>
             <button type="button" className="laava-source" title={source.title} onClick={() => void openInBrowser(source.url)}>
+              {!reading && <span className="laava-source-n">{i + 1}</span>}
               <SiteIcon url={source.url} />
               {site(source.url)}
             </button>

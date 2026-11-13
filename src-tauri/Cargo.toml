@@ -35,6 +35,7 @@ dirs = "7"
 trash = "5"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+tauri-plugin-autostart = "2"
 
 # Other apps' windows, what is playing, and Spotify's Play button (desktop.rs, media.rs).
 [target.'cfg(windows)'.dependencies]

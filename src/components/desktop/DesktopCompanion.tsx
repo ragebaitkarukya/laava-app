@@ -33,7 +33,7 @@ import { keepUpToDate, useUpdateState } from '../../lib/updates';
 import { useDictation } from '../chat/useDictation';
 import { DICTATION_TROUBLE } from '../chat/LaavaComposer';
 import { focusArea } from '../../lib/focus-area';
-import { isDesktopShell, captureScreen, keyboardWishChanged, onSummon, trackKeyboardWish } from '../../lib/desktop-shell';
+import { isDesktopShell, callShell, captureScreen, keyboardWishChanged, onSummon, trackKeyboardWish } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
   companionName?: string;
@@ -44,6 +44,22 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   const [tab, setTab] = useState<IslandTab>('home');
   const [focusRequest, setFocusRequest] = useState(0);
   const settings = useSettings();
+
+  // Two settings that live in Windows rather than in the page: whether captures may show AskLaava, and whether it
+  // starts at login. (Starting at login is only ever set by an installed copy, never by a development build.)
+  useEffect(() => {
+    if (isDesktopShell) void callShell('set_capture_visible', { visible: settings.showInCaptures }).catch(() => {});
+  }, [settings.showInCaptures]);
+  useEffect(() => {
+    if (!isDesktopShell || !import.meta.env.PROD) return;
+    import('@tauri-apps/plugin-autostart')
+      .then(async ({ enable, disable, isEnabled }) => {
+        const on = await isEnabled();
+        if (settings.startWithWindows && !on) await enable();
+        if (!settings.startWithWindows && on) await disable();
+      })
+      .catch((err) => console.warn('Start with Windows could not be changed:', err));
+  }, [settings.startWithWindows]);
   const [conversation, setConversation] = useState<ConversationMode>('idle');
   /** Which cards are open, by index (the lesson's cards, or the notes card at index 0). */
   const [openCards, setOpenCards] = useState<boolean[]>([]);

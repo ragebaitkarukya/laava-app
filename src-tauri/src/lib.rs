@@ -67,6 +67,19 @@ struct PageReport {
 #[derive(Default)]
 struct HitRegions(Mutex<PageReport>);
 
+/// Whether AskLaava shows in screenshots, recordings and screen sharing (a switch in Settings; off unless the user
+/// turns it on). Off, Windows leaves AskLaava's window out of every capture.
+#[derive(Default)]
+struct CaptureVisible(std::sync::atomic::AtomicBool);
+
+#[tauri::command]
+fn set_capture_visible(visible: bool, app: AppHandle, state: tauri::State<CaptureVisible>) {
+  state.0.store(visible, std::sync::atomic::Ordering::Relaxed);
+  if let Some(window) = app.get_webview_window(WINDOW) {
+    let _ = window.set_content_protected(!visible);
+  }
+}
+
 #[tauri::command]
 fn set_hit_regions(regions: Vec<[f64; 4]>, state: tauri::State<HitRegions>) {
   *state.0.lock().unwrap() = PageReport { regions, at: Some(Instant::now()) };
@@ -74,11 +87,28 @@ fn set_hit_regions(regions: Vec<[f64; 4]>, state: tauri::State<HitRegions>) {
 
 /// A JPEG of the primary monitor as a data URL, or of one part of it: `region` is
 /// `[x, y, width, height]` in the screen's own pixels (the part the user marked).
+///
+/// AskLaava itself is never in it: when the user lets AskLaava show in captures, it is hidden from capture for the
+/// moment of the shot, so what it reads is the screen beneath it.
 #[tauri::command]
-async fn capture_screen(region: Option<[f64; 4]>) -> Result<String, String> {
-  tauri::async_runtime::spawn_blocking(move || capture_primary_monitor(region))
+async fn capture_screen(region: Option<[f64; 4]>, app: AppHandle) -> Result<String, String> {
+  let shown = app.state::<CaptureVisible>().0.load(std::sync::atomic::Ordering::Relaxed);
+  let window = app.get_webview_window(WINDOW);
+  if shown {
+    if let Some(w) = &window {
+      let _ = w.set_content_protected(true);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(80)); // one frame for the window to leave the picture
+  }
+  let shot = tauri::async_runtime::spawn_blocking(move || capture_primary_monitor(region))
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+  if shown && app.state::<CaptureVisible>().0.load(std::sync::atomic::Ordering::Relaxed) {
+    if let Some(w) = &window {
+      let _ = w.set_content_protected(false);
+    }
+  }
+  shot
 }
 
 fn capture_primary_monitor(region: Option<[f64; 4]>) -> Result<String, String> {
@@ -146,12 +176,15 @@ fn debug_summon(app: AppHandle) {
 pub fn run() {
   tauri::Builder::default()
     .manage(HitRegions::default())
+    .manage(CaptureVisible::default())
     .manage(computer::InstalledApps::default())
     .manage(desktop::LastForeground::default())
     .manage(desktop::WantsKeyboard::default())
     .plugin(tauri_plugin_http::init())
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
+    // Start with Windows (a switch in Settings, on by default): the island is there from login.
+    .plugin(tauri_plugin_autostart::Builder::new().args(["--autostart"]).build())
     .plugin(tauri_plugin_process::init())
     .plugin(
       tauri_plugin_global_shortcut::Builder::new()
@@ -164,6 +197,7 @@ pub fn run() {
     )
     .invoke_handler(tauri::generate_handler![
       set_hit_regions,
+      set_capture_visible,
       capture_screen,
       quit_app,
       debug_summon,

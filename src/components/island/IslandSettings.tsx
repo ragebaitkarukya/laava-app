@@ -150,6 +150,16 @@ function General({ s }: { s: Settings }) {
         </Row>
       </Group>
       {isDesktopShell && (
+        <Group label="On this PC">
+          <Row title="Start with Windows" about="The island is at the top of the screen from the moment you log in.">
+            <Switch on={s.startWithWindows} onChange={(startWithWindows) => set({ startWithWindows })} label="Start with Windows" />
+          </Row>
+          <Row title="Show in screenshots, recordings and screen sharing" about="Off: AskLaava is left out of them, so only you see it. AskLaava's own look at your screen never includes itself.">
+            <Switch on={s.showInCaptures} onChange={(showInCaptures) => set({ showInCaptures })} label="Show in screenshots, recordings and screen sharing" />
+          </Row>
+        </Group>
+      )}
+      {isDesktopShell && (
         <Group label="AskLaava">
           <UpdateRow />
           <Row title="Quit" about="Closes AskLaava. Any job still running stops.">

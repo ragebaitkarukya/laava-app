@@ -23,6 +23,10 @@ export interface Settings {
   sounds: boolean;
   /** The microphone dictation listens to (its device id); empty for Windows' own default. */
   microphoneId: string;
+  /** AskLaava shows in screenshots, screen recordings and screen sharing. Off: Windows leaves it out of them. */
+  showInCaptures: boolean;
+  /** AskLaava starts when Windows does, so the island is there from login. */
+  startWithWindows: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -34,6 +38,8 @@ export const DEFAULT_SETTINGS: Settings = {
   stepAside: true,
   sounds: true,
   microphoneId: '',
+  showInCaptures: false,
+  startWithWindows: true,
 };
 
 const KEY = 'laava.settings';

@@ -97,6 +97,8 @@ export interface IslandProps {
   status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; count?: number; glyph?: IconKind; voice?: number };
   /** Something is at work: the bead becomes the pill even when the island was put away. */
   busy: boolean;
+  /** Kept open whatever the pointer does (the introduction tour opens it and shows things in it). */
+  held?: boolean;
   /** How many jobs Home shows; with any, it is as tall as the chat. */
   homeRows: number;
   /** A finished job to show, when there is one and the island is not open. */
@@ -113,7 +115,9 @@ const DOT: Record<IslandProps['status']['tone'], string> = {
   error: 'bg-[var(--laava-status-error)]',
 };
 
-export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onClose, status, busy, homeRows, notice, home, chat, settings }) => {
+export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onClose, status, busy, held = false, homeRows, notice, home, chat, settings }) => {
+  const heldRef = useRef(held);
+  heldRef.current = held;
   const { openOnHover } = useSettings();
   const view = islandView({ surface, tab, notice: notice !== null, busy });
   const open = surface === 'expanded';
@@ -146,7 +150,7 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
       // the field still has the cursor after a message was sent: jobs go on in the background either way.
       const field = document.activeElement as HTMLTextAreaElement | HTMLInputElement | null;
       const typing = document.hasFocus() && !!rootRef.current?.contains(field) && typeof field?.value === 'string' && field.value.trim() !== '';
-      if (!pointerInside.current && !typing) onClose();
+      if (!pointerInside.current && !typing && !heldRef.current) onClose();
     }, CLOSE_AFTER_MS);
   }, [onClose]);
   const onEnter = () => {

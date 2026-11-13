@@ -164,6 +164,15 @@ function General({ s }: { s: Settings }) {
       {isDesktopShell && (
         <Group label="AskLaava">
           <UpdateRow />
+          <Row title="The introduction" about="AskLaava shows you around again, with its own cursor.">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('laava:tour'))}
+              className="h-8 shrink-0 rounded-full border border-[var(--laava-border-strong)] px-3.5 text-[12px] font-medium transition-transform duration-150 active:scale-[0.97]"
+            >
+              Play it again
+            </button>
+          </Row>
           <Row title="Quit" about="Closes AskLaava. Any job still running stops.">
             <button
               type="button"

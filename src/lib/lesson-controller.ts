@@ -40,6 +40,20 @@ const PUBLISH_ON = new Set<SlipPadEvent['t']>(['group.commit', 'chips.add', 'sce
 
 const INITIAL: LessonSnapshot = { id: 0, status: 'idle', question: '', title: null, cards: [], error: null };
 
+/** A stand-in for the model that writes the given lines, a few at a time, as a model streams them. */
+function replayLines(lines: readonly string[]) {
+  return (async (request: { onDelta: (delta: string) => void; signal?: AbortSignal }) => {
+    let text = '';
+    for (const line of lines) {
+      if (request.signal?.aborted) break;
+      text += `${line}\n`;
+      request.onDelta(`${line}\n`);
+      await new Promise((settle) => setTimeout(settle, 140));
+    }
+    return text;
+  }) as never;
+}
+
 export class LessonController {
   private snapshot: LessonSnapshot = INITIAL;
   private readonly listeners = new Set<() => void>();
@@ -62,7 +76,8 @@ export class LessonController {
    * says this message gets none (then nothing changes, and a sketch already
    * in progress keeps going).
    */
-  start(history: readonly LessonTurn[], seen?: string): void {
+  /** `replay`: the drawing's lines already written (the introduction's heart): drawn exactly as a model's would be, with no model asked. */
+  start(history: readonly LessonTurn[], seen?: string, replay?: readonly string[]): void {
     const question = history[history.length - 1]?.content ?? '';
     const { intent } = decideSketch(question);
     if (intent === 'no-draw') return;
@@ -82,6 +97,7 @@ export class LessonController {
       signal: controller.signal,
       intent,
       seen,
+      ...(replay ? { complete: replayLines(replay) } : {}),
       onEvent: (event) => {
         if (!current()) return;
         let card = cards.find((c) => c.scene === event.scene);

@@ -27,8 +27,10 @@ function firstPhase(): AppPhase {
 
 export function App() {
   const [phase, setPhase] = useState<AppPhase>(firstPhase);
+  const [tour, setTour] = useState(false);
 
-  const onboarded = () => {
+  const onboarded = (withTour: boolean) => {
+    setTour(withTour);
     try {
       localStorage.setItem(ONBOARDED_KEY, 'true');
     } catch {
@@ -57,7 +59,7 @@ export function App() {
 
       {phase === 'mascot' && (
         <CrashGuard>
-          <DesktopCompanion />
+          <DesktopCompanion tour={tour} />
         </CrashGuard>
       )}
     </div>

@@ -1,28 +1,27 @@
 /**
  * The first minutes with AskLaava, once per computer: a card in the middle of
  * the screen to sign in with Google, a hello by name, then the card itself
- * rises to where AskLaava lives and the introduction is spoken there, line by
- * line. When it ends the same surface draws in to the island's small bar, and
- * the island takes its place: one black shape from the first card to the app.
+ * rises to where AskLaava lives. Asked to meet AskLaava, the same surface draws
+ * in to the island's small bar, the island takes its place (one black shape
+ * from the first card to the app), and the introduction tour begins there, on
+ * the real island (components/tour).
  *
  * Every surface here is a `.laava-surface`, so on the desktop the mouse
  * reaches it and passes through to the user's own apps everywhere else.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { SafeMarkdown } from '../chat/SafeMarkdown';
 import { firstName, signedInName, signInWithGoogle } from '../../lib/supabase';
 import { settingsStore } from '../../lib/settings';
 import { playSound, tapOnPress } from '../../lib/sounds';
 import privacy from '../../../docs/privacy-policy.md?raw';
 import terms from '../../../docs/terms-of-service.md?raw';
-import { INTRO_AUDIO, INTRO_LENGTH, INTRO_LINES, lineAt } from './intro';
-import { IntroDemo, sceneAt } from './IntroDemo';
-
-type Step = 'welcome' | 'hello' | 'home' | 'intro' | 'leaving';
+type Step = 'welcome' | 'hello' | 'home' | 'leaving';
 
 export interface OnboardingProps {
-  onDone: () => void;
+  /** Onboarding is over; the island is next, with the introduction tour when the user asked to meet AskLaava. */
+  onDone: (withTour: boolean) => void;
   /** Signs in and gives the user's name. The real one by default; tests pass their own. */
   signIn?: () => Promise<string>;
 }
@@ -73,7 +72,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onDone, signIn = signInW
   // The surface becomes the island's small bar, and only then is the island itself put in its place.
   useEffect(() => {
     if (step !== 'leaving') return;
-    const timer = window.setTimeout(onDone, LEAVE_MS);
+    const timer = window.setTimeout(() => onDone(true), LEAVE_MS);
     return () => window.clearTimeout(timer);
   }, [step, onDone]);
 
@@ -145,67 +144,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onDone, signIn = signInW
           <>
             <p className="text-[16px] font-semibold">I live up here now.</p>
             <p className="mt-1 text-[13px] text-[var(--laava-muted)]">Turn your sound on and press the button.</p>
-            <button type="button" className={`${button} mt-4`} onClick={() => go('intro')}>
+            <button type="button" className={`${button} mt-4`} onClick={() => go('leaving')}>
               Meet AskLaava
             </button>
           </>
-        ) : step === 'intro' ? (
-          <Intro onDone={() => go('leaving')} />
         ) : null}
       </div>
     </div>
   );
 };
 
-/**
- * The introduction, said from where AskLaava lives. It follows the recording when there is one, and the clock
- * when there is not (or when the recording cannot be played), so the lines are always shown in time.
- */
-function Intro({ onDone }: { onDone: () => void }) {
-  const [now, setNow] = useState(0);
-  const done = useRef(onDone);
-  done.current = onDone;
-
-  useEffect(() => {
-    const audio = new Audio(INTRO_AUDIO);
-    let heard = false;
-    let over = false;
-    audio.play().then(
-      () => (heard = true),
-      () => {} // no recording, or the sound is blocked: the clock carries the lines
-    );
-    const began = performance.now();
-    const timer = window.setInterval(() => {
-      const t = heard && !audio.paused ? audio.currentTime : (performance.now() - began) / 1000;
-      setNow(t);
-      if (!over && (heard ? audio.ended : t >= INTRO_LENGTH)) {
-        over = true;
-        done.current();
-      }
-    }, 100);
-    return () => {
-      window.clearInterval(timer);
-      audio.pause();
-    };
-  }, []);
-
-  const index = lineAt(now);
-  const scene = sceneAt(index);
-  return (
-    <>
-      {scene === 'mark' || scene === 'end' ? (
-        <div className="laava-onboard-demo-mark">
-          <Mark speaking />
-        </div>
-      ) : (
-        <IntroDemo scene={scene} />
-      )}
-      <p key={index} className="laava-onboard-line" aria-live="polite">
-        {INTRO_LINES[index].text}
-      </p>
-      <div className="laava-onboard-progress" aria-hidden>
-        <span style={{ transform: `scaleX(${Math.min(1, now / INTRO_LENGTH)})` }} />
-      </div>
-    </>
-  );
-}

@@ -303,6 +303,28 @@ export class AgentHub {
     return job.id;
   }
 
+  /**
+   * A job whose steps are given rather than planned by a model (the introduction's demonstration): each tool
+   * runs in turn, as any job's would, with the next one's arguments made from what the last one gave. No model
+   * is asked and nothing is counted against the plan.
+   */
+  runScripted(request: string, steps: readonly ((last: unknown) => { tool: string; args: Record<string, unknown> })[], result: (last: unknown) => string): number {
+    const controller = new AbortController();
+    const job = this.addJob(request, controller);
+    void (async () => {
+      let last: unknown = null;
+      for (const step of steps) {
+        const { tool, args } = step(last);
+        const outcome = await this.runTool(job.id, tool, args, controller.signal);
+        if (controller.signal.aborted) return;
+        if ('error' in outcome) return this.finish(job.id, 'failed', outcome.error);
+        last = outcome.result;
+      }
+      this.finish(job.id, 'done', result(last));
+    })();
+    return job.id;
+  }
+
   /** Runs the same request again as a new job. */
   retry(id: number): number | null {
     const job = this.getJob(id);

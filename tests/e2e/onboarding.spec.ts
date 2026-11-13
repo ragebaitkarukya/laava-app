@@ -39,7 +39,7 @@ test('a new computer is welcomed, and offered only Google to sign in with, with 
   await expect(page.locator('.laava-island')).toHaveCount(0);
 });
 
-test('signed in, it says hello by first name, goes up to the top, speaks its introduction, and then the island is there', async ({ page }) => {
+test('signed in, it says hello by first name, goes up to the top, and AskLaava shows itself around with its own cursor', async ({ page }) => {
   await signedInAs(page, 'Riya Sharma');
   await page.goto('/');
   const card = page.getByRole('dialog', { name: 'Welcome to AskLaava' });
@@ -53,24 +53,32 @@ test('signed in, it says hello by first name, goes up to the top, speaks its int
   const box = (await top.boundingBox())!;
   expect(box.x + box.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
 
-  // Without the recording (as on a PC with no sound) the subtitles keep time by the clock, which this test drives.
-  await page.route('**/onboarding/intro.mp3', (route) => route.abort());
+  // Without the recording (as on a PC with no sound) the tour keeps time by the clock, which this test drives.
+  await page.route('**/onboarding/tour.mp3', (route) => route.abort());
   await page.clock.install();
   await top.getByRole('button', { name: 'Meet AskLaava' }).click();
-  await expect(top).toContainText("Hey, I'm Manas, and I built AskLaava.");
-  // The lines follow the clock when there is no recording, and there is no way to skip: it is one minute, once.
-  await expect(top.getByRole('button')).toHaveCount(0);
-  await page.clock.runFor(4_000);
-  await expect(top).toContainText("it's not my voice (am just too shy T_T)");
-  await page.clock.runFor(6_000);
-  await expect(top).toContainText('AskLaava lives up here');
-  await page.clock.runFor(50_000);
+  await page.clock.runFor(1_000);
 
-  // AskLaava itself, greeting by the name Google gave; and it is not offered again.
-  await expect(page.locator('.laava-island')).toHaveCount(1);
+  // The island is there, and the tour runs on it: the first line, and AskLaava's own cursor with its name.
+  const island = page.locator('.laava-island');
+  await expect(island).toHaveCount(1);
   await expect(page.locator('.laava-onboard')).toHaveCount(0);
+  await expect(page.locator('.laava-tour-line')).toContainText("Hey, I'm Manas. I built AskLaava.");
+  await expect(page.locator('.laava-tour-tag')).toHaveText('AskLaava');
+
+  // Line 4, "Rest your mouse on it, and it opens": the island opens by itself (the test's pointer is nowhere near).
+  await page.clock.runFor(18_000);
+  await expect(island).toHaveAttribute('data-view', 'home');
+  // Line 6, "Hold Alt and Space": the island listens (no microphone).
+  await page.clock.runFor(11_000);
+  await expect(island.getByText('Listening…')).toBeVisible();
+
+  // To the end: the tour is gone and the island is AskLaava's own again; greeted by the name Google gave.
+  await page.clock.runFor(60_000);
+  await expect(page.locator('.laava-tour')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('laava.settings')!).userName)).toBe('Riya');
   await page.reload();
   await expect(page.locator('.laava-island')).toHaveCount(1);
   await expect(page.getByRole('dialog', { name: 'Welcome to AskLaava' })).toHaveCount(0);
+  await expect(page.locator('.laava-tour')).toHaveCount(0); // not again by itself
 });

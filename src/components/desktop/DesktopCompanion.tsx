@@ -30,22 +30,44 @@ import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surfa
 import { playSound, tapOnPress } from '../../lib/sounds';
 import type { Area } from '../../lib/focus-area';
 import { FocusArea } from './FocusArea';
+import { Tour } from '../tour/Tour';
+import { gmailDraftUrl } from '../tour/tour-script';
 import { keepUpToDate, useUpdateState } from '../../lib/updates';
 import { useDictation } from '../chat/useDictation';
 import { DICTATION_TROUBLE } from '../chat/LaavaComposer';
 import { focusArea } from '../../lib/focus-area';
-import { isDesktopShell, callShell, captureScreen, keyboardWishChanged, onFocusKey, onSummon, trackKeyboardWish } from '../../lib/desktop-shell';
+import { isDesktopShell, callShell, captureScreen, keyboardWishChanged, onFocusKey, onSummon, openInBrowser, trackKeyboardWish } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
   companionName?: string;
+  /** Start with the introduction tour (just after onboarding). */
+  tour?: boolean;
 }
+
+/** Asks for the introduction tour again (Settings > General). */
+export const TOUR_REQUEST = 'laava:tour';
 
 /** Alt + Space held longer than this is "hold to talk": letting go ends the listening. Shorter is a tap. */
 export const HOLD_TO_TALK_MS = 350;
 
-export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionName = 'AskLaava' }) => {
+export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionName = 'AskLaava', tour = false }) => {
   const [surface, dispatch] = useReducer(surfaceReducer, 'hidden');
   const [tab, setTab] = useState<IslandTab>('home');
+  // The introduction tour: on after onboarding, or when asked for again from Settings.
+  const [touring, setTouring] = useState(tour);
+  const [tourListening, setTourListening] = useState(false);
+  const [tourLevel, setTourLevel] = useState(0.06);
+  useEffect(() => {
+    const again = () => setTouring(true);
+    window.addEventListener(TOUR_REQUEST, again);
+    return () => window.removeEventListener(TOUR_REQUEST, again);
+  }, []);
+  // The tour's "Listening…": the bars move as if someone were talking (no microphone is used).
+  useEffect(() => {
+    if (!tourListening) return;
+    const timer = window.setInterval(() => setTourLevel(0.04 + Math.abs(Math.sin(performance.now() / 140)) * 0.08), 90);
+    return () => window.clearInterval(timer);
+  }, [tourListening]);
   const [focusRequest, setFocusRequest] = useState(0);
   const settings = useSettings();
 
@@ -278,7 +300,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   const installingVersion = updating ?? (update.status === 'installing' ? update.version : null);
   const status: IslandProps['status'] = installingVersion
     ? { label: `Updating to ${installingVersion}. Back in a moment.`, tone: 'working' }
-    : voice.state === 'listening'
+    : tourListening
+      ? { label: 'Listening…', tone: 'working', voice: tourLevel }
+      : voice.state === 'listening'
       ? { label: 'Listening…', tone: 'working', voice: voice.level }
       : voice.state === 'writing'
         ? { label: 'Writing down what you said…', tone: 'working' }
@@ -313,6 +337,40 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
       </div>
 
       <FocusArea />
+      {touring && (
+        <Tour
+          onDone={() => {
+            setTouring(false);
+            setTourListening(false);
+            dispatch({ type: 'close' });
+          }}
+          controls={{
+            open: (to) => {
+              setTab(to);
+              setNoticeJob(null);
+              dispatch({ type: 'open' });
+              playSound('open');
+            },
+            close: () => dispatch({ type: 'close' }),
+            setTab,
+            listening: setTourListening,
+            closeDrawings: () => setOpenCards([]),
+            draw: (lines) => lesson.start([{ role: 'user', content: 'Draw the four chambers of the heart' }], undefined, lines),
+            youtube: (channel) =>
+              agents.runScripted(
+                `Open YouTube and play the latest video from ${channel}`,
+                [() => ({ tool: 'youtube_latest_video', args: { channel } }), (last) => ({ tool: 'open_in_browser', args: { url: (last as { url?: string } | null)?.url ?? 'https://www.youtube.com' } })],
+                () => `Playing ${channel}'s newest video on YouTube.`
+              ),
+            integrations: () => {
+              settingsSection.set('integrations');
+              setTab('settings');
+              dispatch({ type: 'open' });
+            },
+            gmail: () => void openInBrowser(gmailDraftUrl()).catch(() => window.open(gmailDraftUrl(), '_blank', 'noopener')),
+          }}
+        />
+      )}
 
       <Island
         surface={surface}
@@ -320,6 +378,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         onTab={setTab}
         onOpen={openIsland}
         onClose={closeIsland}
+        held={touring}
         status={status}
         busy={status.tone === 'working' || !!voiceTrouble}
         homeRows={homeRows}

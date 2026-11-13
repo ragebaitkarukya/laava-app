@@ -1706,8 +1706,10 @@
   background: rgb(0 0 0 / 8%);
   color: inherit;
 }
-[role='alertdialog'] .laava-ask-no {
+/* In the island's dark notice the "no" button sits on black: a light chip there, dark text on the yellow card elsewhere. */
+.laava-island [role='alertdialog'] .laava-ask-no {
   background: var(--laava-chip);
+  color: var(--laava-text);
 }
 .laava-ask-yes:active,
 .laava-ask-no:active {
@@ -1924,4 +1926,82 @@ img.laava-app-avatar {
   width: 62%;
   height: 62%;
   object-fit: contain;
+}
+
+/* The introduction tour (components/tour): AskLaava's own cursor, its trail, the subtitle, the example question. */
+.laava-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+.laava-tour-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  will-change: transform;
+}
+.laava-tour-arrow {
+  transform-origin: 2px 2px;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
+}
+.laava-tour-tag {
+  position: absolute;
+  top: 20px;
+  left: 16px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #c6def1;
+  color: #1b2b3a;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
+}
+.laava-tour-ring {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #c6def1;
+  border-radius: 999px;
+}
+.laava-tour-speck {
+  position: fixed;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 999px;
+}
+.laava-tour-line {
+  position: fixed;
+  bottom: 48px;
+  left: 50%;
+  max-width: min(760px, 86vw);
+  padding: 9px 18px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 82%);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  translate: -50% 0;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+  transition: opacity 200ms var(--laava-ease-out), transform 260ms var(--laava-ease-out);
+}
+@starting-style {
+  .laava-tour-line {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.laava-tour-ask {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  width: 320px;
+  translate: -50% 0;
 }

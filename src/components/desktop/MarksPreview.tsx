@@ -30,6 +30,20 @@ const NOVEL = [
   'On the fourth morning a letter arrived, its envelope softened by the damp, its handwriting deliberate and unfamiliar. It was addressed to a woman who had died before Eleanor was born.',
 ];
 
+/** A page of the novel, laid out as tests/desktop/check_screen_marks.mjs shows it on the real screen. */
+const SCENARIO_NOVEL_PAGE = () => (
+  <div style={{ background: '#f4efe6', height: '100%', fontFamily: 'Georgia, serif' }}>
+    <div style={{ width: 760, boxSizing: 'content-box', margin: '0 auto', background: '#fffdf8', padding: '56px 64px', minHeight: '100%', boxShadow: '0 2px 12px #0002' }}>
+      <h2 style={{ fontSize: 26, margin: '0 0 24px' }}>Chapter Seven</h2>
+      {NOVEL.map((p, i) => (
+        <p key={i} style={{ fontSize: 19, lineHeight: 1.7, color: '#222', margin: '0 0 18px' }}>
+          {p}
+        </p>
+      ))}
+    </div>
+  </div>
+);
+
 const CODE = `export async function loadUser(id: string): Promise<User | null> {
   const response = await fetch(\`/api/users/\${id}\`);
   if (!response.ok) return null;
@@ -47,18 +61,7 @@ const SCENARIOS: Scenario[] = [
   {
     name: 'novel',
     ask: 'Mark the vocabulary and interesting words on this page',
-    screen: () => (
-      <div style={{ background: '#f4efe6', height: '100%', fontFamily: 'Georgia, serif' }}>
-        <div style={{ width: 760, margin: '0 auto', background: '#fffdf8', padding: '56px 64px', minHeight: '100%', boxShadow: '0 2px 12px #0002' }}>
-          <h2 style={{ fontSize: 26, margin: '0 0 24px' }}>Chapter Seven</h2>
-          {NOVEL.map((p, i) => (
-            <p key={i} style={{ fontSize: 19, lineHeight: 1.7, color: '#222', margin: '0 0 18px' }}>
-              {p}
-            </p>
-          ))}
-        </div>
-      </div>
-    ),
+    screen: () => SCENARIO_NOVEL_PAGE(),
     reply: `!circle {L:impertinent} "impertinent" = rude, too bold
 !circle {L:melancholy} "melancholy" = deep sadness
 !circle {L:labyrinth} "labyrinth" = a maze
@@ -67,6 +70,19 @@ const SCENARIOS: Scenario[] = [
 !highlight {L:Larkspur} "Larkspur Lane"
 
 I've circled four words worth learning, with their meanings beside them. The underlined phrase is a nice detail: careful handwriting from a stranger, the first hint of the mystery. Larkspur Lane is highlighted because it's where everything happens.`,
+  },
+  {
+    // The reply AskLaava gave on the owner's screen (2026-11-14), where a note first ended up beside the wrong word.
+    name: 'letter',
+    ask: 'Circle the hard words and underline the sentence about the letter',
+    screen: () => SCENARIO_NOVEL_PAGE(),
+    reply: `!circle {L:impertinent} "impertinent" = rude/presumptuous
+!circle {L:melancholy} "melancholy" = deep sadness
+!circle {L:disposition} "disposition" = natural temperament
+!circle {L:labyrinth} "labyrinth" = intricate maze
+!underline {L:fourth} "On the fourth morning a letter arrived, its envelope softened by the damp, its handwriting deliberate and unfamiliar"
+
+I've circled those tricky words for you and underlined the sentence about the mysterious letter.`,
   },
   {
     name: 'code',

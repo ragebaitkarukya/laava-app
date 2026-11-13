@@ -4,7 +4,8 @@
  * placed around the exact spans of the words (locate.ts) or the box of a thing without words.
  *
  * A note goes where it covers the least of the screen's other words and the other marks: beside the mark,
- * above or below it, or out in the page's margin with a thin leader line, as the SlipPad's labels do.
+ * above or below it, or out in the page's margin with a thin leader line, as the SlipPad's labels do. The notes of
+ * an answer are placed together once all its marks are known (placeNotes), so none ends up beside another mark.
  */
 
 import { SLIPPAD_CONFIG } from '../drawing-engine/config';
@@ -50,7 +51,10 @@ export type InkShape = InkStroke | InkNote;
 
 export interface InkMark {
   id: string;
-  kind: MarkKind;
+  /** What kind of mark; 'note' for a note placed after the marks (see placeNotes), drawn as a group of its own. */
+  kind: MarkKind | 'note';
+  /** A note's mark. */
+  for?: string;
   /** Drawn in this order, each with the SlipPad's pen. */
   shapes: InkShape[];
   /** Everything the mark covers, note included. */
@@ -63,8 +67,10 @@ export type MarkTarget = { spans: readonly Span[] } | { box: Box };
 export interface PlaceContext {
   /** Every word on the screen (a note avoids covering them). */
   words: readonly ScreenWord[];
-  /** What earlier marks cover (a note avoids them too). */
+  /** What earlier marks and notes cover (a note avoids them too). */
   taken: Box[];
+  /** Each mark: what its strokes cover, and what it marked (a note must not read as another mark's). */
+  marks?: { covers: Box; marked: Box }[];
   screen: { w: number; h: number };
 }
 
@@ -169,55 +175,142 @@ function arrowPath(target: Box, ctx: PlaceContext, note: string | null): { from:
   return best;
 }
 
-/** The note's box and baseline at each candidate place, and what it would cover there. */
-function placeNote(text: string, covers: Box, marked: Box, ctx: PlaceContext, id: string, tail?: [number, number]): InkShape[] {
-  const tw = textWidth(text, NOTE_PX, true);
-  const ph = Math.round(NOTE_PX * 1.25);
-  const pw = tw + 10;
+/** A note still to be placed. Notes are placed once every mark of an answer is known, so each keeps clear of all. */
+export interface PendingNote {
+  /** The mark it belongs to. */
+  id: string;
+  text: string;
+  /** What the mark's strokes cover. */
+  covers: Box;
+  /** What was marked (the words, or the thing). */
+  marked: Box;
+}
+
+interface Candidate {
+  paper: Box;
+  leader?: [number, number][];
+  /** What this place costs on its own: how far it is from the best kind of place, and the words it covers. */
+  cost: number;
+}
+
+const NOTE_H = Math.round(NOTE_PX * 1.25);
+const noteWidth = (text: string) => textWidth(text, NOTE_PX, true) + 10;
+const offScreen = (p: Box, ctx: PlaceContext) => p.x < 4 || p.y < 4 || p.x + p.w > ctx.screen.w - 4 || p.y + p.h > ctx.screen.h - 4;
+/** The stretch of a leader line that runs along the gap under the marked line. */
+const runOf = (leader: [number, number][]): Box => ({ x: Math.min(leader[0][0], leader[1][0]), y: leader[0][1] - 1, w: Math.abs(leader[1][0] - leader[0][0]), h: 2 });
+
+/** Every place a note could go: beside the mark, above or below it, or out in either margin with a leader line. */
+function noteCandidates(n: PendingNote, ctx: PlaceContext): Candidate[] {
+  const { covers, marked } = n;
+  const pw = noteWidth(n.text);
+  const ph = NOTE_H;
   const paperAt = (left: number, top: number): Box => ({ x: left, y: top, w: pw, h: ph });
   const cy = covers.y + covers.h / 2;
+  const out: Candidate[] = [
+    { paper: paperAt(covers.x + covers.w + 6, cy - ph / 2), cost: 0 },
+    { paper: paperAt(covers.x - 6 - pw, cy - ph / 2), cost: 15 },
+  ];
+  // Above and below, centred, or moved half a note aside to make room for a neighbour's.
+  for (const shift of [0, -0.5, 0.5]) {
+    const left = covers.x + covers.w / 2 - pw / 2 + shift * pw;
+    out.push({ paper: paperAt(left, covers.y - 4 - ph), cost: 10 + Math.abs(shift) * 20 });
+    out.push({ paper: paperAt(left, covers.y + covers.h + 4), cost: 10 + Math.abs(shift) * 20 });
+  }
+  // Out in the margin beside the text, level with the mark (or a row above or below it, when two notes want the
+  // same row), joined to the mark by a leader line that runs in the gap under the marked line, so it never strikes
+  // through words on the way.
+  const column = ctx.words.filter((w) => Math.abs(w.y + w.h / 2 - cy) < 140 && w.x < marked.x + marked.w + 500 && w.x + w.w > marked.x - 500);
+  if (column.length) {
+    const textRight = Math.max(...column.map((w) => w.x + w.w));
+    const textLeft = Math.min(...column.map((w) => w.x));
+    // The leader runs in the gap under the marked line, or over it when the gap under it is taken.
+    for (const [gap, extra] of [[gapBelow(marked, ctx), 0], [gapAbove(marked, ctx), 5]] as const) {
+      for (const row of [0, -1, 1]) {
+        const y = cy + row * (ph + 4);
+        out.push({ paper: paperAt(textRight + 18, y - ph / 2), leader: [[marked.x + marked.w + 2, gap], [textRight + 10, gap], [textRight + 16, y]], cost: 60 + extra + Math.abs(row) * 25 });
+        out.push({ paper: paperAt(textLeft - 18 - pw, y - ph / 2), leader: [[marked.x - 2, gap], [textLeft - 10, gap], [textLeft - 16, y]], cost: 70 + extra + Math.abs(row) * 25 });
+      }
+    }
+  }
+  for (const c of out) {
+    if (offScreen(c.paper, ctx)) c.cost += 1e6;
+    for (const word of ctx.words) c.cost += overlap(c.paper, word);
+    if (c.leader) for (const word of ctx.words) c.cost += overlap(runOf(c.leader), word) * 20;
+  }
+  return out;
+}
 
-  const candidates: { paper: Box; leader?: [number, number][]; cost: number }[] = [];
-  if (tail) {
-    // An arrow's note sits at its tail, on the side away from the target.
-    const left = tail[0] < covers.x ? tail[0] - pw - 2 : tail[0] > covers.x + covers.w ? tail[0] + 2 : tail[0] - pw / 2;
-    candidates.push({ paper: paperAt(left, tail[1] - ph / 2), cost: 0 });
-  } else {
-    candidates.push({ paper: paperAt(covers.x + covers.w + 6, cy - ph / 2), cost: 0 });
-    candidates.push({ paper: paperAt(covers.x - 6 - pw, cy - ph / 2), cost: 15 });
-    candidates.push({ paper: paperAt(covers.x + covers.w / 2 - pw / 2, covers.y - 4 - ph), cost: 10 });
-    candidates.push({ paper: paperAt(covers.x + covers.w / 2 - pw / 2, covers.y + covers.h + 4), cost: 10 });
-    // Out in the margin beside the text, level with the mark, joined to it by a leader line that runs in the gap
-    // under the marked line, so it never strikes through words on the way.
-    const column = ctx.words.filter((w) => Math.abs(w.y + w.h / 2 - cy) < 140 && w.x < marked.x + marked.w + 500 && w.x + w.w > marked.x - 500);
-    if (column.length) {
-      const textRight = Math.max(...column.map((w) => w.x + w.w));
-      const textLeft = Math.min(...column.map((w) => w.x));
-      const gap = gapBelow(marked, ctx);
-      candidates.push({ paper: paperAt(textRight + 18, cy - ph / 2), leader: [[marked.x + marked.w + 2, gap], [textRight + 10, gap], [textRight + 16, cy]], cost: 60 });
-      candidates.push({ paper: paperAt(textLeft - 18 - pw, cy - ph / 2), leader: [[marked.x - 2, gap], [textLeft - 10, gap], [textLeft - 16, cy]], cost: 70 });
-    }
+/** Horizontal distance between two boxes (0 when they overlap across). */
+const apart = (a: Box, b: Box) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), 0);
+
+/**
+ * What a place costs among the other marks and the notes already placed. A note must read as its own mark's: one
+ * level with another mark that is nearer to it than its own (the meaning of "melancholy" out in the margin right
+ * beside a ringed "disposition", seen on the owner's screen, 2026-11-14) is all but ruled out, and so is a leader
+ * line that runs under another mark.
+ */
+function costAmong(c: Candidate, own: PendingNote, ctx: PlaceContext): number {
+  let cost = c.cost;
+  for (const box of ctx.taken) if (box !== own.covers) cost += overlap(c.paper, box) * 3;
+  const others = (ctx.marks ?? []).filter((m) => m.covers !== own.covers);
+  // A ring reaches about 8 px past its words: a leader through that is a leader through the ring.
+  if (c.leader) for (const m of others) cost += overlap(runOf(c.leader), grow(m.marked, 8)) * 20;
+  const p = c.paper;
+  // Level with another mark's words (not merely its ring's edge), and nearer to them than to its own.
+  for (const m of others) {
+    const level = m.marked.y < p.y + p.h - 2 && m.marked.y + m.marked.h > p.y + 2;
+    if (level && apart(p, m.marked) < apart(p, own.marked)) cost += 5000;
   }
-  for (const c of candidates) {
-    const p = c.paper;
-    if (p.x < 4 || p.y < 4 || p.x + p.w > ctx.screen.w - 4 || p.y + p.h > ctx.screen.h - 4) c.cost += 1e6;
-    for (const word of ctx.words) c.cost += overlap(p, word);
-    for (const box of ctx.taken) c.cost += overlap(p, box) * 3;
-    if (c.leader) {
-      const [[x0, y], [x1]] = c.leader;
-      const run: Box = { x: Math.min(x0, x1), y: y - 1, w: Math.abs(x1 - x0), h: 2 };
-      for (const word of ctx.words) c.cost += overlap(run, word) * 20;
-      for (const box of ctx.taken) c.cost += overlap(run, box) * 3;
-    }
-  }
-  const best = candidates.reduce((a, b) => (b.cost < a.cost ? b : a));
+  return cost;
+}
+
+/** One note's own group: its leader line (if any) and the note on its paper. */
+function noteMark(n: PendingNote, c: Candidate): InkMark {
   const shapes: InkShape[] = [];
-  if (best.leader) {
-    shapes.push({ kind: 'stroke', id: `${id}-leader`, d: best.leader.map(([x, y], i) => `${i ? 'L' : 'M'} ${r1(x)} ${r1(y)}`).join(' '), color: LEADER, width: 1.2, leader: true });
+  if (c.leader) shapes.push({ kind: 'stroke', id: `${n.id}-leader`, d: c.leader.map(([x, y], i) => `${i ? 'L' : 'M'} ${r1(x)} ${r1(y)}`).join(' '), color: LEADER, width: 1.2, leader: true });
+  const p = c.paper;
+  shapes.push({ kind: 'note', id: `${n.id}-note`, x: r1(p.x + 5), y: r1(p.y + NOTE_H * 0.76), text: n.text, px: NOTE_PX, paper: p });
+  const parts: Box[] = [p];
+  if (c.leader) {
+    const xs = c.leader.map(([x]) => x);
+    const ys = c.leader.map(([, y]) => y);
+    parts.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
   }
-  const p = best.paper;
-  shapes.push({ kind: 'note', id: `${id}-note`, x: r1(p.x + 5), y: r1(p.y + ph * 0.76), text, px: NOTE_PX, paper: p });
-  return shapes;
+  return { id: `${n.id}-note`, kind: 'note', for: n.id, shapes, bounds: boundsOf(parts) };
+}
+
+/**
+ * Places the notes of an answer's marks together, once the marks are all known: the note with the fewest good places
+ * goes first, each where it costs least among everything placed before it. Returned in the marks' order, so the pen
+ * writes them in reading order.
+ */
+export function placeNotes(pending: readonly PendingNote[], ctx: PlaceContext): InkMark[] {
+  const options = pending.map((n) => ({ n, candidates: noteCandidates(n, ctx) }));
+  const freedom = (o: (typeof options)[number]) => o.candidates.filter((c) => costAmong(c, o.n, ctx) < 200).length;
+  const order = options.map((o) => ({ o, free: freedom(o) })).sort((a, b) => a.free - b.free).map(({ o }) => o);
+  const placed = new Map<string, InkMark>();
+  for (const { n, candidates } of order) {
+    const best = candidates.map((c) => ({ c, cost: costAmong(c, n, ctx) })).reduce((a, b) => (b.cost < a.cost ? b : a)).c;
+    ctx.taken.push(best.paper);
+    placed.set(n.id, noteMark(n, best));
+  }
+  return pending.map((n) => placed.get(n.id)!);
+}
+
+/** An arrow's note: at its tail, on the side away from what it points at (the arrow came from the free side). */
+function tailNote(id: string, text: string, covers: Box, tail: [number, number], ctx: PlaceContext): InkShape {
+  const pw = noteWidth(text);
+  const left = tail[0] < covers.x ? tail[0] - pw - 2 : tail[0] > covers.x + covers.w ? tail[0] + 2 : tail[0] - pw / 2;
+  const top = tail[1] - NOTE_H / 2;
+  const paper = { x: clamp(left, 4, ctx.screen.w - 4 - pw), y: clamp(top, 4, ctx.screen.h - 4 - NOTE_H), w: pw, h: NOTE_H };
+  return { kind: 'note', id: `${id}-note`, x: r1(paper.x + 5), y: r1(paper.y + NOTE_H * 0.76), text, px: NOTE_PX, paper };
+}
+
+/** Halfway up the gap between the marked words and the line over them. */
+function gapAbove(marked: Box, ctx: PlaceContext): number {
+  const over = ctx.words.filter((w) => w.y + w.h <= marked.y + 1 && w.y + w.h > marked.y - 40 && w.x < marked.x + marked.w + 600 && w.x + w.w > marked.x - 600);
+  const prev = over.length ? Math.max(...over.map((w) => w.y + w.h)) : marked.y - 10;
+  return marked.y - Math.max(2, (marked.y - prev) / 2);
 }
 
 /** Halfway down the gap between the marked words and the line under them. */
@@ -228,19 +321,32 @@ function gapBelow(marked: Box, ctx: PlaceContext): number {
   return bottom + Math.max(2, (next - bottom) / 2);
 }
 
-/** Everything one mark draws, with what it covers added to `ctx.taken` for the marks after it. */
-export function placeMark(id: string, kind: MarkKind, target: MarkTarget, note: string | null, ctx: PlaceContext): InkMark {
+/**
+ * A mark's strokes, placed at once (an arrow's note with them: it belongs at the arrow's tail), and its note, if it
+ * has one, to be placed with the others by placeNotes. What the strokes cover is added to `ctx` for what comes after.
+ */
+export function placeStrokes(id: string, kind: MarkKind, target: MarkTarget, note: string | null, ctx: PlaceContext): { mark: InkMark; note: PendingNote | null } {
   const { shapes, covers, arrowTail } = strokes(kind, target, id, ctx, note);
   const marked = boundsOf('spans' in target ? [...target.spans] : [target.box]);
   const all: InkShape[] = [...shapes];
   let bounds = covers;
-  if (note) {
-    const noteShapes = placeNote(note, covers, marked, ctx, id, arrowTail);
-    all.push(...noteShapes);
-    const paper = noteShapes.find((s): s is InkNote => s.kind === 'note')!.paper;
-    bounds = boundsOf([covers, paper]);
-    ctx.taken.push(paper);
+  if (note && arrowTail) {
+    const shape = tailNote(id, note, covers, arrowTail, ctx);
+    all.push(shape);
+    if (shape.kind === 'note') {
+      bounds = boundsOf([covers, shape.paper]);
+      ctx.taken.push(shape.paper);
+    }
   }
   ctx.taken.push(covers);
-  return { id, kind, shapes: all, bounds };
+  (ctx.marks ??= []).push({ covers, marked });
+  return { mark: { id, kind, shapes: all, bounds }, note: note && !arrowTail ? { id, text: note, covers, marked } : null };
+}
+
+/** One mark with its note placed straight away (when it is the only one, or the others are not known). */
+export function placeMark(id: string, kind: MarkKind, target: MarkTarget, note: string | null, ctx: PlaceContext): InkMark {
+  const { mark, note: pending } = placeStrokes(id, kind, target, note, ctx);
+  if (!pending) return mark;
+  const [placed] = placeNotes([pending], ctx);
+  return { ...mark, shapes: [...mark.shapes, ...placed.shapes], bounds: boundsOf([mark.bounds, placed.bounds]) };
 }

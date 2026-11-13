@@ -12,22 +12,18 @@ interface Rect {
   h: number;
 }
 
-/** How many marks each pretend reply asks for. */
-const MARKS: Record<string, number> = { novel: 6, code: 2, app: 3 };
+/** How many groups each pretend reply draws: its marks, and a group for each note (written after the marks; an arrow's note is part of the arrow). */
+const MARKS: Record<string, number> = { novel: 10, letter: 9, code: 4, app: 3 };
 
 async function open(page: Page, scene: string) {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(`/?phase=marks&scene=${scene}`);
   // Every mark placed, the pen finished drawing them all, and the reply shown.
   await page.waitForFunction(
-    (count) => {
-      const drawn = [...document.querySelectorAll<SVGElement>('[data-mark] .anim-stroke, [data-mark] .anim-text')];
-      return (
-        document.querySelectorAll('[data-mark]').length === count &&
-        drawn.every((el) => el.style.opacity === '1') &&
-        document.querySelector('[data-reply]')!.textContent!.length > 20
-      );
-    },
+    (count) =>
+      document.querySelectorAll('[data-mark]').length === count &&
+      document.querySelector('[data-screen-ink][data-drawn]') !== null &&
+      document.querySelector('[data-reply]')!.textContent!.length > 20,
     MARKS[scene],
     { timeout: 25000 }
   );
@@ -35,6 +31,11 @@ async function open(page: Page, scene: string) {
 
 /** The box of the letters of a run of words on the pretend screen (as the text reader gives it). */
 async function wordsBox(page: Page, words: string): Promise<Rect> {
+  return (await lineBoxes(page, words))[0];
+}
+
+/** The box of the letters of a run of words, one per line it runs over. */
+async function lineBoxes(page: Page, words: string): Promise<Rect[]> {
   return page.evaluate((needle) => {
     const preview = (window as unknown as { __marksPreview: { words: { text: string; x: number; y: number; w: number; h: number }[] } }).__marksPreview;
     const parts = needle.split(' ');
@@ -42,10 +43,16 @@ async function wordsBox(page: Page, words: string): Promise<Rect> {
     for (let i = 0; i < list.length; i++) {
       if (!parts.every((p, k) => list[i + k]?.text.replace(/[.,;]$/, '') === p)) continue;
       const run = list.slice(i, i + parts.length);
-      const x = run[0].x;
-      const last = run[run.length - 1];
-      const y = Math.min(...run.map((w) => w.y));
-      return { x, y, w: last.x + last.w - x, h: Math.max(...run.map((w) => w.y + w.h)) - y };
+      const lines = new Map<number, typeof run>();
+      for (const w of run) {
+        const key = [...lines.keys()].find((y) => Math.abs(y - w.y) < 6) ?? w.y;
+        lines.set(key, [...(lines.get(key) ?? []), w]);
+      }
+      return [...lines.values()].map((line) => {
+        const x = Math.min(...line.map((w) => w.x));
+        const y = Math.min(...line.map((w) => w.y));
+        return { x, y, w: Math.max(...line.map((w) => w.x + w.w)) - x, h: Math.max(...line.map((w) => w.y + w.h)) - y };
+      });
     }
     throw new Error(`not on the page: ${needle}`);
   }, words);
@@ -85,16 +92,20 @@ test('marks the words of a novel page exactly: rings round words, an underline j
     expect(ring.right - ring.left - box.w).toBeLessThan(40);
   }
 
-  const [underline] = await strokesOf(page, 'underline');
-  const phrase = await wordsBox(page, 'handwriting deliberate and unfamiliar');
-  const line = around(underline);
-  expect(line.top - (phrase.y + phrase.h)).toBeGreaterThanOrEqual(0.5);
-  expect(line.bottom - (phrase.y + phrase.h)).toBeLessThanOrEqual(7);
-  expect(Math.abs(line.left - phrase.x)).toBeLessThanOrEqual(4);
-  expect(Math.abs(line.right - (phrase.x + phrase.w))).toBeLessThanOrEqual(4);
+  // One underline for each line the phrase runs over, each just under that line's letters, end to end.
+  const underlines = await strokesOf(page, 'underline');
+  const phraseLines = await lineBoxes(page, 'handwriting deliberate and unfamiliar');
+  expect(underlines).toHaveLength(phraseLines.length);
+  phraseLines.forEach((phrase, i) => {
+    const line = around(underlines[i]);
+    expect(line.top - (phrase.y + phrase.h)).toBeGreaterThanOrEqual(0.5);
+    expect(line.bottom - (phrase.y + phrase.h)).toBeLessThanOrEqual(7);
+    expect(Math.abs(line.left - phrase.x)).toBeLessThanOrEqual(4);
+    expect(Math.abs(line.right - (phrase.x + phrase.w))).toBeLessThanOrEqual(4);
+  });
 
   // Each meaning is written beside its word, on paper, without covering any other word of the page.
-  const notes = await page.$$eval('[data-kind="circle"] text', (els) => els.map((e) => e.textContent));
+  const notes = await page.$$eval('[data-kind="note"] text', (els) => els.map((e) => e.textContent));
   expect(notes).toEqual(['rude, too bold', 'deep sadness', 'a maze', 'earthy yellow']);
   const covered = await page.evaluate(() => {
     const preview = (window as unknown as { __marksPreview: { words: { text: string; x: number; y: number; w: number; h: number }[] } }).__marksPreview;
@@ -104,6 +115,44 @@ test('marks the words of a novel page exactly: rings round words, an underline j
     });
   });
   expect(covered).toEqual([]);
+});
+
+test('each note reads as its own word\'s, even with two ringed words on one line (as on the owner\'s screen)', async ({ page }) => {
+  await open(page, 'letter');
+  const problems = await page.evaluate(() => {
+    const preview = (window as unknown as { __marksPreview: { words: { text: string; x: number; y: number; w: number; h: number }[] } }).__marksPreview;
+    type Box = { x: number; y: number; w: number; h: number };
+    // The words each ring went round.
+    const ringed = new Map<string, Box>();
+    for (const g of document.querySelectorAll('[data-kind="circle"]')) {
+      const r = (g.querySelector('path') as SVGPathElement).getBBox();
+      const inside = preview.words.filter((w) => w.x + w.w / 2 > r.x && w.x + w.w / 2 < r.x + r.width && w.y + w.h / 2 > r.y && w.y + w.h / 2 < r.y + r.height);
+      const x = Math.min(...inside.map((w) => w.x));
+      const y = Math.min(...inside.map((w) => w.y));
+      ringed.set(g.getAttribute('data-mark')!, { x, y, w: Math.max(...inside.map((w) => w.x + w.w)) - x, h: Math.max(...inside.map((w) => w.y + w.h)) - y });
+    }
+    const apart = (a: Box, b: Box) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), 0);
+    const out: string[] = [];
+    for (const g of document.querySelectorAll('[data-kind="note"]')) {
+      const b = (g.querySelector('rect') as SVGRectElement).getBBox();
+      const paper = { x: b.x, y: b.y, w: b.width, h: b.height };
+      const own = ringed.get(g.getAttribute('data-for')!)!;
+      for (const [id, other] of ringed) {
+        if (id === g.getAttribute('data-for')) continue;
+        const level = other.y < paper.y + paper.h - 2 && other.y + other.h > paper.y + 2;
+        if (level && apart(paper, other) < apart(paper, own)) out.push(`"${g.textContent}" sits nearer another ringed word than its own`);
+      }
+      // A leader line must not run under another ring's words.
+      const leader = g.querySelector('path');
+      if (leader) {
+        const l = leader.getBBox();
+        for (const [id, other] of ringed) if (id !== g.getAttribute('data-for') && l.x < other.x + other.w && l.x + l.width > other.x && l.y >= other.y - 8 && l.y <= other.y + other.h + 8 && l.height < 4) out.push(`"${g.textContent}"'s line runs under another ring`);
+      }
+    }
+    return out;
+  });
+  expect(problems).toEqual([]);
+  await expect(page.locator('[data-kind="note"] text')).toHaveText(['rude/presumptuous', 'deep sadness', 'natural temperament', 'intricate maze']);
 });
 
 test('marks part of a line of code', async ({ page }) => {

@@ -269,6 +269,43 @@ describe('one answer\'s marks', () => {
     expect(missed).toHaveLength(0);
   });
 
+  it('writes the notes once the marks are known, each where it reads as its own mark\'s (seen on the owner\'s screen)', async () => {
+    // Two ringed words on one line, each with a meaning: the first one's note must not end up beside the second.
+    const lines = page([
+      'Eleanor kept the lamps lit long after supper, not because she was afraid of',
+      'the dark but because the dark had lately grown impertinent, pressing its',
+      'Her brother called it melancholy; the doctor, more expensively, called it a disposition.',
+      'She called it nothing at all, and went on mending the quilt her grandmother',
+      'had left unfinished, a labyrinth of indigo and ochre that refused to resolve',
+    ], 400); // a page with margins either side, as a book or a web page has
+    const dense = { image: 'data:', words: lines, listing: listScreenText(lines), shown: { x: 0, y: 0, w: 1920, h: 1080 }, screen: { w: 1920, h: 1080 } };
+    const session = new MarkSession(dense, null);
+    session.push('!circle 3 "melancholy" = deep sadness\n!circle 3 "disposition" = temperament\n!circle 2 "impertinent" = rude\n!circle 5 "labyrinth" = a maze\n');
+    // The rings are drawn as their lines arrive; the notes wait for the last mark line.
+    expect(screenInk.getSnapshot().marks.map((m) => m.kind)).toEqual(['circle', 'circle', 'circle', 'circle']);
+    session.push('\nI circled four words.');
+    session.end();
+    await session.settled();
+    const marks = screenInk.getSnapshot().marks;
+    const rings = marks.filter((m) => m.kind === 'circle');
+    const notes = marks.filter((m) => m.kind === 'note');
+    expect(notes.map((n) => n.for)).toEqual([rings[0].id, rings[1].id, rings[2].id, rings[3].id]);
+    const apart = (a: { x: number; w: number }, b: { x: number; w: number }) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), 0);
+    for (const note of notes) {
+      const paper = (note.shapes.find((s) => s.kind === 'note') as InkNote).paper;
+      // A ring's bounds are its words grown by 14 px: "level" is level with the words themselves.
+      const words = (b: { x: number; y: number; w: number; h: number }) => ({ x: b.x + 14, y: b.y + 14, w: b.w - 28, h: b.h - 28 });
+      const own = words(rings.find((r) => r.id === note.for)!.bounds);
+      for (const other of rings.filter((r) => r.id !== note.for).map((r) => words(r.bounds))) {
+        const level = other.y < paper.y + paper.h && other.y + other.h > paper.y;
+        if (level) expect(apart(paper, other)).toBeGreaterThanOrEqual(apart(paper, own));
+      }
+      for (const w of lines) expect(paper.x >= w.x + w.w || paper.x + paper.w <= w.x || paper.y >= w.y + w.h || paper.y + paper.h <= w.y).toBe(true);
+    }
+    const papers = notes.map((n) => (n.shapes.find((s) => s.kind === 'note') as InkNote).paper);
+    for (const [i, a] of papers.entries()) for (const b of papers.slice(i + 1)) expect(a.x >= b.x + b.w || a.x + a.w <= b.x || a.y >= b.y + b.h || a.y + a.h <= b.y).toBe(true);
+  });
+
   it('starts a fresh sheet for each answer, so old marks go', () => {
     new MarkSession(look, null).push('!circle 1 "rain"\n');
     const before = screenInk.getSnapshot().sheet;

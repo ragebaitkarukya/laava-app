@@ -35,6 +35,8 @@ export function ScreenInk({ onDrawn }: ScreenInkProps) {
 function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readonly InkMark[]; fading: boolean; onDrawn?: ScreenInkProps['onDrawn'] }) {
   const layersRef = useRef<SVGGElement | null>(null);
   const penRef = useRef<HTMLDivElement | null>(null);
+  /** The sheet itself: says `data-drawn` while the pen has nothing left to draw (tests and checks wait for it). */
+  const sheetRef = useRef<HTMLDivElement | null>(null);
   const [scheduler] = useState(() => new PlaybackScheduler<DrawItem<InkMark>>());
   const queued = useRef(new Set<string>());
   const raf = useRef<number | null>(null);
@@ -57,6 +59,7 @@ function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readon
       return;
     }
     if (pen) pen.style.opacity = '0';
+    sheetRef.current?.setAttribute('data-drawn', '');
     latest.current.onDrawn?.(sheet, latest.current.marks);
   }, [scheduler, sheet]);
 
@@ -72,6 +75,7 @@ function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readon
       queued.current.add(mark.id);
       scheduler.enqueue(prepareGroup(layer, mark, mark.id), now);
     }
+    if (!scheduler.idle) sheetRef.current?.removeAttribute('data-drawn');
     if (raf.current === null && !scheduler.idle) raf.current = requestAnimationFrame(frame);
   }, [marks, scheduler, frame]);
 
@@ -85,6 +89,7 @@ function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readon
 
   return (
     <div
+      ref={sheetRef}
       className="pointer-events-none absolute inset-0 select-none"
       data-screen-ink={sheet}
       aria-hidden
@@ -113,7 +118,7 @@ function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readon
 /** One mark's SVG; frozen once drawn, so the pen's loop is never disturbed by React. */
 const MarkLayer = memo(function MarkLayer({ mark }: { mark: InkMark }) {
   return (
-    <g data-mark={mark.id} data-kind={mark.kind}>
+    <g data-mark={mark.id} data-kind={mark.kind} data-for={mark.for}>
       {mark.shapes.map((shape) => (
         <Shape key={shape.id} shape={shape} />
       ))}

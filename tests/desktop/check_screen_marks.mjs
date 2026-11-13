@@ -83,12 +83,11 @@ try {
   await stop.waitFor({ state: 'detached', timeout: 60000 });
   const replyMs = Math.round(performance.now() - t0);
   const reply = await page.locator('.laava-bubble-in').last().innerText().catch(() => '');
-  await page.waitForFunction(() => {
-    const drawn = [...document.querySelectorAll('[data-screen-ink] .anim-stroke, [data-screen-ink] .anim-text')];
-    return drawn.length > 0 && drawn.every((el) => el.style.opacity === '1');
-  }, undefined, { timeout: 30000 });
-  const drawnMs = Math.round(performance.now() - t0);
-  await sleep(800);
+  // The pen has nothing left to draw, and nothing more arrives (the notes come after the marks).
+  await page.waitForFunction(() => document.querySelector('[data-screen-ink][data-drawn]'), undefined, { timeout: 30000 });
+  await sleep(1500);
+  await page.waitForFunction(() => document.querySelector('[data-screen-ink][data-drawn]'), undefined, { timeout: 30000 });
+  const drawnMs = Math.round(performance.now() - t0) - 1500;
   log(`asked: "${QUESTION}"\nreply after ${replyMs} ms, every mark drawn after ${drawnMs} ms:\n  ${reply.replace(/\n+/g, ' ').slice(0, 300)}`);
 
   // Put the panel away (as when the pointer leaves it), so nothing of AskLaava covers the page.
@@ -96,13 +95,15 @@ try {
   await sleep(900);
 
   const marks = await page.evaluate(() =>
-    [...document.querySelectorAll('[data-screen-ink] [data-mark]')].map((g) => {
+    [...document.querySelectorAll('[data-screen-ink] [data-mark]:not([data-kind="note"])')].map((g) => {
       // The mark's own strokes: not its note, nor the dashed line out to the note.
       const boxes = [...g.querySelectorAll('path.anim-stroke:not([stroke-dasharray])')].map((p) => p.getBBox());
       const x = Math.min(...boxes.map((b) => b.x));
       const y = Math.min(...boxes.map((b) => b.y));
       const box = { x, y, w: Math.max(...boxes.map((b) => b.x + b.width)) - x, h: Math.max(...boxes.map((b) => b.y + b.height)) - y };
-      return { kind: g.getAttribute('data-kind'), box, notes: [...g.querySelectorAll('text')].map((t) => t.textContent) };
+      // A mark's note is a group of its own, written after the marks (an arrow's stays with the arrow).
+      const own = [...g.querySelectorAll('text'), ...document.querySelectorAll(`[data-kind="note"][data-for="${g.getAttribute('data-mark')}"] text`)];
+      return { kind: g.getAttribute('data-kind'), box, notes: own.map((t) => t.textContent) };
     })
   );
   log(`${marks.length} marks on the screen: ${marks.map((m) => `${m.kind}${m.notes.length ? ` (${m.notes.join(', ')})` : ''}`).join('; ')}`);

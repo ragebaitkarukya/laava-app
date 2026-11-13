@@ -5,13 +5,16 @@
  * on the screen and drawn as soon as its line is complete, while the rest of the reply streams into the chat.
  * Quoted words are found among the screen's words (exact boxes); a thing without words, or words the reader
  * did not see, is pointed at by a pointing model once the mark lines are over (ground.ts), all in one request.
+ *
+ * Notes are written once the mark lines are over too, all placed together (placeNotes): a note placed while
+ * later marks were still unknown could end up beside one of them and read as its note.
  */
 
 import { screenInk } from './ink';
 import { locate } from './locate';
 import type { Look } from './look';
 import { MARKED_ON_SCREEN, MarkStream, type MarkRequest } from './marks';
-import { placeMark, type Box, type InkMark, type PlaceContext } from './place';
+import { placeNotes, placeStrokes, type Box, type InkMark, type MarkTarget, type PendingNote, type PlaceContext } from './place';
 
 export type PointAt = (things: readonly string[]) => Promise<(Box | null)[]>;
 
@@ -24,6 +27,8 @@ export class MarkSession {
   /** What each placed mark was asked as, in the same order. */
   private readonly requests: MarkRequest[] = [];
   private readonly missed: MarkRequest[] = [];
+  /** Notes of marks already drawn, waiting for the mark lines to be over. */
+  private readonly notes: PendingNote[] = [];
   private pointing: Promise<void> = Promise.resolve();
   private count = 0;
 
@@ -32,7 +37,7 @@ export class MarkSession {
     private readonly pointAt: PointAt | null
   ) {
     this.sheet = screenInk.fresh();
-    this.ctx = { words: look.words, taken: [], screen: look.screen };
+    this.ctx = { words: look.words, taken: [], marks: [], screen: look.screen };
     this.stream = new MarkStream((mark) => this.take(mark));
   }
 
@@ -44,19 +49,20 @@ export class MarkSession {
   /** A piece of the reply; returns what of it is to be shown in the chat. */
   push(delta: string): string {
     const shown = this.stream.push(delta);
-    // The reply proper has begun: the mark lines are over, so what needs pointing at can be asked for now.
-    if (shown) this.pointWaiting();
+    // The reply proper has begun: the mark lines are over, so what needs pointing at can be asked for, and then
+    // the notes written.
+    if (shown) this.marksOver();
     return shown;
   }
 
   /** The reply has ended; returns the last of it to show. */
   end(): string {
     const shown = this.stream.end();
-    this.pointWaiting();
+    this.marksOver();
     return shown;
   }
 
-  /** Resolves once every mark has been placed or given up on. */
+  /** Resolves once every mark has been placed or given up on, and every note written. */
   async settled(): Promise<{ placed: readonly InkMark[]; missed: readonly MarkRequest[] }> {
     await this.pointing;
     return { placed: this.placed, missed: this.missed };
@@ -72,33 +78,37 @@ export class MarkSession {
     const id = `ink-${this.sheet}-${this.count++}`;
     if (!mark.area) {
       const spans = locate(mark.target, mark.line, this.look.words);
-      if (spans) return this.put(placeMark(id, mark.kind, { spans }, mark.note, this.ctx), mark);
+      if (spans) return this.put(id, mark, { spans });
     }
     // No words to go by, or the reader did not see these: the pointing model looks for it in the picture.
     this.waiting.push({ id, mark, thing: mark.area ? mark.target : `the text "${mark.target}"` });
   }
 
-  private pointWaiting() {
-    if (!this.waiting.length) return;
+  /** Points at what is waiting for it (one request), then writes every note not yet written. */
+  private marksOver() {
+    if (!this.waiting.length && !this.notes.length) return;
     const batch = this.waiting.splice(0);
-    if (!this.pointAt) {
-      this.missed.push(...batch.map((b) => b.mark));
-      return;
-    }
     const pointAt = this.pointAt;
+    if (batch.length && !pointAt) this.missed.push(...batch.map((b) => b.mark));
     this.pointing = this.pointing.then(async () => {
-      const boxes = await pointAt(batch.map((b) => b.thing)).catch(() => batch.map(() => null));
-      batch.forEach(({ id, mark }, i) => {
-        const box = boxes[i];
-        if (box) this.put(placeMark(id, mark.kind, { box }, mark.note, this.ctx), mark);
-        else this.missed.push(mark);
-      });
+      if (batch.length && pointAt) {
+        const boxes = await pointAt(batch.map((b) => b.thing)).catch(() => batch.map(() => null));
+        batch.forEach(({ id, mark }, i) => {
+          const box = boxes[i];
+          if (box) this.put(id, mark, { box });
+          else this.missed.push(mark);
+        });
+      }
+      const notes = this.notes.splice(0);
+      for (const note of notes.length ? placeNotes(notes, this.ctx) : []) screenInk.add(this.sheet, note);
     });
   }
 
-  private put(ink: InkMark, mark: MarkRequest) {
+  private put(id: string, mark: MarkRequest, target: MarkTarget) {
+    const { mark: ink, note } = placeStrokes(id, mark.kind, target, mark.note, this.ctx);
     this.placed.push(ink);
     this.requests.push(mark);
+    if (note) this.notes.push(note);
     screenInk.add(this.sheet, ink);
   }
 }

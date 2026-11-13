@@ -73,13 +73,31 @@ export const IslandNotice: React.FC<{ hub: AgentHub; jobId: number; onOpen: () =
   const [held, setHeld] = useState(false);
   const gone = useRef(onGone);
   gone.current = onGone;
+  const waiting = job?.status === 'running' && !!job.asking;
   useEffect(() => {
-    if (held) return;
+    if (held || waiting) return; // a question stays until it is answered
     const timer = window.setTimeout(() => gone.current(), NOTICE_MS);
     return () => window.clearTimeout(timer);
-  }, [held, jobId]);
+  }, [held, jobId, waiting]);
 
   if (!job) return null;
+  if (job.status === 'running' && job.asking) {
+    const [allow, refuse] = job.asking.options;
+    return (
+      <div role="alertdialog" aria-label="AskLaava needs your OK" className="flex size-full items-center gap-3 py-3 pl-4 pr-3" onPointerEnter={() => setHeld(true)}>
+        <span className="shrink-0">
+          <ActivityIcon kind={jobActivity(job)} size={26} live />
+        </span>
+        <p className="min-w-0 flex-1 line-clamp-2 text-[13px] font-medium leading-[1.35]">{job.asking.question}</p>
+        <button type="button" className="laava-ask-yes" onClick={() => hub.answer(job.id, true)}>
+          {allow}
+        </button>
+        <button type="button" className="laava-ask-no" onClick={() => hub.answer(job.id, false)}>
+          {refuse}
+        </button>
+      </div>
+    );
+  }
   const failed = job.status === 'failed';
   return (
     <div role="status" className="flex size-full items-center gap-3 py-3 pl-4 pr-2" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>

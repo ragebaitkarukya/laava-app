@@ -165,6 +165,14 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   useEffect(() => agents.on('finished', (job) => job.status !== 'stopped' && playSound(job.status === 'done' ? 'done' : 'fail')), [agents]);
   useEffect(
     () =>
+      agents.on('asking', (job) => {
+        setNoticeJob(job.id);
+        playSound('start');
+      }),
+    [agents]
+  );
+  useEffect(
+    () =>
       agents.on('finished', (job) => {
         // A job the user stopped needs no notice (they were there), nor does one whose card is in front of them.
         if (job.status !== 'stopped' && surfaceNow.current !== 'expanded' && settingsStore.get().notifyWhenDone) setNoticeJob(job.id);

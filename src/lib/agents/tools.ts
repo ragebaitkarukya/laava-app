@@ -12,6 +12,8 @@ export interface ToolContext {
   jobId?: number;
   /** What the user asked for, in their words: a tool that changes something irreversible checks it was asked for. */
   request?: string;
+  /** Uses up one OK the user gave this job (with ask_user) for something that needs it; false when there is none. */
+  approved?: () => boolean;
   /** A long tool's stages, each shown on the job's trail as it starts ("Reading nasa.gov"). */
   progress?: (label: string, kind: ActivityKind) => void;
 }

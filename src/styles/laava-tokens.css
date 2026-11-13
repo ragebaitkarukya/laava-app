@@ -1673,3 +1673,43 @@
 .laava-doc-show:active {
   transform: scale(0.96);
 }
+
+/* A job waiting for the user's OK (JobTrack's AskCard, and the island's notice): the question and two answers. */
+.laava-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-width: 92%;
+  padding: 11px 12px;
+  border-radius: 6px 16px 16px 16px;
+  background: #faedcb;
+  color: #2b2414;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 70%),
+    0 3px 0 color-mix(in oklch, #faedcb 64%, #000);
+}
+.laava-ask-yes,
+.laava-ask-no {
+  flex: none;
+  height: 28px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: transform 150ms var(--laava-ease-out);
+}
+.laava-ask-yes {
+  background: #1d1d1d;
+  color: #fff;
+}
+.laava-ask-no {
+  background: rgb(0 0 0 / 8%);
+  color: inherit;
+}
+[role='alertdialog'] .laava-ask-no {
+  background: var(--laava-chip);
+}
+.laava-ask-yes:active,
+.laava-ask-no:active {
+  transform: scale(0.95);
+}

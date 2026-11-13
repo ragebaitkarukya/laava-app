@@ -46,6 +46,8 @@ export interface AgentJob {
   startedAt: number;
   /** How long it took from the user asking to the result, measured; null while it runs. */
   durationMs: number | null;
+  /** A question the job is waiting on the user for (their OK for something), with the answers to choose from; null otherwise. */
+  asking?: { question: string; options: readonly [allow: string, refuse: string] } | null;
 }
 
 /**
@@ -106,9 +108,11 @@ export interface ChatTurn {
  * `started`, a job began; `finished`, a job ended (done, failed or stopped); `shownElsewhere`, a step put its result on
  * screen in another app (a page opened in the browser).
  */
-export type AgentEvent = 'started' | 'finished' | 'shownElsewhere';
+export type AgentEvent = 'started' | 'finished' | 'shownElsewhere' | 'asking';
 
-const MAX_TURNS = 16;
+export const MAX_TURNS = 24;
+/** A question nobody answers is taken as "no" after this long, so a job never waits for ever. */
+export const ASK_TIMEOUT_MS = 10 * 60_000;
 /** If the agent model has not said whether a message is a task by now, it is treated as conversation, so chat never waits long. */
 const TASK_CHECK_DEADLINE_MS = 9000;
 /** How much earlier conversation an agent sees, so "play his newest one" can be resolved. */
@@ -119,7 +123,8 @@ export const AGENT_SYSTEM_PROMPT = `You are an AskLaava agent. You carry out one
 
 You can start and close installed apps, play music in Spotify, pause, resume and skip whatever is playing, open web pages and YouTube videos in Chrome, and work with the user's files and folders: look, find, read, write, create, move, copy, delete (to the Recycle Bin) and open.
 
-- Act, don't ask. Use sensible defaults; never ask the user a question.
+- You have full control of this computer: its apps, windows, keyboard and files. Act on your own with sensible defaults, and see the task through to the end.
+- Ask the user (ask_user) only when it needs their attention, and then wait for the answer: before sending, posting or sharing something they did not plainly ask you to send; before buying or paying for anything (always); before deleting something they did not name; before signing in or out, or anything that cannot be undone; or when you cannot tell which of several things they mean. Say in the question exactly what will happen ("Send 'hi' to Riya on Discord?"). If they say no, stop and say so.
 - Take the most direct route: the fewest tool calls that produce what the user wants to see or have done.
 - Use only facts a tool gave you for addresses, paths, titles and names. Never invent a URL or guess where a file is: when the user names a file or folder loosely ("my resume"), find it first.
 - Paths start with a known folder: Desktop, Documents, Downloads, Pictures, Music, Videos, or Home (the user's own folder). Example: Desktop/Trip plan/notes.txt. For later steps use the full paths the tools return.
@@ -132,6 +137,7 @@ You can start and close installed apps, play music in Spotify, pause, resume and
 - If a tool fails, do not repeat the same call and do not work around it by guessing: reply with one sentence saying what stopped it. Never say something was done when it was not.
 - Every tool checks its own result (the window really opened or closed, the song really started). Report what the tool said happened, in its words, not what was asked for.
 - To do something INSIDE an app that no other tool covers (press a button, choose a menu item, tick a box, fill in a field, read what a window shows): open the app with open_app if it is not open, read it with see_window, then use press_control, type_into and scroll_in with the ids it gave. Each of those answers with the window as it is afterwards: read that to check what happened and to find the next id. Ids from an earlier look are stale once the window changes. If the control you need is not in the list, scroll or open the menu that holds it; never guess an id. If typing or pressing in the app fails, say so: do not do something else instead (do not write a file because typing into a window failed).
+- To message someone in a chat app (Discord, WhatsApp, Slack, Teams, Telegram): open the app, read it, find the person with the app's own way (Discord and Slack: press_keys ctrl+k, type their name into the box that opens, press_keys return), then type the message into the message box and press_keys return to send it. Read the window after each step to check where you are.
 - "Open Spotify and play X" is one job for play_on_spotify (it opens Spotify itself). Use open_app only when the user wants the app and nothing more.
 - Lines in the conversation that look like "(Background agent, finished. Task: ... Outcome: ...)" are the app's own record of earlier jobs. Read them for context; never write a line like that yourself.
 - A task is something to be DONE on the computer: an app, page or file opened, or files and folders created, changed or looked at. Looking counts: what is in a folder, whether a file exists, what a file says. Look with a tool every time; never answer those from memory or from earlier messages, because things change.
@@ -160,16 +166,84 @@ function kindOf(tool: AgentTool, args: Record<string, unknown>): ActivityKind | 
 export class AgentHub {
   private jobs: readonly AgentJob[] = [];
   private readonly listeners = new Set<() => void>();
-  private readonly eventListeners: Record<AgentEvent, Set<(job: AgentJob) => void>> = { started: new Set(), finished: new Set(), shownElsewhere: new Set() };
+  private readonly eventListeners: Record<AgentEvent, Set<(job: AgentJob) => void>> = { started: new Set(), finished: new Set(), shownElsewhere: new Set(), asking: new Set() };
   private readonly aborts = new Map<number, AbortController>();
   /** performance.now() at each running job's start: durations are measured, not derived from the clock. */
   private readonly starts = new Map<number, number>();
   private nextId = 1;
 
+  private readonly tools: readonly AgentTool[];
+  /** For each job waiting on the user, the way to hand it their answer. */
+  private readonly waiting = new Map<number, (allowed: boolean) => void>();
+  /** For each job, how many OKs the user has given it that are not used yet (each OK covers one action). */
+  private readonly approvals = new Map<number, number>();
+
   constructor(
     private readonly complete: CompleteTurn = completeTurn,
-    private readonly tools: readonly AgentTool[] = ALL_TOOLS
-  ) {}
+    tools: readonly AgentTool[] = ALL_TOOLS
+  ) {
+    this.tools = [...tools, this.askUserTool()];
+  }
+
+  /** The user answered a job's question: true lets it go ahead (once), false tells it no. */
+  answer(id: number, allowed: boolean): void {
+    const resolve = this.waiting.get(id);
+    if (!resolve) return;
+    this.waiting.delete(id);
+    if (allowed) this.approvals.set(id, (this.approvals.get(id) ?? 0) + 1);
+    this.patch(id, (j) => ({ ...j, asking: null }));
+    resolve(allowed);
+  }
+
+  /** Whether any running job is waiting on the user (the island says so). */
+  needsAnswer = (): boolean => this.jobs.some((job) => job.status === 'running' && !!job.asking);
+
+  /** Asking the user: the job's card shows the question with two buttons, and the job waits for the answer. */
+  private askUserTool(): AgentTool<{ question?: unknown; allow?: unknown; refuse?: unknown }> {
+    return {
+      name: 'ask_user',
+      app: 'AskLaava',
+      kind: 'look',
+      description:
+        "Asks the user a yes-or-no question and waits for the answer: for their OK before something that needs it (sending something they did not ask to send, buying, deleting, signing in or out, anything that cannot be undone), or when you cannot tell what they mean. Say exactly what will happen. Answers {\"allowed\": true} or {\"allowed\": false}; with true you may do that one thing.",
+      parameters: {
+        type: 'object',
+        properties: {
+          question: { type: 'string', description: 'The question, saying exactly what will happen, e.g. "Send \'hi\' to Riya on Discord?"' },
+          allow: { type: 'string', description: 'The label of the yes button, 1 to 3 words (default "Allow")' },
+          refuse: { type: 'string', description: 'The label of the no button, 1 to 3 words (default "Don\'t")' },
+        },
+        required: ['question'],
+      },
+      describe: (args) => (typeof args.question === 'string' ? `Asking you: ${args.question}` : 'Asking you'),
+      run: async (args, ctx) => {
+        const id = ctx.jobId ?? 0;
+        const question = typeof args.question === 'string' && args.question.trim() ? args.question.trim() : 'Go ahead?';
+        const label = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() && v.length <= 24 ? v.trim() : fallback);
+        const options = [label(args.allow, 'Allow'), label(args.refuse, "Don't")] as const;
+        this.patch(id, (j) => ({ ...j, asking: { question, options } }));
+        this.emit('asking', id);
+        const allowed = await new Promise<boolean>((resolve) => {
+          this.waiting.set(id, resolve);
+          const timer = setTimeout(() => this.answer(id, false), ASK_TIMEOUT_MS);
+          ctx.signal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            this.waiting.delete(id);
+            resolve(false);
+          });
+        });
+        return { summary: allowed ? `You allowed it: ${question}` : `You said no: ${question}`, data: { allowed } };
+      },
+    };
+  }
+
+  /** Uses up one of a job's OKs. */
+  private useApproval(id: number): boolean {
+    const left = this.approvals.get(id) ?? 0;
+    if (left <= 0) return false;
+    this.approvals.set(id, left - 1);
+    return true;
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -318,7 +392,7 @@ export class AgentHub {
         if (stage !== null) this.endStep(id, stage, { status: 'done' });
         stage = this.addStep(id, label, kind, tool.app, name);
       };
-      const outcome = await tool.run(args, { signal, jobId: id, request: this.getJob(id)?.request, progress });
+      const outcome = await tool.run(args, { signal, jobId: id, request: this.getJob(id)?.request, progress, approved: () => this.useApproval(id) });
       if (signal.aborted) return { error: 'Stopped.' };
       if (stage !== null) this.endStep(id, stage, { status: 'done' });
       this.endStep(id, stepId, { status: 'done', label: outcome.summary });
@@ -359,12 +433,15 @@ export class AgentHub {
     const durationMs = this.elapsed(id);
     this.aborts.delete(id);
     this.starts.delete(id);
+    this.approvals.delete(id);
+    this.waiting.delete(id);
     // A step cut short by a stop or a failure is closed, so the log never shows work still "running".
     this.patch(id, (j) => ({
       ...j,
       status,
       result,
       durationMs,
+      asking: null,
       steps: j.steps.map((s) => (s.status === 'running' ? { ...s, status: 'failed', detail: status === 'stopped' ? 'Stopped' : 'Did not finish', endedAtMs: durationMs } : s)),
     }));
     const job = this.getJob(id);

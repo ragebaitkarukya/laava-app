@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { AgentHub } from '../../src/lib/agents/agent-hub.ts';
+import { AgentHub, MAX_TURNS } from '../../src/lib/agents/agent-hub.ts';
 import type { AgentMessage, CompleteTurn, ModelTurn } from '../../src/lib/agents/agent-model.ts';
 import type { AgentTool } from '../../src/lib/agents/tools.ts';
 
@@ -201,8 +201,8 @@ describe('AgentHub', () => {
     const forever: CompleteTurn = async () => calls(['find', {}]);
     const hub = new AgentHub(forever, [find]);
     await hub.tryStart('loop');
-    for (let i = 0; i < 10; i++) await settle();
-    expect(hub.getJob(1)).toMatchObject({ status: 'failed', result: 'Stopped after 16 rounds without finishing.' });
-    expect(hub.getJob(1)!.steps).toHaveLength(16);
+    for (let i = 0; i < 20; i++) await settle();
+    expect(hub.getJob(1)).toMatchObject({ status: 'failed', result: `Stopped after ${MAX_TURNS} rounds without finishing.` });
+    expect(hub.getJob(1)!.steps).toHaveLength(MAX_TURNS);
   });
 });

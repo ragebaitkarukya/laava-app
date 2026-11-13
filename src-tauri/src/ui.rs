@@ -7,8 +7,8 @@
 //! interface, so the user's pointer and keyboard are normally not taken.
 //!
 //! What the shell allows here, whatever the page asks:
-//!   - only looking, pressing, typing and scrolling (no launching, no clipboard, no key presses
-//!     sent to whatever has the keyboard, no dragging);
+//!   - only looking, pressing, typing, scrolling, and key combos sent to one named window (never
+//!     to whatever happens to have the keyboard; no launching, no clipboard, no dragging);
 //!   - "headed" mode (a real click or real keystrokes, aimed at one control of one window) only
 //!     for pressing and typing: some controls take nothing else (Notepad's text area refused
 //!     typing any other way, 2026-11-13). The page asks for it only after the quiet way was
@@ -20,11 +20,12 @@ use std::time::Duration;
 use tauri::Manager;
 
 /// The requests the page may make of agent-desktop.
-const ALLOWED: [&str; 6] = ["list-windows", "snapshot", "click", "type", "scroll", "focus-window"];
-/// Options that write files to disk or read from a pipe.
-const REFUSED_OPTIONS: [&str; 5] = ["--screenshot", "--trace", "--trace-strict", "--debug", "--stdin"];
+const ALLOWED: [&str; 7] = ["list-windows", "snapshot", "click", "type", "scroll", "focus-window", "press"];
+/// Options that write files to disk or read from a pipe, and the one that overrides agent-desktop's own refusal of
+/// dangerous shortcuts.
+const REFUSED_OPTIONS: [&str; 6] = ["--screenshot", "--trace", "--trace-strict", "--debug", "--stdin", "--force"];
 /// The only requests that may use the real mouse or keyboard.
-const MAY_BE_HEADED: [&str; 2] = ["click", "type"];
+const MAY_BE_HEADED: [&str; 3] = ["click", "type", "press"];
 const TIME_LIMIT: Duration = Duration::from_secs(25);
 
 /// Whether these arguments are a request the shell will pass on.
@@ -38,6 +39,10 @@ pub fn is_allowed(args: &[String]) -> Result<(), String> {
   }
   if args.iter().any(|a| a == "--headed") && !MAY_BE_HEADED.contains(&command.as_str()) {
     return Err("the real mouse and keyboard are used only to press or to type".into());
+  }
+  // Keys go to one window the page named, never to whatever happens to have the keyboard.
+  if command == "press" && !args.iter().any(|a| a == "--window-id") {
+    return Err("keys are sent only to a named window".into());
   }
   Ok(())
 }
@@ -112,6 +117,10 @@ mod tests {
     assert!(is_allowed(&args(&["click", "@s1:e4"])).is_ok());
     assert!(is_allowed(&args(&["type", "@s1:e4", "hello"])).is_ok());
     assert!(is_allowed(&args(&["scroll", "@s1:e4", "--direction", "down"])).is_ok());
+    // Key combos: to one named window only, and never past agent-desktop's own refusal of dangerous shortcuts.
+    assert!(is_allowed(&args(&["press", "ctrl+k", "--window-id", "w-1"])).is_ok());
+    assert!(is_allowed(&args(&["press", "return", "--window-id", "w-1", "--headed"])).is_ok());
+    assert!(is_allowed(&args(&["press", "ctrl+k", "--window-id", "w-1", "--force"])).is_err());
     for refused in [&["launch", "cmd"][..], &["press", "ctrl+a"], &["clipboard-get"], &["drag", "@a", "@b"], &["mouse-click", "10", "10"], &["sandbox", "exec"], &[]] {
       assert!(is_allowed(&args(refused)).is_err(), "{refused:?}");
     }

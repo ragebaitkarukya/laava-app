@@ -157,11 +157,31 @@ export const JobTrack: React.FC<JobTrackProps> = ({ hub, job, children }) => {
           ))}
         </div>
       )}
+      {running && job.asking && <AskCard hub={hub} job={job} />}
       {job.sources.length > 0 && <Sources sources={job.sources} reading={running} />}
       {children}
     </article>
   );
 };
+
+/** A job waiting for the user's OK: the question, and the two answers. */
+export function AskCard({ hub, job }: { hub: AgentHub; job: AgentJob }) {
+  if (!job.asking) return null;
+  const [allow, refuse] = job.asking.options;
+  return (
+    <div className="laava-ask" role="alertdialog" aria-label="AskLaava needs your OK">
+      <p className="text-[13.5px] font-medium leading-[1.4]">{job.asking.question}</p>
+      <div className="flex gap-1.5">
+        <button type="button" className="laava-ask-yes" onClick={() => hub.answer(job.id, true)}>
+          {allow}
+        </button>
+        <button type="button" className="laava-ask-no" onClick={() => hub.answer(job.id, false)}>
+          {refuse}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 const site = (url: string) => {
   try {

@@ -49,6 +49,62 @@ const MAX_PRESSES = 24;
 export const MAX_CONTROLS = 220;
 const MAX_NAME = 70;
 
+/**
+ * Actions others will see, or that cannot be taken back. Pressing a control named like this (or Enter in a chat
+ * app) needs either the user's request to have asked for that kind of thing plainly, or the user's OK, asked for
+ * with ask_user. Buying and paying always need the OK, whatever was asked.
+ */
+export type Outward = 'message' | 'delete' | 'buy' | 'account';
+export function outwardKind(name: string): Outward | null {
+  if (/\b(?:buy|purchase|pay|checkout|check out|place (?:your )?order|order now|subscribe|donate|transfer|confirm (?:purchase|payment))\b/i.test(name)) return 'buy';
+  if (/\b(?:send|post|publish|tweet|reply|share|submit|comment)\b/i.test(name)) return 'message';
+  if (/\b(?:delete|remove|discard|erase|uninstall|empty (?:recycle )?bin|clear (?:all|history|data))\b/i.test(name)) return 'delete';
+  if (/\b(?:sign out|log out|logout|sign in|log in|block|unfollow|unfriend|leave (?:server|group|chat)|deactivate)\b/i.test(name)) return 'account';
+  return null;
+}
+const ASKED: Record<Outward, RegExp | null> = {
+  message: /\b(?:send|say|tell|message|msg|dm|text|reply|post|tweet|write (?:to|back)|ping|share|comment|wish)\b/i,
+  delete: /\b(?:delete|remove|erase|clear|uninstall|get rid of|empty)\b/i,
+  account: /\b(?:sign (?:in|out)|log (?:in|out)|logout|login|block|unfollow|unfriend|leave)\b/i,
+  buy: null,
+};
+/** Whether this kind of action needs the user's OK first, given what they asked. */
+export const needsOk = (kind: Outward, request: string | undefined): boolean => {
+  const asked = ASKED[kind];
+  return !asked || request === undefined || !asked.test(request);
+};
+const OK_FIRST: Record<Outward, string> = {
+  message: 'send or post something',
+  delete: 'delete something',
+  buy: 'buy or pay for something',
+  account: 'change an account',
+};
+export function checkOk(kind: Outward | null, ctx: { request?: string; approved?: () => boolean } | undefined): void {
+  if (!kind || !needsOk(kind, ctx?.request)) return;
+  if (ctx?.approved?.()) return;
+  throw new Error(`This would ${OK_FIRST[kind]}, which the user did not plainly ask for. Ask them first with ask_user, saying exactly what will happen; go ahead only if they allow it.`);
+}
+
+/** Apps where Enter sends what was typed. */
+const CHAT_APP = /discord|whatsapp|telegram|slack|teams|signal|messenger|skype|instagram|outlook|thunderbird|mail/i;
+
+/** A key combo the keyboard tool sends: modifiers and one key. */
+const COMBO = /^(?:(?:ctrl|alt|shift)\+)*(?:[a-z0-9]|f(?:[1-9]|1[0-2])|return|escape|tab|space|backspace|delete|up|down|left|right|home|end|pageup|pagedown|[/.,;'[\]=-])$/;
+/** Combos that close or quit: pressed only when the user asked to close something. */
+const CLOSES = /^(?:alt\+f4|ctrl\+w|ctrl\+q|ctrl\+shift\+w)$/;
+export function normaliseCombo(raw: string): string | null {
+  const combo = raw
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/control\+/g, 'ctrl+')
+    .replace(/\benter\b/g, 'return')
+    .replace(/\besc\b/g, 'escape')
+    .replace(/\bdel\b/g, 'delete')
+    .replace(/\bpgup\b/g, 'pageup')
+    .replace(/\bpgdn\b/g, 'pagedown');
+  return COMBO.test(combo) ? combo : null;
+}
+
 /** A field no agent types into, whatever it is asked: what is typed there is a secret. */
 const SECRET_FIELD = /pass(?:word|code|phrase)|\bpin\b|\bcvv\b|\bcvc\b|card number|security code|secret|one[- ]time code|\botp\b/i;
 
@@ -195,6 +251,7 @@ export function screenTools(shell: CallShell = callShell): AgentTool[] {
       job = ctx?.jobId ?? 0;
       // Every id is checked before anything is pressed: a list with one wrong id presses nothing.
       const targets = idsOf(args).map(control);
+      for (const target of targets) checkOk(outwardKind(target.name), ctx);
       const pressed: string[] = [];
       for (const target of targets) {
         await ask('click', target.ref);
@@ -247,7 +304,56 @@ export function screenTools(shell: CallShell = callShell): AgentTool[] {
     },
   };
 
-  return [seeWindow, pressControl, typeInto, scrollIn];
+  const pressKeys: AgentTool<{ app?: unknown; keys?: unknown }> = {
+    name: 'press_keys',
+    app: APP,
+    kind: 'app',
+    description:
+      'Presses keys or shortcuts in one app\'s window, in order: "return" (Enter: in a chat app this sends the message), "escape", "tab", "ctrl+k" (Discord, Slack: jump to a person or channel), "ctrl+f", "ctrl+a", "ctrl+s", arrows, "pagedown". Give the app (as for see_window) unless it is the window last read. Use it for what an app does by keyboard; then read the window again.',
+    parameters: {
+      type: 'object',
+      properties: {
+        app: { type: 'string', description: 'The app name or part of its window title (default: the window last read)' },
+        keys: { type: 'array', items: { type: 'string' }, description: 'Key combos in order, e.g. ["ctrl+k"] or ["return"]' },
+      },
+      required: ['keys'],
+    },
+    describe: (args) => `Pressing ${Array.isArray(args.keys) ? args.keys.join(', ') : 'keys'}`,
+    async run(args, ctx) {
+      job = ctx?.jobId ?? 0;
+      const combos = (Array.isArray(args.keys) ? args.keys : typeof args.keys === 'string' ? [args.keys] : []).map((k) => String(k));
+      if (!combos.length) throw new Error('Missing "keys".');
+      const valid = combos.map((raw) => {
+        const combo = normaliseCombo(raw);
+        if (!combo) throw new Error(`"${raw}" is not a key this tool presses. Use names like return, escape, tab, ctrl+k.`);
+        if (CLOSES.test(combo) && ctx?.request !== undefined && !/\b(?:close|quit|exit|shut)\b/i.test(ctx.request)) throw new Error('That shortcut closes something the user did not ask to close.');
+        return combo;
+      });
+      let window = seenNow()?.window ?? null;
+      if (typeof args.app === 'string' && args.app.trim()) {
+        window = matchWindow(args.app, await ask<UiWindow[]>('list-windows'));
+        if (!window) throw new Error(`No open window matches "${args.app}". Open the app first.`);
+      }
+      if (!window) throw new Error('Which window? Give "app", or read the window with see_window first.');
+      const target = window;
+      if (valid.includes('return') && CHAT_APP.test(`${target.app_name} ${target.title}`)) checkOk('message', ctx);
+      if (seenNow()?.window.id !== target.id) seenBy.set(job, { window: target, controls: new Map() });
+      for (const combo of valid) {
+        let answer = JSON.parse(await shell<string>('desktop_ui', { args: ['press', combo, '--window-id', target.id] })) as Answer<unknown>;
+        if (!answer.ok) {
+          // Some apps take keys only as real keystrokes: bring the window forward and press them for real.
+          await shell<string>('desktop_ui', { args: ['focus-window', '--window-id', target.id] }).catch(() => '');
+          answer = JSON.parse(await shell<string>('desktop_ui', { args: ['press', combo, '--window-id', target.id, '--headed'] })) as Answer<unknown>;
+        }
+        if (!answer.ok) throw new Error(answer.error?.message ?? 'The keys were not taken.');
+        await new Promise((settle) => setTimeout(settle, 120));
+      }
+      const now = await look(target).catch(() => null);
+      return { summary: `Pressed ${valid.join(', ')}`, data: { pressed: valid, ...(now ? { window_now: now.lines.join('\n') } : {}) }, showsElsewhere: true };
+    },
+  };
+
+  return [seeWindow, pressControl, typeInto, scrollIn, pressKeys];
 }
 
 export const screen: Integration = {

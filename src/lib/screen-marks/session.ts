@@ -8,6 +8,9 @@
  *
  * Notes are written once the mark lines are over too, all placed together (placeNotes): a note placed while
  * later marks were still unknown could end up beside one of them and read as its note.
+ *
+ * Marks already on the screen from earlier answers stay (only Vanish takes marks away): new ones join them and keep
+ * clear of them.
  */
 
 import { screenInk } from './ink';
@@ -18,9 +21,11 @@ import { placeNotes, placeStrokes, type Box, type InkMark, type MarkTarget, type
 
 export type PointAt = (things: readonly string[]) => Promise<(Box | null)[]>;
 
+/** Every mark gets an id of its own, whichever answer it came from. */
+let nextMark = 0;
+
 export class MarkSession {
   private readonly stream: MarkStream;
-  private readonly sheet: number;
   private readonly ctx: PlaceContext;
   private readonly waiting: { id: string; mark: MarkRequest; thing: string }[] = [];
   private readonly placed: InkMark[] = [];
@@ -30,14 +35,20 @@ export class MarkSession {
   /** Notes of marks already drawn, waiting for the mark lines to be over. */
   private readonly notes: PendingNote[] = [];
   private pointing: Promise<void> = Promise.resolve();
-  private count = 0;
 
   constructor(
     private readonly look: Look,
     private readonly pointAt: PointAt | null
   ) {
-    this.sheet = screenInk.fresh();
-    this.ctx = { words: look.words, taken: [], marks: [], screen: look.screen };
+    screenInk.lookedAt(look.words, look.screen);
+    // What earlier answers left on the screen is kept clear of, like this answer's own marks.
+    const already = screenInk.getSnapshot().marks;
+    this.ctx = {
+      words: look.words,
+      taken: already.map((m) => m.bounds),
+      marks: already.filter((m) => m.kind !== 'note').map((m) => ({ covers: m.bounds, marked: m.bounds })),
+      screen: look.screen,
+    };
     this.stream = new MarkStream((mark) => this.take(mark));
   }
 
@@ -75,7 +86,7 @@ export class MarkSession {
   }
 
   private take(mark: MarkRequest) {
-    const id = `ink-${this.sheet}-${this.count++}`;
+    const id = `ink-${nextMark++}`;
     if (!mark.area) {
       const spans = locate(mark.target, mark.line, this.look.words);
       if (spans) return this.put(id, mark, { spans });
@@ -100,7 +111,7 @@ export class MarkSession {
         });
       }
       const notes = this.notes.splice(0);
-      for (const note of notes.length ? placeNotes(notes, this.ctx) : []) screenInk.add(this.sheet, note);
+      for (const note of notes.length ? placeNotes(notes, this.ctx) : []) screenInk.add(note);
     });
   }
 
@@ -109,6 +120,6 @@ export class MarkSession {
     this.placed.push(ink);
     this.requests.push(mark);
     if (note) this.notes.push(note);
-    screenInk.add(this.sheet, ink);
+    screenInk.add(ink);
   }
 }

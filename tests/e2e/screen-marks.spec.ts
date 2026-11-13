@@ -189,8 +189,32 @@ test('boxes a button by its label, points at it, and rings an icon that has no w
   expect(ring.right).toBeGreaterThan(gear!.x + gear!.width);
 });
 
-test('the marks fade away when the screen moves', async ({ page }) => {
+test('the marks stay until Vanish is clicked, whose button sits in blank space; then they smudge away one after another', async ({ page }) => {
   await open(page, 'novel');
-  await page.getByRole('button', { name: 'scroll' }).click();
-  await expect(page.locator('[data-screen-ink]')).toHaveCount(0);
+  const vanish = page.getByRole('button', { name: 'Vanish' });
+  await expect(vanish).toBeVisible();
+  // The button covers no word of the page and no mark or note.
+  const covered = await page.evaluate(() => {
+    const preview = (window as unknown as { __marksPreview: { words: { text: string; x: number; y: number; w: number; h: number }[] } }).__marksPreview;
+    const b = document.querySelector('[data-vanish]')!.getBoundingClientRect();
+    const hits = (r: { x: number; y: number; w: number; h: number }) => b.left < r.x + r.w && b.right > r.x && b.top < r.y + r.h && b.bottom > r.y;
+    const marks = [...document.querySelectorAll('[data-mark]')].map((g) => g.getBoundingClientRect()).map((r) => ({ x: r.left, y: r.top, w: r.width, h: r.height }));
+    return [...preview.words.filter(hits).map((w) => w.text), ...marks.filter(hits).map(() => '(a mark)')];
+  });
+  expect(covered).toEqual([]);
+  // It takes the mouse on the desktop (the shell is told where it is).
+  await expect(vanish).toHaveAttribute('data-hit-region');
+
+  // Nothing goes on its own.
+  await page.waitForTimeout(1500);
+  await expect(page.locator('[data-mark]')).toHaveCount(10);
+
+  await vanish.click();
+  await expect(vanish).toHaveCount(0);
+  // Smudged one after another, the newest first: part-way through, the last marks are fading and the first still whole.
+  await page.waitForTimeout(250);
+  const opacities = await page.$$eval('[data-mark]', (gs) => gs.map((g) => Number(getComputedStyle(g).opacity)));
+  expect(opacities[0]).toBe(1);
+  expect(opacities[opacities.length - 1]).toBeLessThan(1);
+  await expect(page.locator('[data-screen-ink]')).toHaveCount(0, { timeout: 5000 });
 });

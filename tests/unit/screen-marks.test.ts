@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { MarkStream, parseMarkLine, withoutMarks, type MarkRequest } from '../../src/lib/screen-marks/marks';
 import { locate, type ScreenWord } from '../../src/lib/screen-marks/locate';
-import { placeMark, type InkNote, type InkStroke, type PlaceContext } from '../../src/lib/screen-marks/place';
+import { placeMark, placeVanishButton, VANISH_BUTTON, type InkNote, type InkStroke, type PlaceContext } from '../../src/lib/screen-marks/place';
 import { fromRaw, listScreenText } from '../../src/lib/screen-marks/look';
 import { parseBoxes } from '../../src/lib/screen-marks/ground';
 import { MarkSession } from '../../src/lib/screen-marks/session';
@@ -240,8 +240,15 @@ describe('pointing at things without words', () => {
   });
 });
 
+/** A clean screen, as after Vanish. */
+function wipe() {
+  screenInk.vanish();
+  screenInk.vanished();
+}
+
 describe('one answer\'s marks', () => {
   const look = { image: 'data:', words: NOVEL, listing: listScreenText(NOVEL), shown: { x: 0, y: 0, w: 1920, h: 1080 }, screen: { w: 1920, h: 1080 } };
+  beforeEach(wipe);
 
   it('draws each mark as its line completes and shows only the reply', async () => {
     const session = new MarkSession(look, null);
@@ -306,11 +313,62 @@ describe('one answer\'s marks', () => {
     for (const [i, a] of papers.entries()) for (const b of papers.slice(i + 1)) expect(a.x >= b.x + b.w || a.x + a.w <= b.x || a.y >= b.y + b.h || a.y + a.h <= b.y).toBe(true);
   });
 
-  it('starts a fresh sheet for each answer, so old marks go', () => {
+  it('keeps the marks of earlier answers: a new answer\'s marks join them, clear of them', () => {
     new MarkSession(look, null).push('!circle 1 "rain"\n');
-    const before = screenInk.getSnapshot().sheet;
-    new MarkSession(look, null);
-    expect(screenInk.getSnapshot().sheet).toBe(before + 1);
-    expect(screenInk.getSnapshot().marks).toHaveLength(0);
+    const later = new MarkSession(look, null);
+    later.push('!circle 1 "rain" = water from the sky\n\nAgain.');
+    later.end();
+    return later.settled().then(() => {
+      const marks = screenInk.getSnapshot().marks;
+      expect(marks.filter((m) => m.kind === 'circle')).toHaveLength(2);
+      expect(marks[0].id).not.toBe(marks[1].id);
+    });
+  });
+});
+
+describe('Vanish', () => {
+  const look = { image: 'data:', words: NOVEL, listing: listScreenText(NOVEL), shown: { x: 0, y: 0, w: 1920, h: 1080 }, screen: { w: 1920, h: 1080 } };
+  beforeEach(wipe);
+
+  it('puts its button beside the marks, in blank space: on no word and no mark', () => {
+    new MarkSession(look, null).push('!circle 3 "Eleanor"\n!underline 4 "grown impertinent"\n');
+    const { marks, button } = screenInk.getSnapshot();
+    expect(button).not.toBeNull();
+    const b = button!;
+    expect(b.w).toBe(VANISH_BUTTON.w);
+    const apart = (a: { x: number; y: number; w: number; h: number }) => b.x >= a.x + a.w || b.x + b.w <= a.x || b.y >= a.y + a.h || b.y + b.h <= a.y;
+    for (const w of NOVEL) expect(apart(w), w.text).toBe(true);
+    for (const m of marks) expect(apart(m.bounds)).toBe(true);
+    // Near the marks, not off in a corner.
+    const right = Math.max(...marks.map((m) => m.bounds.x + m.bounds.w));
+    expect(b.x - right).toBeLessThan(200);
+  });
+
+  it('keeps clear of the island at the top of the screen and of the screen\'s edges', () => {
+    const top = page(['Settings'], 940, 10);
+    const marks = [placeMark('m', 'circle', { spans: locate('Settings', 1, top)! }, null, { words: top, taken: [], screen: { w: 1920, h: 1080 } })];
+    const b = placeVanishButton(marks, top, { w: 1920, h: 1080 });
+    expect(b.y >= 64 || b.x + b.w <= 960 - 340 || b.x >= 960 + 340).toBe(true);
+    expect(b.x).toBeGreaterThanOrEqual(8);
+  });
+
+  it('takes the marks away only when clicked, and the screen is then clean', () => {
+    new MarkSession(look, null).push('!circle 3 "Eleanor"\n');
+    const sheet = screenInk.getSnapshot().sheet;
+    screenInk.vanish();
+    expect(screenInk.getSnapshot()).toMatchObject({ vanishing: true, sheet });
+    expect(screenInk.getSnapshot().marks).toHaveLength(1); // still there while they smudge away
+    screenInk.vanished();
+    expect(screenInk.getSnapshot()).toMatchObject({ vanishing: false, sheet: sheet + 1, marks: [], button: null });
+  });
+
+  it('a mark that arrives while the others vanish waits, then starts the clean screen', () => {
+    new MarkSession(look, null).push('!circle 3 "Eleanor"\n');
+    screenInk.vanish();
+    new MarkSession(look, null).push('!underline 1 "rain"\n');
+    expect(screenInk.getSnapshot().marks.map((m) => m.kind)).toEqual(['circle']);
+    screenInk.vanished();
+    expect(screenInk.getSnapshot().marks.map((m) => m.kind)).toEqual(['underline']);
+    expect(screenInk.getSnapshot().button).not.toBeNull();
   });
 });

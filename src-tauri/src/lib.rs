@@ -113,8 +113,7 @@ const READ_UPSCALE: f32 = 2.0;
 
 /// A look at the screen for a question about it: the picture the model gets (as `capture_screen`) and every word
 /// on the screen with its box, both from the same instant. The words are how marks drawn on the screen land
-/// exactly on what they mark. The picture is kept until the next look, so `watch_screen` can tell when the screen
-/// under the marks has moved since.
+/// exactly on what they mark.
 #[tauri::command]
 async fn look_at_screen(region: Option<[f64; 4]>, app: AppHandle) -> Result<ScreenLook, String> {
   let Shot { picture, origin } = grab_without_overlay(&app, region).await?;
@@ -130,7 +129,6 @@ async fn look_at_screen(region: Option<[f64; 4]>, app: AppHandle) -> Result<Scre
   .map_err(|e| e.to_string())?;
   let image = to_jpeg_url(&picture)?;
   let size = [picture.width(), picture.height()];
-  *app.state::<LastLook>().0.lock().unwrap() = Some(Shot { picture, origin });
   Ok(ScreenLook { image, words, origin, size })
 }
 
@@ -139,10 +137,6 @@ struct Shot {
   picture: xcap::image::RgbaImage,
   origin: [u32; 2],
 }
-
-/// The last look at the screen, kept while marks drawn from it may still be on the screen.
-#[derive(Default)]
-struct LastLook(Mutex<Option<Shot>>);
 
 /// Takes the shot with AskLaava's own window left out of it (see `capture_screen`).
 async fn grab_without_overlay(app: &AppHandle, region: Option<[f64; 4]>) -> Result<Shot, String> {
@@ -205,117 +199,6 @@ fn to_jpeg_url(shot: &xcap::image::RgbaImage) -> Result<String, String> {
   Ok(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(jpeg)))
 }
 
-/// Sent to the page when what is under the marks on the screen is no longer what they were drawn on (the page
-/// scrolled, another window came up) or the user pressed Esc: the marks are taken away.
-const SCREEN_MOVED_EVENT: &str = "laava://screen-moved";
-
-/// Which watch is the current one: starting a watch, or stopping, ends every older one.
-#[derive(Default)]
-struct ScreenWatch(std::sync::atomic::AtomicU64);
-
-/// How often Esc is looked at, and every how many of those the screen is compared.
-const WATCH_TICK: Duration = Duration::from_millis(50);
-const WATCH_COMPARE_EVERY: u32 = 5;
-
-/// Watches the part of the screen under the marks (`area`: `[x, y, width, height]`, the screen's own pixels) and
-/// tells the page once when it has moved, or Esc was pressed. It is compared with the last look at the screen
-/// (`since_look`), so a page that scrolled while the marks were still being worked out is caught before they
-/// are drawn; or, when AskLaava shows in captures (its marks are then in every shot), with the screen as it is
-/// when the watch starts, after the marks are drawn. Two changed comparisons in a row are needed, so a link
-/// lighting up under the pointer or a blinking caret does not count.
-#[tauri::command]
-fn watch_screen(area: [f64; 4], since_look: bool, app: AppHandle, state: tauri::State<ScreenWatch>) -> u64 {
-  use std::sync::atomic::Ordering::SeqCst;
-  let id = state.0.fetch_add(1, SeqCst) + 1;
-  std::thread::spawn(move || {
-    let watch = app.state::<ScreenWatch>();
-    let current = || watch.0.load(SeqCst) == id;
-    let Ok(monitor) = primary_monitor() else { return };
-    let (mw, mh) = (monitor.width().unwrap_or(0), monitor.height().unwrap_or(0));
-    if mw == 0 || mh == 0 {
-      return;
-    }
-    let x = (area[0].max(0.0) as u32).min(mw - 1);
-    let y = (area[1].max(0.0) as u32).min(mh - 1);
-    let w = (area[2].max(1.0) as u32).min(mw - x);
-    let h = (area[3].max(1.0) as u32).min(mh - y);
-    let baseline = if since_look {
-      let look = app.state::<LastLook>();
-      let look = look.0.lock().unwrap();
-      look.as_ref().and_then(|shot| {
-        let (lx, ly) = (x.checked_sub(shot.origin[0])?, y.checked_sub(shot.origin[1])?);
-        let (sw, sh) = shot.picture.dimensions();
-        (lx + w <= sw && ly + h <= sh).then(|| thumbnail(&xcap::image::imageops::crop_imm(&shot.picture, lx, ly, w, h).to_image()))
-      })
-    } else {
-      None
-    };
-    let Some(baseline) = baseline.or_else(|| monitor.capture_region(x, y, w, h).ok().map(|p| thumbnail(&p))) else { return };
-    let mut esc_was_down = esc_down();
-    let mut changed_in_a_row = 0;
-    let mut tick = 0u32;
-    while current() {
-      std::thread::sleep(WATCH_TICK);
-      let esc = esc_down();
-      let why = if esc && !esc_was_down {
-        Some("esc")
-      } else {
-        tick += 1;
-        if tick % WATCH_COMPARE_EVERY == 0 {
-          let moved = monitor.capture_region(x, y, w, h).map(|p| differs(&baseline, &thumbnail(&p))).unwrap_or(false);
-          changed_in_a_row = if moved { changed_in_a_row + 1 } else { 0 };
-        }
-        (changed_in_a_row >= 2).then_some("moved")
-      };
-      esc_was_down = esc;
-      if let Some(why) = why {
-        if watch.0.compare_exchange(id, id + 1, SeqCst, SeqCst).is_ok() {
-          let _ = app.emit(SCREEN_MOVED_EVENT, serde_json::json!({ "id": id, "why": why }));
-        }
-        return;
-      }
-    }
-  });
-  id
-}
-
-/// Ends the current watch (the marks were taken away for another reason).
-#[tauri::command]
-fn stop_watching_screen(state: tauri::State<ScreenWatch>) {
-  state.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-}
-
-#[cfg(windows)]
-fn esc_down() -> bool {
-  use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE};
-  // SAFETY: only reads the key's state.
-  (unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) } as u16 & 0x8000) != 0
-}
-
-#[cfg(not(windows))]
-fn esc_down() -> bool {
-  false
-}
-
-/// A small grey copy, for comparing two moments of the same part of the screen.
-fn thumbnail(picture: &xcap::image::RgbaImage) -> xcap::image::GrayImage {
-  use xcap::image::{self, imageops::FilterType};
-  let (w, h) = picture.dimensions();
-  let scale = (240.0 / w.max(h) as f32).min(1.0);
-  let small = image::imageops::resize(picture, ((w as f32 * scale) as u32).max(1), ((h as f32 * scale) as u32).max(1), FilterType::Triangle);
-  image::DynamicImage::ImageRgba8(small).to_luma8()
-}
-
-/// Whether enough of the picture changed to say the screen moved: a scroll changes most of it, the pointer or a
-/// caret a few percent.
-fn differs(a: &xcap::image::GrayImage, b: &xcap::image::GrayImage) -> bool {
-  if a.dimensions() != b.dimensions() {
-    return true;
-  }
-  let changed = a.pixels().zip(b.pixels()).filter(|(p, q)| p.0[0].abs_diff(q.0[0]) > 40).count();
-  changed as f32 > a.len() as f32 * 0.06
-}
-
 /// Quits AskLaava (the Quit button in Settings; the tray menu has the same).
 #[tauri::command]
 fn quit_app(app: AppHandle) {
@@ -350,8 +233,6 @@ pub fn run() {
   tauri::Builder::default()
     .manage(HitRegions::default())
     .manage(CaptureVisible::default())
-    .manage(LastLook::default())
-    .manage(ScreenWatch::default())
     .manage(computer::InstalledApps::default())
     .manage(desktop::LastForeground::default())
     .manage(desktop::WantsKeyboard::default())
@@ -375,8 +256,6 @@ pub fn run() {
       set_capture_visible,
       capture_screen,
       look_at_screen,
-      watch_screen,
-      stop_watching_screen,
       quit_app,
       debug_summon,
       computer::apps_list,

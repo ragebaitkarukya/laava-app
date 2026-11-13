@@ -9,7 +9,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScreenInk } from './ScreenInk';
-import { screenInk } from '../../lib/screen-marks/ink';
 import { listScreenText, type Look } from '../../lib/screen-marks/look';
 import type { ScreenWord } from '../../lib/screen-marks/locate';
 import { MarkSession } from '../../lib/screen-marks/session';
@@ -214,9 +213,6 @@ export default function MarksPreview() {
               {s.name}
             </button>
           ))}
-          <button type="button" className="rounded-full bg-white/15 px-3 py-1 text-[12px]" onClick={() => screenInk.clear()}>
-            scroll
-          </button>
         </div>
       </div>
     </div>

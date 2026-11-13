@@ -350,3 +350,40 @@ export function placeMark(id: string, kind: MarkKind, target: MarkTarget, note: 
   const [placed] = placeNotes([pending], ctx);
   return { ...mark, shapes: [...mark.shapes, ...placed.shapes], bounds: boundsOf([mark.bounds, placed.bounds]) };
 }
+
+/** The Vanish button's size, in page pixels. */
+export const VANISH_BUTTON = { w: 92, h: 32 };
+
+/**
+ * Where the Vanish button goes: in blank space beside the marks, covering no word, no mark and no note (owner,
+ * 2026-11-14: "the button should not hide anything"), and clear of the island's bar at the top of the screen.
+ * Nearest places first: to the right of the marks, to the left, below, above; then a little further out.
+ */
+export function placeVanishButton(marks: readonly InkMark[], words: readonly Box[], screen: { w: number; h: number }): Box {
+  const all = boundsOf(marks.map((m) => m.bounds));
+  const { w, h } = VANISH_BUTTON;
+  const island: Box = { x: screen.w / 2 - 340, y: 0, w: 680, h: 64 };
+  const candidates: Box[] = [];
+  for (const d of [14, 54, 134]) {
+    candidates.push(
+      { x: all.x + all.w + d, y: all.y, w, h },
+      { x: all.x + all.w + d, y: all.y + all.h - h, w, h },
+      { x: all.x - d - w, y: all.y, w, h },
+      { x: all.x - d - w, y: all.y + all.h - h, w, h },
+      { x: all.x + all.w - w, y: all.y + all.h + d, w, h },
+      { x: all.x, y: all.y + all.h + d, w, h },
+      { x: all.x + all.w - w, y: all.y - d - h, w, h },
+      { x: all.x, y: all.y - d - h, w, h }
+    );
+  }
+  const cost = (b: Box, rank: number) => {
+    let c = rank * 3;
+    if (b.x < 8 || b.y < 8 || b.x + b.w > screen.w - 8 || b.y + b.h > screen.h - 8) c += 1e9;
+    const room = grow(b, 6);
+    for (const word of words) c += overlap(room, word) * 4;
+    for (const mark of marks) c += overlap(room, mark.bounds) * 12;
+    c += overlap(room, island) * 12;
+    return c;
+  };
+  return candidates.map((b, rank) => ({ b, c: cost(b, rank) })).reduce((a, z) => (z.c < a.c ? z : a)).b;
+}

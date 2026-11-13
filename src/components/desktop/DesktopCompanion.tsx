@@ -31,11 +31,8 @@ import { playSound, tapOnPress } from '../../lib/sounds';
 import type { Area } from '../../lib/focus-area';
 import { FocusArea } from './FocusArea';
 import { ScreenInk } from './ScreenInk';
-import { screenInk } from '../../lib/screen-marks/ink';
 import { lookAtScreen, type Look } from '../../lib/screen-marks/look';
 import { pointAt } from '../../lib/screen-marks/ground';
-import { onScreenMoved, stopWatching, watchMarks } from '../../lib/screen-marks/watch';
-import type { InkMark } from '../../lib/screen-marks/place';
 import { Tour, TourAskNotice } from '../tour/Tour';
 import { gmailDraftUrl } from '../tour/tour-script';
 import { keepUpToDate, useUpdateState } from '../../lib/updates';
@@ -144,35 +141,6 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   // On the desktop a question about the screen also reads every word on it, so the answer can mark the screen.
   const handleLookAtScreen = useCallback((area: Area | null) => lookAtScreen(area), []);
   const handlePointAt = useCallback((look: Look) => (things: readonly string[]) => pointAt(look.image, things, look.shown), []);
-
-  // Marks stay on the screen until it moves under them or Esc is pressed. They are compared with the look they
-  // were made from as each one arrives; when AskLaava shows in captures (its marks are then in every shot), with
-  // the screen as it is once they are drawn.
-  const showInCapturesRef = useRef(settings.showInCaptures);
-  showInCapturesRef.current = settings.showInCaptures;
-  useEffect(() => {
-    const offMoved = onScreenMoved(() => screenInk.clear());
-    let watched = 0;
-    const offInk = screenInk.subscribe(() => {
-      const { marks, fading } = screenInk.getSnapshot();
-      if (fading || !marks.length) {
-        if (watched) stopWatching();
-        watched = 0;
-        return;
-      }
-      if (showInCapturesRef.current || marks.length === watched) return;
-      watched = marks.length;
-      watchMarks(marks, true);
-    });
-    return () => {
-      offMoved();
-      offInk();
-      stopWatching();
-    };
-  }, []);
-  const handleInkDrawn = useCallback((_sheet: number, marks: readonly InkMark[]) => {
-    if (showInCapturesRef.current) watchMarks(marks, false);
-  }, []);
 
   // Live lesson: lesson updates re-render only the card and the job status;
   // this host listens just to open the card when a new lesson starts drawing.
@@ -362,8 +330,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         />
       )}
 
-      {/* Marks drawn right on the screen, under AskLaava's own surfaces. */}
-      <ScreenInk onDrawn={handleInkDrawn} />
+      {/* Marks drawn right on the screen (until Vanish is clicked), under AskLaava's own surfaces. */}
+      <ScreenInk />
 
       <div ref={slipPadRef}>
         {Array.from({ length: cardCount }, (_, i) => (

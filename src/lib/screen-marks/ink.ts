@@ -1,28 +1,33 @@
 /**
- * The marks on the screen right now, for ScreenInk to draw. One answer's marks at a time: a new answer that
- * marks the screen starts a fresh sheet, and the marks go when the screen under them moves, Esc is pressed,
- * or the user asks something else.
+ * The marks on the screen right now, for ScreenInk to draw, and the Vanish button that takes them away.
+ *
+ * Marks stay until the user clicks Vanish (owner, 2026-11-14: "only then"; not when the page scrolls, not on Esc,
+ * not when another answer marks the screen: a new answer's marks join the ones already there). Vanish smudges and
+ * fades them one after another, then the sheet is empty. A mark that arrives while they are vanishing waits and
+ * starts the next sheet.
  */
 
-import type { InkMark } from './place';
+import { placeVanishButton, type Box, type InkMark } from './place';
 
 export interface InkState {
-  /** Changes with every fresh sheet; marks for an older sheet are ignored. */
+  /** Changes each time the screen is wiped clean. */
   sheet: number;
   marks: readonly InkMark[];
-  /** The marks are fading away (then the sheet is empty). */
-  fading: boolean;
+  /** Where the Vanish button goes (blank space beside the marks), or null while there is nothing to vanish. */
+  button: Box | null;
+  /** Vanish was clicked: the marks are smudging away. */
+  vanishing: boolean;
 }
-
-/** How long marks take to fade when they are taken away. */
-export const FADE_MS = 320;
 
 type Listener = () => void;
 
 class ScreenInkStore {
-  private state: InkState = { sheet: 0, marks: [], fading: false };
+  private state: InkState = { sheet: 0, marks: [], button: null, vanishing: false };
   private listeners = new Set<Listener>();
-  private fadeTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Marks that arrived while the others were vanishing. */
+  private waiting: InkMark[] = [];
+  /** The words on the screen when it was last looked at, and its size: the button keeps off both. */
+  private screen: { words: readonly Box[]; w: number; h: number } = { words: [], w: 1920, h: 1080 };
 
   subscribe = (listener: Listener) => {
     this.listeners.add(listener);
@@ -33,32 +38,37 @@ class ScreenInkStore {
 
   getSnapshot = () => this.state;
 
-  /** A fresh, empty sheet; anything still on the screen goes at once. Returns the new sheet's number. */
-  fresh(): number {
-    this.stopFade();
-    this.set({ sheet: this.state.sheet + 1, marks: [], fading: false });
-    return this.state.sheet;
+  /** What the screen looked like when the marks about to come were made (see MarkSession). */
+  lookedAt(words: readonly Box[], size: { w: number; h: number }): void {
+    this.screen = { words, ...size };
   }
 
-  add(sheet: number, mark: InkMark): void {
-    if (sheet !== this.state.sheet || this.state.fading) return;
-    this.set({ ...this.state, marks: [...this.state.marks, mark] });
+  add(mark: InkMark): void {
+    if (this.state.vanishing) {
+      this.waiting.push(mark);
+      return;
+    }
+    this.show({ ...this.state, marks: [...this.state.marks, mark] });
   }
 
-  /** Fades the marks away (the screen moved, Esc, or a new question). */
-  clear(): void {
-    if (!this.state.marks.length || this.state.fading) return;
-    const sheet = this.state.sheet + 1;
-    this.set({ ...this.state, fading: true });
-    this.fadeTimer = setTimeout(() => {
-      this.fadeTimer = null;
-      this.set({ sheet, marks: [], fading: false });
-    }, FADE_MS);
+  /** The Vanish button was clicked. */
+  vanish(): void {
+    if (!this.state.marks.length || this.state.vanishing) return;
+    this.set({ ...this.state, vanishing: true });
   }
 
-  private stopFade() {
-    if (this.fadeTimer) clearTimeout(this.fadeTimer);
-    this.fadeTimer = null;
+  /** The smudge has finished: a clean screen (with anything that arrived meanwhile). */
+  vanished(): void {
+    if (!this.state.vanishing) return;
+    const waiting = this.waiting;
+    this.waiting = [];
+    this.show({ sheet: this.state.sheet + 1, marks: waiting, button: null, vanishing: false });
+  }
+
+  /** The marks as they now are, with the button moved to fit them. */
+  private show(next: InkState) {
+    const button = next.marks.length ? placeVanishButton(next.marks, this.screen.words, this.screen) : null;
+    this.set({ ...next, button });
   }
 
   private set(next: InkState) {

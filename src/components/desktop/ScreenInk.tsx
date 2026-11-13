@@ -3,15 +3,19 @@
  * whatever is there, drawn by the SlipPad's own pen (penPlayback.ts: same pace, same pen dot, same hand-drawn
  * strokes, colours and handwriting), with no card around them.
  *
- * A see-through layer over the whole screen. It never takes the mouse: the shell passes every click outside
- * AskLaava's reported surfaces to the apps underneath, and this layer reports none.
+ * A see-through layer over the whole screen. The marks never take the mouse: the shell passes every click outside
+ * AskLaava's reported surfaces to the apps underneath. The one thing here that does is the Vanish button, in blank
+ * space beside the marks: the marks stay until it is clicked, then smudge and fade away one after another, the
+ * newest first (owner, 2026-11-14).
  */
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Eraser } from 'lucide-react';
 import { SLIPPAD_CONFIG } from '../../lib/drawing-engine/config.ts';
 import { PlaybackScheduler } from '../../lib/drawing-engine/playback-scheduler.ts';
-import { FADE_MS, screenInk } from '../../lib/screen-marks/ink';
-import type { InkMark, InkShape } from '../../lib/screen-marks/place';
+import { screenInk } from '../../lib/screen-marks/ink';
+import type { Box, InkMark, InkShape } from '../../lib/screen-marks/place';
+import { playSound } from '../../lib/sounds';
 import { PenNib } from '../notepad/PenNib';
 import { drawAt, prepareGroup, type DrawItem } from '../notepad/penPlayback';
 
@@ -20,19 +24,24 @@ const PALETTE = SLIPPAD_CONFIG.palette;
 /** A thin rim of paper round the pen's ink, so it reads on a dark page as well as a white one. */
 const RIM = 'drop-shadow(0 0 1.2px rgb(253 251 247 / 0.9))';
 
-export interface ScreenInkProps {
-  /** All marks of the current answer have been drawn (the page may now watch the screen under them). */
-  onDrawn?: (sheet: number, marks: readonly InkMark[]) => void;
-}
+/** Each mark smudges for this long, the next one starting this much later. */
+const SMUDGE_MS = 380;
+const SMUDGE_STAGGER_MS = 110;
+/** The ink smears sideways and blurs as it fades, like a thumb dragged across wet ink. */
+const SMUDGE: Keyframe[] = [
+  { opacity: 1, filter: 'blur(0px)', transform: 'translate(0px, 0px) skewX(0deg)' },
+  { opacity: 0.6, filter: 'blur(1.4px)', transform: 'translate(3px, 0.5px) skewX(-7deg)', offset: 0.4 },
+  { opacity: 0, filter: 'blur(3.5px)', transform: 'translate(10px, 1.5px) skewX(-15deg)' },
+];
 
-export function ScreenInk({ onDrawn }: ScreenInkProps) {
+export function ScreenInk() {
   const state = useSyncExternalStore(screenInk.subscribe, screenInk.getSnapshot);
   if (!state.marks.length) return null;
-  // A sheet of its own for each answer: a fresh pen and queue, and nothing left over from the last.
-  return <Sheet key={state.sheet} sheet={state.sheet} marks={state.marks} fading={state.fading} onDrawn={onDrawn} />;
+  // A sheet of its own each time the screen is wiped: a fresh pen and queue, nothing left over.
+  return <Sheet key={state.sheet} sheet={state.sheet} marks={state.marks} button={state.button} vanishing={state.vanishing} />;
 }
 
-function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readonly InkMark[]; fading: boolean; onDrawn?: ScreenInkProps['onDrawn'] }) {
+function Sheet({ sheet, marks, button, vanishing }: { sheet: number; marks: readonly InkMark[]; button: Box | null; vanishing: boolean }) {
   const layersRef = useRef<SVGGElement | null>(null);
   const penRef = useRef<HTMLDivElement | null>(null);
   /** The sheet itself: says `data-drawn` while the pen has nothing left to draw (tests and checks wait for it). */
@@ -41,8 +50,8 @@ function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readon
   const queued = useRef(new Set<string>());
   const raf = useRef<number | null>(null);
   const [size] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
-  const latest = useRef({ marks, onDrawn });
-  latest.current = { marks, onDrawn };
+  /** The pen has finished: the Vanish button shows only then, so it does not move about while marks arrive. */
+  const [drawn, setDrawn] = useState(false);
 
   const frame = useCallback((now: number) => {
     raf.current = null;
@@ -60,13 +69,13 @@ function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readon
     }
     if (pen) pen.style.opacity = '0';
     sheetRef.current?.setAttribute('data-drawn', '');
-    latest.current.onDrawn?.(sheet, latest.current.marks);
-  }, [scheduler, sheet]);
+    setDrawn(true);
+  }, [scheduler]);
 
   // Queue each mark as it arrives, before the browser paints it.
   useLayoutEffect(() => {
     const layers = layersRef.current;
-    if (!layers) return;
+    if (!layers || vanishing) return;
     const now = performance.now();
     for (const mark of marks) {
       if (queued.current.has(mark.id)) continue;
@@ -75,9 +84,39 @@ function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readon
       queued.current.add(mark.id);
       scheduler.enqueue(prepareGroup(layer, mark, mark.id), now);
     }
-    if (!scheduler.idle) sheetRef.current?.removeAttribute('data-drawn');
+    if (!scheduler.idle) {
+      sheetRef.current?.removeAttribute('data-drawn');
+      setDrawn(false);
+    }
     if (raf.current === null && !scheduler.idle) raf.current = requestAnimationFrame(frame);
-  }, [marks, scheduler, frame]);
+  }, [marks, scheduler, frame, vanishing]);
+
+  // Vanish: the pen stops, and the marks smudge away one after another, the newest first.
+  useEffect(() => {
+    if (!vanishing) return;
+    if (raf.current !== null) cancelAnimationFrame(raf.current);
+    raf.current = null;
+    scheduler.cancel();
+    if (penRef.current) penRef.current.style.opacity = '0';
+    const groups = [...(layersRef.current?.children ?? [])].reverse() as SVGGElement[];
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const runs = groups.map((g, i) =>
+      g.animate(reduced ? [{ opacity: 1 }, { opacity: 0 }] : SMUDGE, {
+        duration: reduced ? 200 : SMUDGE_MS,
+        delay: reduced ? 0 : i * SMUDGE_STAGGER_MS,
+        easing: 'cubic-bezier(0.4, 0, 1, 1)',
+        fill: 'forwards',
+      })
+    );
+    let cancelled = false;
+    void Promise.all(runs.map((r) => r.finished)).then(
+      () => !cancelled && screenInk.vanished(),
+      () => !cancelled && screenInk.vanished()
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [vanishing, scheduler]);
 
   useEffect(
     () => () => {
@@ -88,17 +127,11 @@ function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readon
   );
 
   return (
-    <div
-      ref={sheetRef}
-      className="pointer-events-none absolute inset-0 select-none"
-      data-screen-ink={sheet}
-      aria-hidden
-      style={{ opacity: fading ? 0 : 1, transition: `opacity ${FADE_MS}ms ease-out` }}
-    >
-      <div ref={penRef} className="absolute left-0 top-0 z-10" style={{ opacity: 0 }}>
+    <div ref={sheetRef} className="pointer-events-none absolute inset-0 select-none" data-screen-ink={sheet} data-vanishing={vanishing || undefined}>
+      <div ref={penRef} className="absolute left-0 top-0 z-10" style={{ opacity: 0 }} aria-hidden>
         <PenNib x={0} y={0} visible isWriting />
       </div>
-      <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${size.w} ${size.h}`} width={size.w} height={size.h}>
+      <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${size.w} ${size.h}`} width={size.w} height={size.h} aria-hidden>
         <defs>
           <marker id="ink-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             {/* Arrowheads take the colour of the stroke they end, as on the SlipPad. */}
@@ -111,6 +144,24 @@ function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readon
           ))}
         </g>
       </svg>
+      {button && drawn && !vanishing && (
+        // The one part of this layer that takes the mouse: data-hit-region tells the shell (see trackHitRegions).
+        <button
+          type="button"
+          data-hit-region
+          data-vanish
+          className="laava-vanish pointer-events-auto absolute"
+          style={{ left: button.x, top: button.y, width: button.w, height: button.h }}
+          onClick={() => {
+            playSound('tap');
+            screenInk.vanish();
+          }}
+          title="Erase what AskLaava drew on your screen"
+        >
+          <Eraser className="size-3.5" aria-hidden />
+          Vanish
+        </button>
+      )}
     </div>
   );
 }
@@ -118,7 +169,7 @@ function Sheet({ sheet, marks, fading, onDrawn }: { sheet: number; marks: readon
 /** One mark's SVG; frozen once drawn, so the pen's loop is never disturbed by React. */
 const MarkLayer = memo(function MarkLayer({ mark }: { mark: InkMark }) {
   return (
-    <g data-mark={mark.id} data-kind={mark.kind} data-for={mark.for}>
+    <g data-mark={mark.id} data-kind={mark.kind} data-for={mark.for} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
       {mark.shapes.map((shape) => (
         <Shape key={shape.id} shape={shape} />
       ))}

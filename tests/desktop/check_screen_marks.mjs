@@ -6,7 +6,8 @@
  * user's keyboard or mouse), and waits for the marks to be drawn. Then two screenshots of the real screen: one
  * without AskLaava's window (as Windows normally leaves it out) and one with it. What differs is AskLaava's ink.
  * Windows' text reader reads the words off the first; each ring must enclose its word and each underline sit just
- * under its words. Last, the page is scrolled (through Edge's debugging port) and the marks must fade.
+ * under its words. Last, the Vanish button must sit on blank space, the marks stay when the page is scrolled, and
+ * they go when Vanish is clicked (through the app's own page).
  *
  * Real models answer (one chat message); the user's usage is put back as it was. Edge is closed at the end.
  *
@@ -111,7 +112,6 @@ try {
   // 3. The real screen, without and with AskLaava's ink.
   const invoke = (cmd, args) => page.evaluate(([c, a]) => window.__TAURI_INTERNALS__.invoke(c, a), [cmd, args]);
   const visibleBefore = await page.evaluate(async () => (await import('/src/lib/settings.ts')).settingsStore.get().showInCaptures);
-  await invoke('stop_watching_screen', {});
   const without = path.join(OUT, 'screen-without-ink.png');
   const withInk = path.join(OUT, 'screen-with-ink.png');
   await invoke('set_capture_visible', { visible: false });
@@ -182,19 +182,26 @@ try {
     }
   });
 
-  // 5. The page scrolls: the marks must go.
-  await page.evaluate(async () => {
-    const [{ watchMarks }, { screenInk }] = await Promise.all([import('/src/lib/screen-marks/watch.ts'), import('/src/lib/screen-marks/ink.ts')]);
-    watchMarks(screenInk.getSnapshot().marks, true);
-  });
-  await sleep(1200);
-  const stillThere = await page.locator('[data-screen-ink]').count();
-  await reading.evaluate(() => window.scrollBy(0, 240));
-  const scrolled = performance.now();
-  await page.waitForFunction(() => !document.querySelector('[data-screen-ink]'), undefined, { timeout: 5000 }).then(
-    () => log(`marks stayed while the page was still (${stillThere ? 'yes' : 'NO'}), and faded ${Math.round(performance.now() - scrolled)} ms after it scrolled`),
-    () => (log('the marks did NOT go when the page scrolled'), bad++)
-  );
+  // 5. The Vanish button: in blank space (no word under it on the real screen), and it takes everything away.
+  const vanish = page.locator('[data-vanish]');
+  const b = await vanish.boundingBox();
+  if (!b) {
+    log('there is NO Vanish button');
+    bad++;
+  } else {
+    const under = words.filter((w) => w.x < (b.x + b.width) * dpr && w.x + w.w > b.x * dpr && w.y < (b.y + b.height) * dpr && w.y + w.h > b.y * dpr);
+    log(`Vanish button at ${Math.round(b.x)},${Math.round(b.y)}: ${under.length ? `covers "${under.map((w) => w.text).join(' ')}"` : 'on blank space'}`);
+    if (under.length) bad++;
+    await reading.evaluate(() => window.scrollBy(0, 240));
+    await sleep(1200);
+    if (!(await page.locator('[data-screen-ink]').count())) (log('the marks went when the page scrolled, without Vanish'), bad++);
+    await vanish.click();
+    const clicked = performance.now();
+    await page.waitForFunction(() => !document.querySelector('[data-screen-ink]'), undefined, { timeout: 5000 }).then(
+      () => log(`marks stayed after a scroll, and smudged away ${Math.round(performance.now() - clicked)} ms after Vanish was clicked`),
+      () => (log('the marks did NOT go when Vanish was clicked'), bad++)
+    );
+  }
   log(bad ? `\n${bad} PROBLEM(S)` : '\nAll marks landed on their words.');
   log(`pictures: ${withInk}, ${without}`);
   process.exitCode = bad ? 1 : 0;

@@ -124,6 +124,12 @@ export const CHAT_ROUTES: readonly ModelRoute[] = [
 ];
 
 /**
+ * Chat about the screen, when the reply may mark it: the same models, with room for the mark lines before the
+ * reply (ten marks are about 150 tokens). 1,000 is as much as Groq's free tier takes in one request.
+ */
+export const MARKING_CHAT_ROUTES: readonly ModelRoute[] = CHAT_ROUTES.map((route) => ({ ...route, maxTokens: 1000 }));
+
+/**
  * Agents plan with tool calls. Most steps are a few dozen tokens; the budget is for the step
  * that writes a whole file (a note, a web page) as a tool argument.
  */

@@ -32,8 +32,25 @@ export const FREELLMAPI_CONFIG = {
 export function planTrouble(status: number, body: string): string | null {
   if (status === 401) return 'Sign in again to keep using AskLaava.';
   if (status !== 402) return null;
+  if (body.includes('sketches_used_up')) return "Sketches use agent tasks, and this month's 17 are used. They start again on the 1st.";
   if (body.includes('tasks_used_up')) return "You've used this month's 17 free agent tasks. They start again on the 1st.";
   return "You've used this month's 17 free messages. They start again on the 1st.";
+}
+
+/**
+ * Whether the route counts by turn (one id per thing the user said, sent with its reply and its sketch, so a
+ * sketch is one agent task and its message is free: owner, 2026-11-14). The route says so on every answer
+ * (x-laava-router: 2); until one has, nothing new is sent, since an older route refuses the extra header.
+ */
+let routerCountsTurns = false;
+export const turnsCounted = () => routerCountsTurns;
+export function learnRouter(res: Response) {
+  if (Number(res.headers.get('x-laava-router') ?? 0) >= 2) routerCountsTurns = true;
+}
+
+/** A fresh id for one thing the user said (its reply and its sketch carry the same one). */
+export function newTurn(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export interface FreeLLMModel {
@@ -112,15 +129,19 @@ export class FreeLLMAPIService {
       screenFacts?: string;
       /** A fact about this one turn the model must respect. */
       turnNote?: string;
+      /** The screen's text when the screen was looked at: the model may mark the screen (see buildLaavaMessages). */
+      marksListing?: string;
       userProfile?: { name?: string; context?: string };
       /** Upper bound on the reply length (also keeps requests inside free-tier output limits). */
       maxTokens?: number;
+      /** The id of what the user said (newTurn); its sketch carries the same one. */
+      turn?: string;
       callbacks: StreamCallbacks;
       signal?: AbortSignal;
     }
   ): Promise<void> {
-    const { model, activeWindow, screenContext, screenSnapshot, screenFacts, turnNote, userProfile, maxTokens, callbacks, signal } = options;
-    const messages = buildLaavaMessages(history, { activeWindow, screenContext, screenSnapshot, screenFacts, turnNote, userProfile });
+    const { model, activeWindow, screenContext, screenSnapshot, screenFacts, turnNote, marksListing, userProfile, maxTokens, turn, callbacks, signal } = options;
+    const messages = buildLaavaMessages(history, { activeWindow, screenContext, screenSnapshot, screenFacts, turnNote, marksListing, userProfile });
     const routes: readonly ModelRoute[] = options.routes?.length ? options.routes : [{ model: model ?? FREELLMAPI_CONFIG.defaultModel, maxTokens: maxTokens ?? 1000 }];
 
     for (const [i, route] of routes.entries()) {
@@ -141,6 +162,7 @@ export class FreeLLMAPIService {
           // The reply to what the user said is the one request that counts as a message; a second model
           // tried because the first stayed silent is the same message.
           countsAsMessage: i === 0,
+          turn,
           signal: attempt.signal,
           onDelta: (delta) => {
             started = true;
@@ -179,10 +201,16 @@ export class FreeLLMAPIService {
     reasoningEffort?: 'none' | 'low';
     /** This request is the reply to a message of the user's: the route counts it against the free plan. */
     countsAsMessage?: boolean;
+    /** This request is the SlipPad's sketch for what the user said: one agent task if it draws (the route decides). */
+    sketch?: boolean;
+    /** The id of what the user said (newTurn), which ties a reply and its sketch together. */
+    turn?: string;
     signal?: AbortSignal;
     onDelta: (delta: string) => void;
   }): Promise<string> {
-    const { messages, model = FREELLMAPI_CONFIG.defaultModel, temperature, maxTokens, reasoningEffort, countsAsMessage, signal, onDelta } = request;
+    const { messages, model = FREELLMAPI_CONFIG.defaultModel, temperature, maxTokens, reasoningEffort, countsAsMessage, sketch, turn, signal, onDelta } = request;
+    // Turns and sketches go only to a route that has said it counts them (see routerCountsTurns).
+    const byTurn = routerCountsTurns && Boolean(turn);
 
     const inputTokens = estimateTokens(JSON.stringify(messages));
     const reservationMaxTokens = maxTokens ?? 1000;
@@ -203,7 +231,8 @@ export class FreeLLMAPIService {
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
           'Content-Type': 'application/json',
-          'x-laava-kind': countsAsMessage ? 'message' : 'follow',
+          'x-laava-kind': countsAsMessage ? 'message' : sketch && byTurn ? 'sketch' : 'follow',
+          ...(byTurn ? { 'x-laava-turn': turn! } : {}),
         },
         body: JSON.stringify({
           model: targetModel,
@@ -215,6 +244,7 @@ export class FreeLLMAPIService {
         }),
         signal,
       });
+      learnRouter(res);
 
       if (!res.ok || !res.body) {
         breaker.recordFailure();

@@ -4,14 +4,18 @@
  * may answer NONE). Rules, in priority order:
  *
  *   1. An explicit "don't draw / keep it in chat / text only" never sketches.
- *   2. An explicit "draw / sketch / diagram / plot / visualise / illustrate"
+ *   2. Asking for marks on the screen itself ("circle the hard words", "underline the
+ *      error", "show me where", "draw a ring round the button") is the screen's job,
+ *      not the SlipPad's (owner, 2026-11-14): no sketch, unless a sketch is asked for
+ *      as well ("underline the givens and draw the free-body diagram").
+ *   3. An explicit "draw / sketch / diagram / plot / visualise / illustrate"
  *      always sketches (the model is told not to decline).
- *   3. A short greeting or acknowledgement never sketches (and costs no request).
- *   4. Anything else: the lesson model decides.
+ *   4. A short greeting or acknowledgement never sketches (and costs no request).
+ *   5. Anything else: the lesson model decides.
  */
 
 export type SketchIntent = 'must-draw' | 'no-draw' | 'model-decides';
-export type SketchReason = 'explicit-request' | 'short-answer' | 'model-decides';
+export type SketchReason = 'explicit-request' | 'screen-marks' | 'short-answer' | 'model-decides';
 
 export interface SketchDecision {
   intent: SketchIntent;
@@ -23,6 +27,25 @@ const EXPLICIT_NO_DRAW =
 
 const EXPLICIT_DRAW =
   /\b(?:draw|sketch|diagram|plot|graph it|visuali[sz]e|illustrate|map (?:it|this|that) out)\b|\bshow me (?:a |the )?(?:diagram|picture|drawing|sketch|graph)\b/i;
+
+/**
+ * Marks asked for on the screen: marking verbs aimed at something there ("circle the hard words", "highlight
+ * line 3", "mark the errors"), "point at / out", "show me where", "on my screen", or drawing a ring, line, box
+ * or arrow round, under or at something. "Circle" as a noun ("the area of a circle") is not one.
+ */
+const SCREEN_MARKS = new RegExp(
+  [
+    String.raw`\b(?:circle|underline|highlight|mark|ring)\s+(?:the|all|every|each|any|those|these|this|that|it|them|my|which|where|important|key|main|hard|difficult|new|unknown|interesting|tricky|vocabulary|words?|lines?|phrases?|names?|dates?|numbers?|errors?|mistakes?|bugs?|typos?|parts?|givens?|values?)\b`,
+    String.raw`\bpoint (?:at|to|out)\b`,
+    String.raw`\bshow me where\b`,
+    String.raw`\bon (?:my|the|this) (?:screen|page)\b`,
+    String.raw`\bdraw (?:a |an )?(?:circle|ring|line|box|arrow)s? (?:around|round|under|on|over|at|to)\b`,
+  ].join('|'),
+  'i'
+);
+
+/** A picture asked for in the same breath as marks on the screen ("... and draw a diagram of it"). */
+const SKETCH_TOO = /\b(?:sketch|diagram|plot|graph it|visuali[sz]e|illustrate)\b|\bdraw (?:me )?(?!(?:(?:a|an|the) )?(?:circle|ring|line|box|arrows?|on|around|round|under|over)\b)[a-z]/i;
 
 const SHORT_SOCIAL =
   /^(?:hi|hello|hey|yo|thanks|thank you|thx|ty|ok|okay|cool|nice|great|bye|good (?:morning|afternoon|evening|night)|yes|no|yep|nope|got it|sure)[\s!.,?]*(?:laava|asklaava)?[\s!.,?]*$/i;
@@ -52,6 +75,7 @@ const SMALL_TALK = new RegExp(
 export function decideSketch(message: string): SketchDecision {
   const text = message.trim();
   if (EXPLICIT_NO_DRAW.test(text)) return { intent: 'no-draw', reason: 'explicit-request' };
+  if (SCREEN_MARKS.test(text)) return SKETCH_TOO.test(text) ? { intent: 'must-draw', reason: 'explicit-request' } : { intent: 'no-draw', reason: 'screen-marks' };
   if (EXPLICIT_DRAW.test(text)) return { intent: 'must-draw', reason: 'explicit-request' };
   if (SHORT_SOCIAL.test(text) || SMALL_TALK.test(text)) return { intent: 'no-draw', reason: 'short-answer' };
   return { intent: 'model-decides', reason: 'model-decides' };

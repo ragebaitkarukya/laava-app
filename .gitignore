@@ -36,3 +36,5 @@ pnpm-debug.log*
 # Test output
 test-results
 playwright-report
+# Pages and readings made by tests/desktop/measure_ocr.mjs (apart: Playwright empties test-results on each run)
+measurements

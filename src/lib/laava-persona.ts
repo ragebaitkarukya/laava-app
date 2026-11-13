@@ -5,6 +5,8 @@
  * an autonomous, screen-aware digital companion.
  */
 
+import { marksGuide } from './screen-marks/prompt';
+
 export const LAAVA_SYSTEM_PROMPT = `
 You are Laava — an autonomous, screen-aware pixel companion who lives directly on the user's screen.
 You watch their creative canvas, codebases, 3D scenes, design environments, and workflows in real time.
@@ -211,6 +213,8 @@ export function buildLaavaMessages(
     screenFacts?: string;
     /** Something true about this one turn that the model must respect (see NO_ACTION_NOTE). */
     turnNote?: string;
+    /** The screen's text, line by line, when the screen was looked at: the model may then mark the screen (screen-marks/prompt.ts). */
+    marksListing?: string;
     userProfile?: { name?: string; context?: string };
   }
 ): ChatMessage[] {
@@ -243,6 +247,10 @@ export function buildLaavaMessages(
 
   if (contextMetadata?.turnNote) {
     systemContent += `\n\n[This turn]\n${contextMetadata.turnNote}`;
+  }
+
+  if (contextMetadata?.marksListing !== undefined) {
+    systemContent += `\n\n${marksGuide(contextMetadata.marksListing)}`;
   }
 
   const formattedHistory: ChatMessage[] = history.map((item, idx) => {

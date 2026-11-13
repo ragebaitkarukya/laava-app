@@ -12,6 +12,7 @@ import { SlipPadEventStream, type StreamIssue } from './drawing-engine/event-str
 import type { SlipPadEvent } from './drawing-engine/protocol';
 import type { SketchIntent } from './presentation-policy';
 import { DiagramStream } from './diagram/stream';
+import { MARKED_ON_SCREEN } from './screen-marks/marks';
 
 export const LESSON_SYSTEM_PROMPT = `You are AskLaava's visual explainer. While AskLaava answers in chat, you draw one clear picture on a card that teaches the idea. You describe WHAT to draw; the app does all layout, sizing and spacing.
 
@@ -20,6 +21,8 @@ Draw when a picture teaches something words alone would not: how a thing is buil
 A latest message that is only a topic name (\"Lens formula\", \"Glucose vs fructose\") is a follow-up to the conversation: draw that topic.
 
 A message about something on the user's screen comes with "On their screen" (what AskLaava saw there and answered; you cannot see the screen yourself). Treat what is on the screen as the question being asked: a problem or exercise (maths, physics, chemistry, a circuit, a graph) is drawn as its worked solution, and a thing, process or concept is drawn as its diagram. "How do I solve this", "explain this" and "what is this" about the screen are never advice or small talk.
+
+AskLaava can also draw right on the user's screen: it rings, underlines, highlights and points at what is already there. "Marked on their screen" says what it marked. When finding, marking or pointing out things on the screen is the whole answer (the hard words on a page, where a button is, which line has the error), answer NONE: the marks have shown it. Draw only what the screen does not already show: the worked solution of a question whose givens were marked, or a diagram that explains what was marked.
 
 Output exactly NONE (nothing else) when there is nothing to picture: greetings, thanks, small talk, questions about AskLaava or you (who are you, how are you, what can you do), opinions and advice, a fact or definition that fits in one sentence, yes/no questions, requests to write, rewrite, translate or fix text or code. Never draw a picture of AskLaava, of a feeling, or of the conversation itself. If unsure whether a picture would help, answer NONE.
 
@@ -228,6 +231,8 @@ export async function streamLesson(
      * look at it, answered. Without it "what is this?" or "solve this" carries nothing to draw.
      */
     seen?: string;
+    /** The id of what the user said (newTurn in freellmapi.ts): the sketch is counted with it. */
+    turn?: string;
     /**
      * Called once, the moment it is certain there will be a drawing: the model's first whole line is part of one
      * (not NONE). Seconds can pass before its first stroke, while the model writes the rest; this lets the user
@@ -301,6 +306,9 @@ export async function streamLesson(
         try {
           await complete({
             model,
+            // A sketch that draws is one agent task (the route decides, from this answer), tied to what was asked.
+            sketch: true,
+            turn: options.turn,
             temperature: 0.2,
             maxTokens: route.maxTokens,
             reasoningEffort: route.reasoningEffort,
@@ -401,8 +409,18 @@ export function drawingCutShort(text: string): boolean {
 const MUST_DRAW_NOTE = '\n\n(The user explicitly asked for a drawing. Draw it; do not answer NONE.)';
 
 /** A question about the screen: what was on it (as AskLaava answered), for the rule in the prompt about "On their screen". */
-export const screenNote = (answer: string) =>
-  `\n\nOn their screen (AskLaava looked and answered):\n---\n${answer.slice(0, 2500)}\n---\nDraw the picture that teaches this. Answer NONE only if all there is to it is a name, a one-sentence fact, a translation, or text or code.`;
+export const screenNote = (seen: string) => {
+  // The chat adds what it marked on the screen after its answer (MarkSession.summary).
+  const at = seen.indexOf(MARKED_ON_SCREEN);
+  const answer = at < 0 ? seen : seen.slice(0, at).trim();
+  const marked = at < 0 ? '' : seen.slice(at + MARKED_ON_SCREEN.length).trim();
+  return (
+    `\n\nOn their screen (AskLaava looked and answered):\n---\n${answer.slice(0, 2500)}\n---\n` +
+    (marked
+      ? `Marked on their screen by AskLaava: ${marked.slice(0, 800)}\nAnswer NONE when those marks are the answer. Draw only what the screen does not already show (a worked solution, a diagram that explains it).`
+      : 'Draw the picture that teaches this. Answer NONE only if all there is to it is a name, a one-sentence fact, a translation, or text or code.')
+  );
+};
 
 function lessonMessages(history: readonly LessonTurn[], mustDraw: boolean, seen?: string) {
   const recent = history.slice(-CONTEXT_TURNS);

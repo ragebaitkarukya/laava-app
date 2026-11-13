@@ -6,18 +6,20 @@ import { CrashGuard } from './components/ui/CrashGuard';
 
 /**
  * `onboarding` is the first minutes on a computer (sign in, hello, the spoken introduction); `mascot` is
- * AskLaava itself; `agents` is a page for looking at the agents' drawings (browser preview only; see AgentsPreview).
+ * AskLaava itself; `agents` is a page for looking at the agents' drawings, and `marks` one for marks drawn on the screen
+ * (browser preview only; see AgentsPreview and MarksPreview).
  */
-type AppPhase = 'onboarding' | 'mascot' | 'agents';
+type AppPhase = 'onboarding' | 'mascot' | 'agents' | 'marks';
 
 const AgentsPreview = lazy(() => import('./components/agents/AgentsPreview'));
+const MarksPreview = lazy(() => import('./components/desktop/MarksPreview'));
 /** Set once the introduction has been heard (or skipped) on this computer. */
 export const ONBOARDED_KEY = 'laava.onboarded';
 
 function firstPhase(): AppPhase {
   try {
     const forced = new URLSearchParams(window.location.search).get('phase');
-    if (forced === 'onboarding' || forced === 'mascot' || forced === 'agents') return forced;
+    if (forced === 'onboarding' || forced === 'mascot' || forced === 'agents' || forced === 'marks') return forced;
     if (localStorage.getItem(ONBOARDED_KEY) === 'true') return 'mascot';
   } catch {
     // unreadable storage: onboarding is shown again, which does no harm
@@ -55,6 +57,12 @@ export function App() {
             <AgentsPreview />
           </Suspense>
         </div>
+      )}
+
+      {phase === 'marks' && (
+        <Suspense fallback={null}>
+          <MarksPreview />
+        </Suspense>
       )}
 
       {phase === 'mascot' && (

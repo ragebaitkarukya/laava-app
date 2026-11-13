@@ -16,7 +16,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FREELLMAPI_CONFIG } from '../../lib/freellmapi';
+import { FREELLMAPI_CONFIG, learnRouter } from '../../lib/freellmapi';
 import { supabase } from '../../lib/supabase';
 
 const CACHE = 'laava.usage';
@@ -45,6 +45,7 @@ async function fetchUsage(): Promise<Usage | null> {
   if (!FREELLMAPI_CONFIG.apiKey) return null; // nobody is signed in
   try {
     const res = await fetch(`${FREELLMAPI_CONFIG.baseUrl}/usage`, { headers: { Authorization: `Bearer ${FREELLMAPI_CONFIG.apiKey}` } });
+    learnRouter(res);
     return res.ok ? ((await res.json()) as Usage) : null;
   } catch {
     return null;
@@ -136,7 +137,7 @@ export const UsageRing: React.FC = () => {
               <>
                 <Meter label="Messages" used={usage.messages.used} limit={usage.messages.limit} />
                 <div className="my-3 h-px bg-[var(--laava-border)]" />
-                <Meter label="Agent tasks" used={usage.tasks.used} limit={usage.tasks.limit} />
+                <Meter label="Tasks and sketches" used={usage.tasks.used} limit={usage.tasks.limit} />
                 <p className="mt-3 text-[11.5px] text-[var(--laava-muted)]">Starts again in {untilReset(usage.resetsAt)}</p>
               </>
             ) : (

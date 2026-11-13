@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { AlertCircle, History, Plus, X } from 'lucide-react';
-import { brainService } from '../../lib/freellmapi';
-import { CHAT_ROUTES } from '../../lib/model-routes';
+import { brainService, newTurn } from '../../lib/freellmapi';
+import { CHAT_ROUTES, MARKING_CHAT_ROUTES } from '../../lib/model-routes';
+import type { Look } from '../../lib/screen-marks/look';
+import { MarkSession, type PointAt } from '../../lib/screen-marks/session';
+import { withoutMarks } from '../../lib/screen-marks/marks';
 import { isDesktopShell, readScreenFacts } from '../../lib/desktop-shell';
 import { asksAboutScreen, describeScreen } from '../../lib/screen-facts';
 import { claimsAction, NO_ACTION_NOTE, NOTHING_DONE } from '../../lib/agents/action-claims';
@@ -44,9 +47,16 @@ interface LaavaCompanionChatProps {
   userProfile?: { name?: string; context?: string };
   /** A picture of the screen, or of the part of it the user marked. */
   onCaptureScreen?: (area: Area | null) => Promise<string | null>;
+  /**
+   * A look at the screen that also reads its words (desktop only): with it, the reply may mark the screen.
+   * Null when the screen could not be read; the picture from onCaptureScreen is then used as before.
+   */
+  onLookAtScreen?: (area: Area | null) => Promise<Look | null>;
+  /** Finds things without words in the look's picture, for marks that describe them. */
+  onPointAt?: (look: Look) => PointAt;
   /** Called with the conversation (ending in the new user message) each time the user sends. */
   /** A sketch may be wanted for the latest message. `seen`: for a question about the screen, the answer given (what was on it). */
-  onUserMessage?: (history: { role: 'user' | 'assistant'; content: string }[], seen?: string) => void;
+  onUserMessage?: (history: { role: 'user' | 'assistant'; content: string }[], seen?: string, turn?: string) => void;
   onConversationModeChange?: (mode: ConversationMode) => void;
   /** Rendered after the conversation: status of a background job (the sketch). */
   jobCard?: React.ReactNode;
@@ -59,6 +69,14 @@ interface LaavaCompanionChatProps {
 }
 
 const CHAT_MAX_TOKENS = 500;
+/** A reply that may mark the screen has its mark lines to write before it. */
+const MARKING_MAX_TOKENS = 1000;
+
+/** The reply as shown in the chat: its mark lines taken out (and the last of them handed to the pen). */
+function finishMarks(whole: string, marks: MarkSession): string {
+  marks.end();
+  return withoutMarks(whole);
+}
 
 /** Within this many px of the bottom counts as "following the conversation". */
 const STICK_THRESHOLD = 48;
@@ -74,6 +92,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   companionName = 'AskLaava',
   userProfile,
   onCaptureScreen,
+  onLookAtScreen,
+  onPointAt,
   onUserMessage,
   onConversationModeChange,
   jobCard,
@@ -161,6 +181,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
+    // One id for what the user said: its reply and its sketch are counted together (a sketch makes it a task).
+    const turn = newTurn();
     // An agent's entry reaches the models as a note of what it was asked and what came of it.
     const historyPayload = newHistory.map((m) =>
       'agentJobId' in m
@@ -201,10 +223,23 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
     // The sketch request runs alongside this reply. For a question about the screen it waits for the reply instead:
     // the drawing model never sees the screen, so the answer is what tells it what was there.
-    if (!isVisualQuery) onUserMessage?.(historyPayload);
+    if (!isVisualQuery) onUserMessage?.(historyPayload, undefined, turn);
 
     let ambientScreen: string | undefined;
-    if (onCaptureScreen && isVisualQuery) {
+    // On the desktop the look also reads every word on the screen with its box, so the reply can mark the screen.
+    let marks: MarkSession | null = null;
+    if (onLookAtScreen && isVisualQuery) {
+      try {
+        const look = await onLookAtScreen(marked);
+        if (look) {
+          ambientScreen = look.image;
+          marks = new MarkSession(look, onPointAt?.(look) ?? null);
+        }
+      } catch (err) {
+        console.warn('Looking at the screen failed:', err);
+      }
+    }
+    if (!ambientScreen && onCaptureScreen && isVisualQuery) {
       try {
         ambientScreen = (await onCaptureScreen(marked)) ?? undefined;
       } catch (err) {
@@ -217,8 +252,10 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     if (abortController.signal.aborted) return;
 
     await brainService.streamChat(historyPayload, {
-      routes: CHAT_ROUTES,
-      maxTokens: CHAT_MAX_TOKENS,
+      turn,
+      routes: marks ? MARKING_CHAT_ROUTES : CHAT_ROUTES,
+      maxTokens: marks ? MARKING_MAX_TOKENS : CHAT_MAX_TOKENS,
+      marksListing: marks?.listing,
       userProfile,
       // Stand-in screen description for the browser preview only; on the desktop the real screenshot speaks for itself.
       activeWindow: isVisualQuery && !isDesktopShell ? 'Visual Studio Code / Active Workspace' : undefined,
@@ -228,7 +265,10 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       turnNote: [held ? NO_ACTION_NOTE : '', marked && ambientScreen ? FOCUS_NOTE : ''].filter(Boolean).join(' ') || undefined,
       signal: abortController.signal,
       callbacks: {
-        onToken: (delta) => {
+        onToken: (piece) => {
+          // Mark lines are drawn on the screen, never shown in the chat.
+          const delta = marks ? marks.push(piece) : piece;
+          if (!delta) return;
           if (!held) {
             streamedTextRef.current += delta;
             setStreamingDelta(streamedTextRef.current);
@@ -248,12 +288,14 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             setStreamingDelta(checked);
           }
         },
-        onComplete: (fullText) => {
+        onComplete: (whole) => {
+          const fullText = marks ? finishMarks(whole, marks) : whole;
           setIsStreaming(false);
           setStreamingDelta('');
           streamedTextRef.current = '';
           setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: shown(fullText), timestamp: Date.now() }]);
-          if (isVisualQuery && fullText.trim()) onUserMessage?.(historyPayload, shown(fullText));
+          // The sketch model hears what was said and what was marked on the screen, so it draws only what the marks do not show.
+          if (isVisualQuery && fullText.trim()) onUserMessage?.(historyPayload, [shown(fullText), marks?.summary() ?? ''].filter(Boolean).join('\n\n'), turn);
         },
         onError: (err) => {
           setIsStreaming(false);

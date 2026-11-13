@@ -26,7 +26,7 @@ test('the ring in the bar shows what is left this month, and when it starts agai
   await expect(card).toContainText('17 / 17 this month');
   await expect(card).toContainText('Starts again in 3d 5h');
   // What is used up is shown in red as well as said in numbers.
-  await expect(card.getByRole('progressbar', { name: 'Agent tasks' })).toHaveAttribute('data-spent', 'true');
+  await expect(card.getByRole('progressbar', { name: 'Tasks and sketches' })).toHaveAttribute('data-spent', 'true');
   await expect(card.getByRole('progressbar', { name: 'Messages' })).toHaveAttribute('data-spent', 'false');
   // It hangs under the ring, below the island's bar, and goes when the pointer leaves the ring.
   const [ringBox, cardBox] = [(await ring.boundingBox())!, (await card.boundingBox())!];

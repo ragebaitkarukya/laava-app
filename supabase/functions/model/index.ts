@@ -10,7 +10,8 @@
  *      refused, rate-limited or down,
  *   4. hands the answer back as it arrives.
  *
- *   POST /model/chat/completions      header x-laava-kind: message | follow
+ *   POST /model/chat/completions      header x-laava-kind: message | sketch | follow,
+ *                                     x-laava-turn: one id per thing the user said
  *   POST /model/audio/transcriptions  (dictation; follow work)
  *   GET  /model/usage                 what is used and what is left
  *
@@ -18,11 +19,18 @@
  * that the step in which an agent starts acting (its first tool call) is one
  * task: that is decided here, from the model's own answer, not by the app.
  *
+ * A SlipPad sketch is one task too, and then the message it answered costs
+ * nothing (owner, 2026-11-14); a sketch model that answers NONE costs no task.
+ * That is also read from the model's answer here (sketch.ts). Every answer
+ * carries x-laava-router: 2, which is how the app knows it may send turns and
+ * sketches (an older router would refuse the header).
+ *
  * Keys are the function's secrets (GEMINI_KEYS, GROQ_KEYS, OPENROUTER_KEYS,
  * OLLAMA_KEYS, comma-separated). Nothing of a request is stored or logged.
  */
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { peekSketch } from './sketch.ts';
 
 const FREE = { messages: 17, tasks: 17 };
 
@@ -60,9 +68,11 @@ function routesFor(model: string): [string, string][] {
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type, x-laava-kind, apikey, x-client-info',
+  'Access-Control-Allow-Headers': 'authorization, content-type, x-laava-kind, x-laava-turn, apikey, x-client-info',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'x-laava-messages-left, x-laava-tasks-left',
+  'Access-Control-Expose-Headers': 'x-laava-messages-left, x-laava-tasks-left, x-laava-router',
+  // What this router understands (see the top): the app sends turns and sketches only to one that says 2 or more.
+  'x-laava-router': '2',
 };
 const json = (status: number, body: unknown, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, ...extra, 'Content-Type': 'application/json' } });
@@ -77,8 +87,8 @@ interface Meter {
   /** What /usage answers with: what is used of each, out of how many, and when the month starts again. */
   usage: { messages: { used: number; limit: number }; tasks: { used: number; limit: number }; resetsAt: string };
 }
-async function meter(user: string, kind: 'message' | 'task' | 'follow' | 'peek'): Promise<Meter> {
-  const { data, error } = await admin.rpc('meter', { p_user: user, p_kind: kind });
+async function meter(user: string, kind: 'message' | 'task' | 'sketch' | 'follow' | 'peek', turn: string | null = null): Promise<Meter> {
+  const { data, error } = await admin.rpc('meter', turn ? { p_user: user, p_kind: kind, p_turn: turn } : { p_user: user, p_kind: kind });
   if (error || !data?.[0]) throw new Error(`meter: ${error?.message ?? 'no row'}`);
   const row = data[0] as { allowed: boolean; used_messages: number; used_tasks: number; resets_at: string };
   const usage = { messages: { used: row.used_messages, limit: FREE.messages }, tasks: { used: row.used_tasks, limit: FREE.tasks }, resetsAt: row.resets_at };
@@ -294,8 +304,13 @@ Deno.serve(async (req) => {
     if (req.method === 'POST' && path === '/chat/completions') {
       const body = (await req.json()) as { model?: string; tools?: unknown; stream?: boolean; messages?: { role: string }[] };
       const agentStep = Array.isArray(body.tools) && body.tools.length > 0;
-      const kind = !agentStep && req.headers.get('x-laava-kind') === 'message' ? 'message' : 'follow';
-      const spent = await meter(user, kind);
+      const asked = req.headers.get('x-laava-kind');
+      const turnHeader = req.headers.get('x-laava-turn') ?? '';
+      const turn = /^[A-Za-z0-9-]{8,64}$/.test(turnHeader) ? turnHeader : null;
+      const kind = !agentStep && asked === 'message' ? 'message' : 'follow';
+      // A sketch is follow work until its model's answer shows it is drawing (below).
+      const sketch = !agentStep && asked === 'sketch';
+      const spent = await meter(user, kind, kind === 'message' ? turn : null);
       if (!spent.allowed) return refuse(402, kind === 'message' ? 'messages_used_up' : 'plan_used_up', kind === 'message' ? 'All 17 free messages of this month are used.' : 'The free plan is used up.', spent.left);
 
       const res = await upstream(String(body.model ?? 'auto'), '/chat/completions', (providerModel, key) => ({
@@ -304,6 +319,18 @@ Deno.serve(async (req) => {
         body: JSON.stringify({ ...body, model: providerModel }),
       }), body.stream ? HEDGE_MS.stream : HEDGE_MS.whole);
       const headers = { ...CORS, ...spent.left, 'Content-Type': res.headers.get('Content-Type') ?? 'application/json' };
+
+      // A sketch that is drawing is one task (and its turn's message is given back); one that answers NONE is free.
+      if (sketch && res.ok && res.body) {
+        const { draws, body: stream } = await peekSketch(res.body);
+        if (!draws) return new Response(stream, { status: res.status, headers });
+        const task = await meter(user, 'sketch', turn);
+        if (!task.allowed) {
+          await stream.cancel().catch(() => {});
+          return refuse(402, 'sketches_used_up', 'Sketches use agent tasks, and all 17 of this month are used.', task.left);
+        }
+        return new Response(stream, { status: res.status, headers: { ...headers, ...task.left } });
+      }
 
       // An agent's step that starts acting (tool calls, and no tool has answered yet in this conversation) is one task.
       const startsActing = agentStep && !body.stream && res.ok && !(body.messages ?? []).some((m) => m.role === 'tool');

@@ -60,4 +60,28 @@ describe('decideSketch', () => {
   ])('everything else is left to the lesson model: %s', (msg) => {
     expect(decideSketch(msg)).toEqual({ intent: 'model-decides', reason: 'model-decides' });
   });
+
+  it.each([
+    'Mark the vocabulary and interesting words on this page',
+    'circle the hard words',
+    'underline the error',
+    'highlight the key dates in this paragraph',
+    'can you point out the typos?',
+    'show me where the export button is',
+    'draw a circle around the save button',
+    'draw an arrow to the settings',
+  ])('marks asked for on the screen are the screen\'s job, not the SlipPad\'s: %s', (msg) => {
+    expect(decideSketch(msg)).toEqual({ intent: 'no-draw', reason: 'screen-marks' });
+  });
+
+  it.each(['underline the given values and draw the free-body diagram', 'circle the forces on my screen and sketch the motion'])(
+    'marks and a sketch asked for together get both: %s',
+    (msg) => {
+      expect(decideSketch(msg)).toEqual({ intent: 'must-draw', reason: 'explicit-request' });
+    }
+  );
+
+  it.each(['what is the area of a circle?', 'draw a circle and its tangent', 'draw the unit circle'])('"circle" as a thing to draw is still a sketch: %s', (msg) => {
+    expect(decideSketch(msg).reason).not.toBe('screen-marks');
+  });
 });

@@ -37,12 +37,19 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 tauri-plugin-autostart = "2"
 
-# Other apps' windows, what is playing, and Spotify's Play button (desktop.rs, media.rs).
+[dev-dependencies]
+# examples/ocr_probe.rs reads saved screenshots (PNG) to measure the text reader.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+
+# Other apps' windows, what is playing, and Spotify's Play button (desktop.rs, media.rs); the words on the
+# screen and where each one is (screen_text.rs).
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
   "Foundation",
   "Foundation_Collections",
+  "Graphics_Imaging",
   "Media_Control",
+  "Media_Ocr",
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
   "Win32_System_Com",
@@ -52,4 +59,5 @@ windows = { version = "0.62", features = [
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
+  "Storage_Streams",
 ] }

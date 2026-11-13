@@ -30,6 +30,12 @@ import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surfa
 import { playSound, tapOnPress } from '../../lib/sounds';
 import type { Area } from '../../lib/focus-area';
 import { FocusArea } from './FocusArea';
+import { ScreenInk } from './ScreenInk';
+import { screenInk } from '../../lib/screen-marks/ink';
+import { lookAtScreen, type Look } from '../../lib/screen-marks/look';
+import { pointAt } from '../../lib/screen-marks/ground';
+import { onScreenMoved, stopWatching, watchMarks } from '../../lib/screen-marks/watch';
+import type { InkMark } from '../../lib/screen-marks/place';
 import { Tour, TourAskNotice } from '../tour/Tour';
 import { gmailDraftUrl } from '../tour/tour-script';
 import { keepUpToDate, useUpdateState } from '../../lib/updates';
@@ -135,6 +141,38 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   // On the desktop this is a real screenshot, taken when the question is asked; in the browser preview, the stand-in image.
   // With a part of the screen marked, only that part is captured.
   const handleCaptureScreen = useCallback(async (area: Area | null = null) => (isDesktopShell ? captureScreen(area) : screenSnapshotRef.current), []);
+  // On the desktop a question about the screen also reads every word on it, so the answer can mark the screen.
+  const handleLookAtScreen = useCallback((area: Area | null) => lookAtScreen(area), []);
+  const handlePointAt = useCallback((look: Look) => (things: readonly string[]) => pointAt(look.image, things, look.shown), []);
+
+  // Marks stay on the screen until it moves under them or Esc is pressed. They are compared with the look they
+  // were made from as each one arrives; when AskLaava shows in captures (its marks are then in every shot), with
+  // the screen as it is once they are drawn.
+  const showInCapturesRef = useRef(settings.showInCaptures);
+  showInCapturesRef.current = settings.showInCaptures;
+  useEffect(() => {
+    const offMoved = onScreenMoved(() => screenInk.clear());
+    let watched = 0;
+    const offInk = screenInk.subscribe(() => {
+      const { marks, fading } = screenInk.getSnapshot();
+      if (fading || !marks.length) {
+        if (watched) stopWatching();
+        watched = 0;
+        return;
+      }
+      if (showInCapturesRef.current || marks.length === watched) return;
+      watched = marks.length;
+      watchMarks(marks, true);
+    });
+    return () => {
+      offMoved();
+      offInk();
+      stopWatching();
+    };
+  }, []);
+  const handleInkDrawn = useCallback((_sheet: number, marks: readonly InkMark[]) => {
+    if (showInCapturesRef.current) watchMarks(marks, false);
+  }, []);
 
   // Live lesson: lesson updates re-render only the card and the job status;
   // this host listens just to open the card when a new lesson starts drawing.
@@ -219,7 +257,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
     },
     [openPanel]
   );
-  const startLesson = useCallback((history: Parameters<LessonController['start']>[0], seen?: string) => lesson.start(history, seen), [lesson]);
+  const startLesson = useCallback((history: Parameters<LessonController['start']>[0], seen?: string, turn?: string) => lesson.start(history, seen, undefined, turn), [lesson]);
 
   // Alt + Space (and marking a part of the screen with Alt) start listening right there on the island: no chat
   // opens until something has been said. What was said is then asked, and the chat opens on the answer.
@@ -324,6 +362,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         />
       )}
 
+      {/* Marks drawn right on the screen, under AskLaava's own surfaces. */}
+      <ScreenInk onDrawn={handleInkDrawn} />
+
       <div ref={slipPadRef}>
         {Array.from({ length: cardCount }, (_, i) => (
           <div key={i} data-card-index={i}>
@@ -401,6 +442,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
             companionName={companionName}
             userProfile={{ name: settings.userName || 'GC', context: settings.userContext }}
             onCaptureScreen={handleCaptureScreen}
+            onLookAtScreen={handleLookAtScreen}
+            onPointAt={handlePointAt}
             onUserMessage={startLesson}
             onConversationModeChange={setConversation}
             focusRequest={focusRequest}

@@ -18,6 +18,7 @@ import type { SlipPadEvent } from '../../lib/drawing-engine/protocol.ts';
 import { SceneAssembler, EMPTY_SCENE, type AssembledScene, type CommittedGroup } from '../../lib/drawing-engine/scene-assembler.ts';
 import { PlaybackScheduler } from '../../lib/drawing-engine/playback-scheduler.ts';
 import { SceneGroupLayer } from './SlipPadShapes.tsx';
+import { drawAt, prepareGroup, type DrawItem as PenItem } from './penPlayback.ts';
 
 export interface OpTimingMeasurement {
   id: string;
@@ -40,32 +41,7 @@ export interface SlipPadCanvas2DProps {
   onChip?: (topic: string) => void;
 }
 
-interface DrawItemBase {
-  id: string;
-  type: string;
-  group: CommittedGroup;
-  durationMs: number;
-  startedAt?: number;
-}
-
-interface StrokeItem extends DrawItemBase {
-  kind: 'stroke';
-  el: SVGGeometryElement;
-  length: number;
-  /** Patterned strokes (leader lines) reveal by opacity, keeping their dash pattern. */
-  dashed: boolean;
-  fill: SVGElement | null;
-}
-
-interface TextItem extends DrawItemBase {
-  kind: 'text';
-  el: SVGTextElement;
-  fullText: string;
-  /** Measured when the item starts drawing, so the webfont has had time to load. */
-  box?: { x: number; y: number; width: number; height: number };
-}
-
-type DrawItem = StrokeItem | TextItem;
+type DrawItem = PenItem<CommittedGroup>;
 
 /** SVG user units → pen-container pixels, captured when a group is queued. */
 interface PenTransform {
@@ -73,87 +49,6 @@ interface PenTransform {
   d: number;
   e: number;
   f: number;
-}
-
-/**
- * How long a pen takes to draw a stroke: a short pen-down plus its length at
- * about 700 px/s, so a ribosome dot takes ~0.1 s and a cell outline under a
- * second (it used to be a fixed 380 ms per circle and at least 400 ms per line).
- */
-function strokeDurationMs(length: number): number {
-  return Math.max(70, Math.min(900, 60 + length * SLIPPAD_CONFIG.timing.penMsPerPx));
-}
-
-/** Measures, hides, and returns the animatable nodes of one group, in document order. */
-function prepareGroup(layer: SVGGElement, group: CommittedGroup): DrawItem[] {
-  const items: DrawItem[] = [];
-  layer.querySelectorAll<SVGGeometryElement | SVGTextElement>('.anim-stroke, .anim-text').forEach((el, i) => {
-    const id = el.id || `${group.id}#${i}`;
-    if (el instanceof SVGTextElement) {
-      const fullText = el.textContent ?? '';
-      el.style.opacity = '0';
-      items.push({
-        kind: 'text',
-        id,
-        type: el.classList.contains('text-h1') ? 'title' : 'text',
-        group,
-        el,
-        fullText,
-        durationMs: Math.max(1, fullText.length) * SLIPPAD_CONFIG.timing.textMsPerChar,
-      });
-      return;
-    }
-    let length = 100;
-    try {
-      length = el.getTotalLength();
-    } catch {
-      // Unrenderable geometry keeps the nominal length.
-    }
-    const dashed = el.hasAttribute('stroke-dasharray');
-    if (!dashed) {
-      el.style.strokeDasharray = `${length}`;
-      el.style.strokeDashoffset = `${length}`;
-    }
-    el.style.opacity = '0';
-    const prev = el.previousElementSibling;
-    const tag = el.tagName.toLowerCase();
-    items.push({
-      kind: 'stroke',
-      id,
-      type: tag === 'ellipse' || tag === 'circle' ? 'circle' : tag,
-      group,
-      el,
-      length,
-      dashed,
-      fill: prev instanceof SVGElement && prev.classList.contains('anim-fill') ? prev : null,
-      durationMs: strokeDurationMs(length),
-    });
-  });
-  return items;
-}
-
-/** Draws `item` at `progress` (0..1) and returns the pen tip in SVG user units. */
-function drawAt(item: DrawItem, progress: number): { x: number; y: number } | null {
-  item.el.style.opacity = '1';
-  if (item.kind === 'text') {
-    if (!item.box) {
-      const b = item.el.getBBox(); // full text is still in place on the first frame
-      item.box = { x: b.x, y: b.y, width: b.width, height: b.height };
-    }
-    const chars = Math.floor(progress * item.fullText.length);
-    item.el.textContent = progress >= 1 ? item.fullText : item.fullText.slice(0, Math.max(1, chars));
-    if (item.box.width <= 0) return null;
-    return { x: item.box.x + item.box.width * (chars / Math.max(1, item.fullText.length)), y: item.box.y + item.box.height };
-  }
-
-  if (item.dashed) item.el.style.opacity = `${progress}`;
-  else item.el.style.strokeDashoffset = `${item.length * (1 - progress)}`;
-  if (item.fill && progress > 0.8) item.fill.style.opacity = `${(progress - 0.8) / 0.2}`;
-  try {
-    return item.el.getPointAtLength(item.length * progress);
-  } catch {
-    return null;
-  }
 }
 
 /** The event log being folded: which log it is (by its first event) and how far it has been read. */
@@ -362,7 +257,7 @@ export const SlipPadCanvas2D: React.FC<SlipPadCanvas2DProps> = ({
       const layer = layers.children[i];
       if (!(layer instanceof SVGGElement)) return;
       queuedGroupsRef.current.add(group);
-      scheduler.enqueue(prepareGroup(layer, group), now);
+      scheduler.enqueue(prepareGroup(layer, group, group.id), now);
     });
     ensureLoop();
   }, [scene, ensureLoop]);

@@ -71,14 +71,18 @@ export class LessonController {
 
   private lastHistory: readonly LessonTurn[] | null = null;
   private lastSeen: string | undefined;
+  private lastTurn: string | undefined;
 
   /**
    * Starts a sketch for the latest message, unless the presentation policy
    * says this message gets none (then nothing changes, and a sketch already
    * in progress keeps going).
    */
-  /** `replay`: the drawing's lines already written (the introduction's heart): drawn exactly as a model's would be, with no model asked. */
-  start(history: readonly LessonTurn[], seen?: string, replay?: readonly string[]): void {
+  /**
+   * `replay`: the drawing's lines already written (the introduction's heart): drawn exactly as a model's would be, with no model asked.
+   * `turn`: the id of what the user said, with which the sketch is counted (one agent task when it draws).
+   */
+  start(history: readonly LessonTurn[], seen?: string, replay?: readonly string[], turn?: string): void {
     const question = history[history.length - 1]?.content ?? '';
     const { intent } = decideSketch(question);
     if (intent === 'no-draw') return;
@@ -86,6 +90,7 @@ export class LessonController {
     this.cancel();
     this.lastHistory = history;
     this.lastSeen = seen;
+    this.lastTurn = turn;
     const controller = new AbortController();
     this.abort = controller;
     const id = this.snapshot.id + 1;
@@ -98,6 +103,7 @@ export class LessonController {
       signal: controller.signal,
       intent,
       seen,
+      turn,
       ...(replay ? { complete: replayLines(replay) } : {}),
       onCommitted: (title) => {
         if (current() && this.snapshot.status === 'running') this.update({ status: 'sketching', ...(title ? { title } : {}) });
@@ -131,7 +137,8 @@ export class LessonController {
 
   /** Runs the last sketch request again (a new lesson id; nothing from the old attempt is reused). */
   retry(): void {
-    if (this.lastHistory) this.start(this.lastHistory, this.lastSeen);
+    // The same turn: a sketch tried again is not counted twice.
+    if (this.lastHistory) this.start(this.lastHistory, this.lastSeen, undefined, this.lastTurn);
   }
 
   /** Stops the running lesson; whatever was already drawn stays on the card. */

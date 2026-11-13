@@ -17,6 +17,7 @@ import { playSound, tapOnPress } from '../../lib/sounds';
 import privacy from '../../../docs/privacy-policy.md?raw';
 import terms from '../../../docs/terms-of-service.md?raw';
 import { INTRO_AUDIO, INTRO_LENGTH, INTRO_LINES, lineAt } from './intro';
+import { IntroDemo, sceneAt } from './IntroDemo';
 
 type Step = 'welcome' | 'hello' | 'home' | 'intro' | 'leaving';
 
@@ -195,9 +196,16 @@ function Intro({ onDone }: { onDone: () => void }) {
   }, []);
 
   const index = lineAt(now);
+  const scene = sceneAt(index);
   return (
     <>
-      <Mark speaking small />
+      {scene === 'mark' || scene === 'end' ? (
+        <div className="laava-onboard-demo-mark">
+          <Mark speaking />
+        </div>
+      ) : (
+        <IntroDemo scene={scene} />
+      )}
       <p key={index} className="laava-onboard-line" aria-live="polite">
         {INTRO_LINES[index].text}
       </p>

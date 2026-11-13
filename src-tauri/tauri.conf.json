@@ -34,6 +34,14 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "installer/sidebar.bmp",
+        "headerImage": "installer/header.bmp",
+        "installMode": "currentUser"
+      }
+    },
     "resources": ["resources/agent-desktop.exe", "resources/agent-desktop-NOTICE.txt", "resources/agent-desktop-LICENSE.txt"],
     "icon": [
       "icons/32x32.png",

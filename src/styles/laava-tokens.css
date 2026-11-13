@@ -1235,3 +1235,187 @@
   font-size: 10px;
   font-weight: 700;
 }
+
+/*
+ * The intro's demos (components/onboarding/IntroDemo.tsx): a stage above the
+ * subtitle where each line is acted out. Each scene comes up as the one before
+ * goes, and loops while it is spoken.
+ */
+.laava-onboard[data-step='intro'] {
+  height: 424px;
+}
+.laava-onboard-demo-mark {
+  display: grid;
+  place-items: center;
+  height: 300px;
+}
+.demo {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 300px;
+  transition:
+    opacity 420ms var(--laava-ease-out),
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@starting-style {
+  .demo {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+.demo-screen {
+  position: relative;
+  width: 440px;
+  height: 260px;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 20% 110%, rgb(201 228 222 / 22%), transparent 55%),
+    radial-gradient(circle at 90% 0%, rgb(242 198 222 / 18%), transparent 50%),
+    #161618;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+  overflow: hidden;
+}
+.demo-island {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 70px;
+  height: 9px;
+  margin-left: -35px;
+  border-radius: 0 0 6px 6px;
+  background: #000;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 14%);
+}
+.demo[data-scene='top'] .demo-island {
+  animation: demo-glow 1.6s ease-in-out infinite;
+}
+@keyframes demo-glow {
+  50% { box-shadow: 0 0 0 1px rgb(255 255 255 / 40%), 0 0 22px 4px rgb(201 228 222 / 50%); }
+}
+.demo-arrow {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  margin-left: -8px;
+  color: #fff;
+  font-size: 26px;
+  animation: demo-up 1.6s ease-in-out infinite;
+}
+@keyframes demo-up {
+  50% { transform: translateY(-8px); }
+}
+/* The pointer comes to the bar, the bar opens; it goes away, the bar tucks back. */
+.demo-island[data-open='true'] {
+  animation: demo-open 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform-origin: 50% 0;
+}
+@keyframes demo-open {
+  0%, 22% { transform: scale(1, 1); border-radius: 0 0 6px 6px; }
+  34%, 66% { transform: scale(3.6, 13); border-radius: 0 0 2px 2px; }
+  80%, 100% { transform: scale(1, 1); border-radius: 0 0 6px 6px; }
+}
+.demo-pointer {
+  position: absolute;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 50%));
+}
+.demo-pointer-hover {
+  left: 50%;
+  top: 0;
+  animation: demo-pointer 3.6s ease-in-out infinite;
+}
+@keyframes demo-pointer {
+  0% { transform: translate(110px, 200px); }
+  20%, 70% { transform: translate(6px, 2px); }
+  86%, 100% { transform: translate(120px, 210px); }
+}
+/* The app's own screens. */
+.demo-shot {
+  box-sizing: border-box;
+  max-width: 520px;
+  max-height: 290px;
+  padding: 14px;
+  border-radius: 18px;
+  object-fit: contain;
+  /* The island is black: on a soft field of the app's own colours it can be seen against the black stage. */
+  background: linear-gradient(150deg, #c6def1, #f2c6de 55%, #faedcb);
+  box-shadow: 0 18px 30px rgb(0 0 0 / 50%);
+}
+.demo-shot-draw {
+  animation: demo-draw 4.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes demo-draw {
+  0% { clip-path: inset(0 100% 0 0 round 14px); }
+  70%, 100% { clip-path: inset(0 0 0 0 round 14px); }
+}
+/* Alt, the colour trail of the brush, and the box that closes in on what it brushed. */
+.demo-key {
+  position: absolute;
+  left: 24px;
+  bottom: 22px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: #2a2a2d;
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 50%), 0 0 0 1px rgb(255 255 255 / 12%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  animation: demo-press 3.4s ease-in-out infinite;
+}
+@keyframes demo-press {
+  0%, 8%, 92%, 100% { transform: translateY(0); }
+  12%, 86% { transform: translateY(2px); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 50%), 0 0 0 1px rgb(201 228 222 / 60%); }
+}
+.demo-trail {
+  position: absolute;
+  inset: 40px 50px 60px 60px;
+  width: 330px;
+  height: 160px;
+  overflow: visible;
+}
+.demo-trail path {
+  fill: none;
+  stroke: url(#demo-trail-colours);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 8px rgb(201 228 222 / 60%));
+  animation: demo-trail 3.4s ease-in-out infinite;
+}
+@keyframes demo-trail {
+  10% { stroke-dashoffset: 1; opacity: 1; }
+  55% { stroke-dashoffset: 0; opacity: 1; }
+  70%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+.demo-marked {
+  position: absolute;
+  left: 92px;
+  top: 52px;
+  width: 290px;
+  height: 120px;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  opacity: 0;
+  animation: demo-marked 3.4s ease-out infinite;
+}
+@keyframes demo-marked {
+  0%, 58% { opacity: 0; transform: scale(1.08); }
+  68%, 88% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; }
+}
+.demo-careful {
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: #1c1c1e;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+  color: #fff;
+  font-size: 15px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo,
+  .demo * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

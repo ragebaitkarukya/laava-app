@@ -7,6 +7,9 @@
  *   1. their connected apps at Composio (the apps' tokens kept there),
  *   2. their account (the sign-in), which takes their row of public.usage with it
  *      (the table's foreign key deletes it).
+ * What the email has used of this month's free plan is kept first, under a one-way
+ * fingerprint of the email (public.remember_usage): signing in again with it continues
+ * from what was left, it does not start a new free plan.
  * Conversations and settings live only on the user's PC; the app clears those itself.
  */
 
@@ -51,6 +54,8 @@ Deno.serve(async (req) => {
 
   try {
     const connections = await forgetConnections(user);
+    const kept = await admin.rpc('remember_usage', { p_user: user });
+    if (kept.error) throw new Error(kept.error.message); // never delete the account and lose what was used
     const { error } = await admin.auth.admin.deleteUser(user);
     if (error) throw new Error(error.message);
     return json(200, { deleted: true, connections });

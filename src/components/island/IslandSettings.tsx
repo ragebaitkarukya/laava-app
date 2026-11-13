@@ -269,7 +269,7 @@ function Account() {
       <Group label="Delete account">
         <div className="flex flex-col gap-3 px-3.5 py-3">
           <p className="text-[12.5px] leading-[1.5] text-[var(--laava-muted)]">
-            Deletes your AskLaava account for good: your connected apps (and the access AskLaava had to them), what you have used of your plan, and your sign-in, from our side; and every chat and setting on this PC. It cannot be undone.
+            Deletes your AskLaava account for good: your connected apps (and the access AskLaava had to them) and your sign-in, from our side; and every chat and setting on this PC. It cannot be undone. Only what this month's free plan has used is kept, under a one-way fingerprint of your email, so signing in again continues from what was left.
           </p>
           {trouble && (
             <p role="alert" className="text-[12.5px] text-[var(--laava-status-error)]">

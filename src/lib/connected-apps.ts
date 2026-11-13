@@ -136,8 +136,9 @@ export async function logOut(): Promise<void> {
 }
 
 /**
- * Deletes the account for good: on the server, the user's connected apps and their account (with what they
- * have used of the plan); on this PC, every chat and setting. Then AskLaava starts again at sign-in.
+ * Deletes the account for good: on the server, the user's connected apps and their account; on this PC, every
+ * chat and setting. What the email has used of this month's plan is kept (as a fingerprint of the email), so
+ * signing in again continues from it. Then AskLaava starts again at sign-in.
  */
 export async function deleteAccount(): Promise<void> {
   const res = await fetch(`${SUPABASE_URL}/functions/v1/account`, { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken()}` } });

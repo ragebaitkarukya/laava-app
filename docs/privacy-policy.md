@@ -35,20 +35,26 @@ Nothing is sent when you are not asking. AskLaava does not watch, record or uplo
 - **AI model providers.** We currently use models from Google (Gemini), Groq, OpenRouter and Ollama. Each handles what it receives under its own terms, and some may keep requests for a time or use them to improve their models. Do not put passwords, card numbers or other secrets in a question, and do not ask about a screen that shows them.
 - **Supabase.** Our accounts and usage counts are stored with Supabase.
 - **Google.** For signing in.
+- **Composio.** Only if you connect an app (Gmail, Slack, Notion and others) in Settings > Integrations: Composio holds that connection (the app's sign-in token) so AskLaava's agents can work in the app for you, and passes on what an agent asks the app to do and what the app answers.
+- **Search engines and websites.** When an agent researches something, your PC searches the web (Brave Search, or DuckDuckGo) and reads web pages directly, like a browser. These are not sent through our server.
 
 We do not give your information to anyone else, unless the law requires it.
 
 ## Agents
 
-When you ask AskLaava to do something on your PC (open an app, find or move a file, play a song), the work happens on your PC. To decide the steps, the agent sends the model your request and what it finds as it works, such as file names or the title of a window. Files themselves are not uploaded.
+When you ask AskLaava to do something on your PC (open an app, find or move a file, play a song, write a message in an app), the work happens on your PC. To decide the steps, the agent sends the model your request and what it finds as it works, such as file names, the title of a window or the text of its buttons. Files themselves are not uploaded. Before an agent sends, posts, buys or deletes something you did not plainly ask for, it asks you first.
+
+**Connected apps.** If you connect an app, an agent can read and act in it, within what you allow for that app (read only, read and write, or everything). What it reads there to do your task goes to the AI model like anything else it finds while working. You can disconnect an app at any time in Settings > Integrations.
 
 ## How long we keep it
 
-Your account and usage counts are kept while you have an account. Ask us to delete your account and we will remove them within 30 days.
+Your account and usage counts are kept while you have an account.
+
+You can delete your account yourself in Settings > Account. That removes, at once, your account and your connected apps (and the access they gave), and on your PC every conversation and setting. One thing is kept: how much of the current month's free plan your email address has used, stored under a one-way fingerprint of the address (not the address itself), so that signing up again with it continues from what was left that month. You can also ask us to delete your account by email, and we will do it within 30 days.
 
 ## Your choices
 
-- You can ask what we hold about you, ask us to correct it, or ask us to delete it: manasj9202@gmail.com.
+- You can delete your account in Settings > Account, or ask us what we hold about you, to correct it, or to delete it: manasj9202@gmail.com.
 - You can sign out or uninstall AskLaava at any time. Uninstalling removes the conversations stored on your PC.
 
 ## Children

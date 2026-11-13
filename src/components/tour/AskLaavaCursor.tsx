@@ -1,5 +1,5 @@
 /**
- * AskLaava's own cursor, for the introduction: a pastel arrow with a small "AskLaava" tag, like a teammate's
+ * AskLaava's own cursor, for the introduction: a pastel arrow with a small "Laava" tag, like a teammate's
  * cursor in a shared document, so it is never mistaken for the user's own. It is only drawn: the user's mouse
  * stays theirs, and nothing is clicked by it (what it "does" the tour does directly, in step with it).
  *
@@ -90,7 +90,7 @@ export const AskLaavaCursor = forwardRef<CursorHandle>(function AskLaavaCursor(_
             <path d="M2 2 L2 19 L7 14.5 L10.5 22 L13.6 20.6 L10.2 13.2 L17 13 Z" fill="#c6def1" stroke="#1d1d1d" strokeWidth="1.6" strokeLinejoin="round" />
           </svg>
         </div>
-        <span className="laava-tour-tag">AskLaava</span>
+        <span className="laava-tour-tag">Laava</span>
       </div>
     </>
   );

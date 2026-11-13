@@ -25,7 +25,7 @@ describe("AskLaava's sounds", () => {
       currentTime = 0;
       destination = {};
       createOscillator() {
-        return { type: '', frequency: { value: 0 }, connect: (node: unknown) => node, start: () => void started++, stop: () => {} };
+        return { type: '', frequency: { value: 0, setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} }, connect: (node: unknown) => node, start: () => void started++, stop: () => {} };
       }
       createGain() {
         return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (node: unknown) => node };

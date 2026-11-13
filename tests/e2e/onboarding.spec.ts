@@ -63,14 +63,14 @@ test('signed in, it says hello by first name, goes up to the top, and AskLaava s
   const island = page.locator('.laava-island');
   await expect(island).toHaveCount(1);
   await expect(page.locator('.laava-onboard')).toHaveCount(0);
-  await expect(page.locator('.laava-tour-line')).toContainText("Hey, I'm Manas. I built AskLaava.");
-  await expect(page.locator('.laava-tour-tag')).toHaveText('AskLaava');
+  await expect(page.locator('.laava-tour-line')).toContainText("Hey, I'm Manas. I built AskLaava");
+  await expect(page.locator('.laava-tour-tag')).toHaveText('Laava');
 
   // Line 4, "Rest your mouse on it, and it opens": the island opens by itself (the test's pointer is nowhere near).
-  await page.clock.runFor(18_000);
+  await page.clock.runFor(18_700);
   await expect(island).toHaveAttribute('data-view', 'home');
   // Line 6, "Hold Alt and Space": the island listens (no microphone).
-  await page.clock.runFor(11_000);
+  await page.clock.runFor(8_400);
   await expect(island.getByText('Listening…')).toBeVisible();
 
   // To the end: the tour is gone and the island is AskLaava's own again; greeted by the name Google gave.

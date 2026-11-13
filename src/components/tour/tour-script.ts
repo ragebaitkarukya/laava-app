@@ -1,10 +1,10 @@
 /**
  * The introduction tour: what the voice says, line by line, and the second each line starts at.
  *
- * The voice is public/onboarding/tour.mp3 (the owner's recording of this script). Until it exists, or when it
- * cannot be played, the tour runs on the clock at these times. The times here are ESTIMATES (about 2.7 words a
- * second); once the recording is in, they are replaced with where each line really starts in it, measured from
- * a word-by-word transcription, and every cursor move (Tour.tsx) follows from them.
+ * The voice is public/onboarding/tour.mp3: the owner's recording of this script (ElevenLabs, "Adam",
+ * 2026-11-13, 70.5 s). The times are where each line starts in it, as the owner measured them; when the
+ * recording cannot be played, the tour runs on the clock at the same times. If the recording is replaced, the
+ * times must be measured again from the new one; every cursor move (Tour.tsx) is pinned to a line and follows.
  */
 
 export interface TourLine {
@@ -16,25 +16,25 @@ export interface TourLine {
 export const TOUR_AUDIO = '/onboarding/tour.mp3';
 
 export const TOUR_LINES: readonly TourLine[] = [
-  { at: 0.5, text: "Hey, I'm Manas. I built AskLaava. And no, this still isn't my voice." },
-  { at: 5.6, text: 'Give me one minute. Take your hand off the mouse, AskLaava will show you around itself.' },
-  { at: 11.8, text: "That little island at the top is AskLaava. It's always there, never in your way." },
-  { at: 17.6, text: 'Rest your mouse on it, and it opens.' },
-  { at: 20.9, text: 'Ask it anything. It can see your screen, but only when you ask, and only to answer you.' },
-  { at: 27.8, text: "Don't feel like typing? Hold Alt and Space, and just talk." },
-  { at: 32.1, text: 'Only care about one part of the screen? Hold Alt and draw around it.' },
-  { at: 37.5, text: 'When a picture explains it better, it draws one for you.' },
-  { at: 42.5, text: "And it doesn't just talk. It does things." },
-  { at: 45.8, text: 'Watch. Hey AskLaava, open YouTube and play the latest video from MrBeast.' },
-  { at: 51.5, text: 'Apps, files, a message on Discord, research with real sources. Just say it, and it happens in the background.' },
-  { at: 58.8, text: 'Connect Gmail, Calendar, Slack or Notion, and it works right inside them too.' },
-  { at: 64.0, text: "And before it sends, deletes or buys anything you didn't ask for, it asks you first." },
-  { at: 70.2, text: 'If you ever want to tell me something, good or bad, just Gmail me.' },
-  { at: 75.6, text: "That's it. The island's yours now. Go on, ask it something." },
+  { at: 0, text: "Hey, I'm Manas. I built AskLaava, and yeah, this isn't my voice, but never mind." },
+  { at: 7.26, text: 'Give me one minute. Take your hand off the mouse. AskLaava will show you around itself.' },
+  { at: 12.7, text: "That little island at the top is AskLaava. It's always there, never in your way." },
+  { at: 18.08, text: 'Rest your mouse on it, and it opens.' },
+  { at: 20.32, text: 'Ask it anything. It can see your screen, but only when you ask, and only to answer you.' },
+  { at: 26.18, text: "Don't feel like typing? Hold Alt and Space, and just talk." },
+  { at: 30.06, text: 'Only care about one part of the screen? Hold Alt and draw around it.' },
+  { at: 34.2, text: 'When a picture explains it better, it draws one for you.' },
+  { at: 37.18, text: "And it doesn't just talk, it does things." },
+  { at: 40, text: 'Watch. Hey AskLaava, open YouTube and play the latest video from Parrot.' },
+  { at: 45.08, text: 'Apps, files, a message on Discord, research with real sources. Just say it, and it happens in the background.' },
+  { at: 52.32, text: 'Connect Gmail, Calendar, Slack or Notion, and it works right inside them too.' },
+  { at: 57.28, text: "And before it sends, deletes or buys anything you didn't ask for, it asks you first." },
+  { at: 62.84, text: 'If you ever want to tell me something, good or bad, just Gmail me.' },
+  { at: 66.78, text: "That's it. The island's yours now. Go on, ask it something." },
 ];
 
 /** When the tour ends on the clock (the recording's own end, when it plays). */
-export const TOUR_LENGTH = 80.5;
+export const TOUR_LENGTH = 70.6;
 
 /** The line being said at second `t` (the first before the first line starts). */
 export function tourLineAt(t: number): number {
@@ -43,8 +43,8 @@ export function tourLineAt(t: number): number {
   return index;
 }
 
-/** The YouTube channel whose newest video plays at line 10, and the draft that opens at line 14. */
-export const TOUR_CHANNEL = 'MrBeast';
+/** What plays at line 10 ("the latest video from Parrot": the owner chose this video), and the draft that opens at line 14. */
+export const TOUR_VIDEO = { channel: 'Parrot', url: 'https://www.youtube.com/watch?v=bHxLy6Qza3M' };
 export const TOUR_GMAIL = {
   to: 'manasj9202@gmail.com',
   subject: 'Hi Manas, about AskLaava',

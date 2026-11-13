@@ -1675,45 +1675,64 @@
 }
 
 /* A job waiting for the user's OK (JobTrack's AskCard, and the island's notice): the question and two answers. */
+/*
+ * A question asking for the user's OK (send, delete, buy…) is part of the island itself, never a card: on the
+ * island's black, the question in white and two answers, a white "yes" pill and a quiet "no" (owner,
+ * 2026-11-13). Closed, the island springs into its notice shape to ask; open on the chat, the question sits on
+ * the chat's own dark in the same way, under its job.
+ */
 .laava-ask {
   display: flex;
   flex-direction: column;
   gap: 9px;
   max-width: 92%;
-  padding: 11px 12px;
-  border-radius: 6px 16px 16px 16px;
-  background: #faedcb;
-  color: #2b2414;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 70%),
-    0 3px 0 color-mix(in oklch, #faedcb 64%, #000);
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid #faedcb;
+  color: var(--laava-text);
 }
 .laava-ask-yes,
 .laava-ask-no {
   flex: none;
   height: 28px;
-  padding: 0 13px;
+  padding: 0 14px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  transition: transform 150ms var(--laava-ease-out);
+  transition: transform 150ms var(--laava-ease-out), background-color 150ms var(--laava-ease-out);
 }
 .laava-ask-yes {
-  background: #1d1d1d;
-  color: #fff;
+  background: #fff;
+  color: #111;
 }
 .laava-ask-no {
-  background: rgb(0 0 0 / 8%);
-  color: inherit;
-}
-/* In the island's dark notice the "no" button sits on black: a light chip there, dark text on the yellow card elsewhere. */
-.laava-island [role='alertdialog'] .laava-ask-no {
   background: var(--laava-chip);
   color: var(--laava-text);
 }
 .laava-ask-yes:active,
 .laava-ask-no:active {
   transform: scale(0.95);
+}
+/* The island asking: its content comes in as the island springs into shape, and the question glows softly once. */
+.laava-island [role='alertdialog'] {
+  animation: laava-ask-in 420ms var(--laava-ease-out) both;
+}
+.laava-island [role='alertdialog'] > :first-child {
+  animation: laava-ask-glow 1600ms ease-out 200ms both;
+}
+@keyframes laava-ask-in {
+  0% { opacity: 0; transform: translateY(-6px) scale(0.97); filter: blur(3px); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+@keyframes laava-ask-glow {
+  0% { filter: drop-shadow(0 0 0 rgb(250 237 203 / 0%)); }
+  35% { filter: drop-shadow(0 0 10px rgb(250 237 203 / 75%)); }
+  100% { filter: drop-shadow(0 0 0 rgb(250 237 203 / 0%)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .laava-island [role='alertdialog'],
+  .laava-island [role='alertdialog'] > :first-child {
+    animation: none;
+  }
 }
 
 /* Settings > Integrations (components/island/IntegrationsPage.tsx), after HeyClicky's page. */
@@ -1997,11 +2016,4 @@ img.laava-app-avatar {
     opacity: 0;
     transform: translateY(6px);
   }
-}
-.laava-tour-ask {
-  position: fixed;
-  top: 64px;
-  left: 50%;
-  width: 320px;
-  translate: -50% 0;
 }

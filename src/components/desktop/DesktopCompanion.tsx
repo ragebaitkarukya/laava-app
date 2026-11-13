@@ -30,7 +30,7 @@ import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surfa
 import { playSound, tapOnPress } from '../../lib/sounds';
 import type { Area } from '../../lib/focus-area';
 import { FocusArea } from './FocusArea';
-import { Tour } from '../tour/Tour';
+import { Tour, TourAskNotice } from '../tour/Tour';
 import { gmailDraftUrl } from '../tour/tour-script';
 import { keepUpToDate, useUpdateState } from '../../lib/updates';
 import { useDictation } from '../chat/useDictation';
@@ -56,6 +56,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   // The introduction tour: on after onboarding, or when asked for again from Settings.
   const [touring, setTouring] = useState(tour);
   const [tourListening, setTourListening] = useState(false);
+  const [tourAsk, setTourAsk] = useState(false);
   const [tourLevel, setTourLevel] = useState(0.06);
   useEffect(() => {
     const again = () => setTouring(true);
@@ -342,6 +343,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
           onDone={() => {
             setTouring(false);
             setTourListening(false);
+            setTourAsk(false);
             dispatch({ type: 'close' });
           }}
           controls={{
@@ -356,12 +358,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
             listening: setTourListening,
             closeDrawings: () => setOpenCards([]),
             draw: (lines) => lesson.start([{ role: 'user', content: 'Draw the four chambers of the heart' }], undefined, lines),
-            youtube: (channel) =>
-              agents.runScripted(
-                `Open YouTube and play the latest video from ${channel}`,
-                [() => ({ tool: 'youtube_latest_video', args: { channel } }), (last) => ({ tool: 'open_in_browser', args: { url: (last as { url?: string } | null)?.url ?? 'https://www.youtube.com' } })],
-                () => `Playing ${channel}'s newest video on YouTube.`
-              ),
+            youtube: (video) =>
+              agents.runScripted(`Open YouTube and play the latest video from ${video.channel}`, [() => ({ tool: 'open_in_browser', args: { url: video.url } })], () => `Playing ${video.channel}'s latest video on YouTube.`),
+            ask: setTourAsk,
             integrations: () => {
               settingsSection.set('integrations');
               setTab('settings');
@@ -382,7 +381,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         status={status}
         busy={status.tone === 'working' || !!voiceTrouble}
         homeRows={homeRows}
-        notice={noticeJob === null ? null : <IslandNotice hub={agents} jobId={noticeJob} onOpen={openPanel} onGone={() => setNoticeJob(null)} />}
+        notice={tourAsk ? <TourAskNotice /> : noticeJob === null ? null : <IslandNotice hub={agents} jobId={noticeJob} onOpen={openPanel} onGone={() => setNoticeJob(null)} />}
         home={
           <IslandHome
             hub={agents}

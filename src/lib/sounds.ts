@@ -15,6 +15,8 @@ export interface Tone {
   at: number;
   ms: number;
   gain: number;
+  /** A pitch it glides up to, quickly, at its start: a rising "bloop" is what makes a water drop sound liquid. */
+  to?: number;
 }
 
 /** What each sound is made of. Soft sine tones; nothing longer than a third of a second in all. */
@@ -43,11 +45,12 @@ export const SOUNDS: Record<Sound, readonly Tone[]> = {
     { hz: 392, at: 0, ms: 110, gain: 0.045 },
     { hz: 311, at: 100, ms: 180, gain: 0.045 },
   ],
-  // The island opening under the pointer: two quick low pulses, like a phone's haptic tap, and a soft tick.
+  // The island opening under the pointer: three soft water drops, each a quick rising bloop, smaller and higher
+  // one after another (owner, 2026-11-13: "soothing, bubbly, liquid"). Nothing low, nothing sharp.
   open: [
-    { hz: 120, at: 0, ms: 38, gain: 0.22 },
-    { hz: 150, at: 48, ms: 34, gain: 0.16 },
-    { hz: 1318, at: 30, ms: 70, gain: 0.018 },
+    { hz: 340, to: 860, at: 0, ms: 120, gain: 0.06 },
+    { hz: 560, to: 1350, at: 75, ms: 100, gain: 0.042 },
+    { hz: 820, to: 1900, at: 140, ms: 80, gain: 0.022 },
   ],
 };
 
@@ -66,7 +69,8 @@ export function playSound(sound: Sound): void {
       const oscillator = context.createOscillator();
       const volume = context.createGain();
       oscillator.type = 'sine';
-      oscillator.frequency.value = tone.hz;
+      oscillator.frequency.setValueAtTime(tone.hz, start);
+      if (tone.to) oscillator.frequency.exponentialRampToValueAtTime(tone.to, start + (tone.ms / 1000) * 0.55);
       // A quick rise and a soft fall, so the tone has no click at either end.
       volume.gain.setValueAtTime(0, start);
       volume.gain.linearRampToValueAtTime(tone.gain, start + 0.006);

@@ -151,7 +151,10 @@ interface Attempt {
   providerModel: string;
   key: number;
 }
-const answered = (res: Response | null): boolean => !!res && res.status !== 401 && res.status !== 403 && res.status !== 429 && res.status < 500;
+// 402 (a provider wants payment: Ollama's credit ran out, 2026-11-13) and 413 (it will not take a request this
+// long: Groq's free tier is small) say nothing about the request itself: another provider or key may take it, so
+// both move on like a refusal, rather than being the answer.
+const answered = (res: Response | null): boolean => !!res && ![401, 402, 403, 413, 429].includes(res.status) && res.status < 500;
 
 /**
  * Sends one request upstream. The keys of each provider that has the model are tried in their order; a key that

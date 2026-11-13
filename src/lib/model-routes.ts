@@ -127,9 +127,13 @@ export const CHAT_ROUTES: readonly ModelRoute[] = [
  * Agents plan with tool calls. Most steps are a few dozen tokens; the budget is for the step
  * that writes a whole file (a note, a web page) as a tool argument.
  */
+// Gemini's free tier is counted per model, per project, per day: on 2026-11-13 gemini-3-flash-preview was used up
+// on every key while gemini-3.1-flash-lite had plenty left, and an email job failed for want of a model. Each
+// list therefore has more than one Gemini model, so running out of one is not running out.
 export const AGENT_ROUTES: readonly ModelRoute[] = [
   { model: 'gpt-oss-120b', maxTokens: 4000 },
   { model: 'gemini-3-flash-preview', maxTokens: 4000, reasoningEffort: 'none' },
+  { model: 'gemini-3.1-flash-lite', maxTokens: 4000 },
   { model: 'qwen3.8-27b', maxTokens: 900 },
 ];
 
@@ -140,6 +144,7 @@ export const AGENT_ROUTES: readonly ModelRoute[] = [
 export const RESEARCH_ROUTES: readonly ModelRoute[] = [
   { model: 'gemini-3.6-flash', maxTokens: 1600, reasoningEffort: 'none' },
   { model: 'gemini-3.5-flash', maxTokens: 1600, reasoningEffort: 'none' },
+  { model: 'gemini-3.1-flash-lite', maxTokens: 1600 },
   { model: 'gpt-oss-120b', maxTokens: 1600 },
 ];
 

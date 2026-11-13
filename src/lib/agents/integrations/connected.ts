@@ -21,6 +21,19 @@ export function appFor(name: string, apps: readonly { slug: string; name: string
   return apps.find((a) => a.slug.replace(/_/g, '') === slug.replace(/_/g, '') || a.name.toLowerCase().replace(/[^a-z0-9]/g, '') === said) ?? null;
 }
 
+/** An action's inputs, in brief: each input's name, kind, whether it is needed, and a short line on it. */
+export function briefInputs(inputs: unknown): Record<string, string> {
+  const schema = (inputs ?? {}) as { properties?: Record<string, { type?: unknown; description?: unknown }>; required?: unknown };
+  const required = new Set(Array.isArray(schema.required) ? schema.required.map(String) : []);
+  const out: Record<string, string> = {};
+  for (const [name, spec] of Object.entries(schema.properties ?? {}).slice(0, 14)) {
+    const kind = Array.isArray(spec?.type) ? spec.type.join('|') : String(spec?.type ?? 'any');
+    const about = String(spec?.description ?? '').replace(/\s+/g, ' ').trim();
+    out[name] = `${kind}${required.has(name) ? ', required' : ''}${about ? `: ${about.length > 110 ? `${about.slice(0, 109)}…` : about}` : ''}`;
+  }
+  return out;
+}
+
 async function catalog() {
   if (!connectedApps.get().loaded) await refreshApps();
   return connectedApps.get();
@@ -57,7 +70,8 @@ export function connectedTools(): AgentTool[] {
             ? `The user lets AskLaava only ${access === 'read' ? 'read' : 'read and write (no sending or deleting)'} in ${app.name}, and that needs more. They can change it in Settings > Integrations.`
             : `Nothing in ${app.name} matches that. Try other words.`
         );
-      return { summary: `Found ${actions.length} actions in ${app.name}`, data: { app: app.name, allowed: ACCESS_LABEL[access], actions } };
+      const brief = actions.slice(0, 6).map((a) => ({ action: a.action, about: a.about.length > 220 ? `${a.about.slice(0, 219)}…` : a.about, inputs: briefInputs(a.inputs) }));
+      return { summary: `Found ${brief.length} actions in ${app.name}`, data: { app: app.name, allowed: ACCESS_LABEL[access], actions: brief } };
     },
   };
 

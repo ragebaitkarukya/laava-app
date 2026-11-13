@@ -7,11 +7,26 @@
  *
  * The card hangs below the island, outside the shape the island is cut to, so
  * it is put on the page itself and placed under the ring.
+ *
+ * It shows on the first hover, every time (owner, 2026-11-13: it sometimes did not until the island had been
+ * opened again): at once, with the last numbers known (kept on this PC) or "Checking…", while the server is
+ * asked again; it follows the ring while the island is still opening; and the numbers are asked for again as
+ * soon as the sign-in is ready, so the very first hover after starting has them.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FREELLMAPI_CONFIG } from '../../lib/freellmapi';
+import { supabase } from '../../lib/supabase';
+
+const CACHE = 'laava.usage';
+const cached = (): Usage | null => {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE) ?? 'null') as Usage | null;
+  } catch {
+    return null;
+  }
+};
 
 export interface Usage {
   messages: { used: number; limit: number };
@@ -52,17 +67,51 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
 }
 
 export const UsageRing: React.FC = () => {
-  const [usage, setUsage] = useState<Usage | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(cached);
   const [shown, setShown] = useState(false);
   const [at, setAt] = useState({ x: 0, y: 0 });
   const ring = useRef<HTMLButtonElement>(null);
 
-  const refresh = useCallback(() => void fetchUsage().then((u) => u && setUsage(u)), []);
-  useEffect(refresh, [refresh]);
+  const refresh = useCallback(
+    () =>
+      void fetchUsage().then((u) => {
+        if (!u) return;
+        setUsage(u);
+        try {
+          localStorage.setItem(CACHE, JSON.stringify(u));
+        } catch {
+          /* kept for this session only */
+        }
+      }),
+    []
+  );
+  useEffect(() => {
+    refresh();
+    // The sign-in may be read after this first asked: ask again as soon as it is there (and on every sign-in).
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => session && refresh());
+    return () => data.subscription.unsubscribe();
+  }, [refresh]);
+
+  const place = useCallback(() => {
+    const box = ring.current?.getBoundingClientRect();
+    if (box && box.width) setAt({ x: box.left + box.width / 2, y: box.bottom + 10 });
+  }, []);
+  // While shown, the card follows the ring for a moment: the island may still be springing open under it.
+  useLayoutEffect(() => {
+    if (!shown) return;
+    let frame = 0;
+    let n = 0;
+    const follow = () => {
+      place();
+      if (n++ < 30) frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, [shown, place]);
 
   const show = () => {
-    const box = ring.current?.getBoundingClientRect();
-    if (box) setAt({ x: box.left + box.width / 2, y: box.bottom + 10 });
+    if (shown) return;
+    place();
     setShown(true);
     refresh();
   };
@@ -72,7 +121,8 @@ export const UsageRing: React.FC = () => {
   const label = usage ? `${usage.messages.limit - usage.messages.used} of ${usage.messages.limit} messages left this month` : 'Messages left this month';
   return (
     <>
-      <button ref={ring} type="button" className="laava-usage-ring" aria-label={label} aria-expanded={shown} onPointerEnter={show} onPointerLeave={() => setShown(false)} onFocus={show} onBlur={() => setShown(false)}>
+      {/* Move as well as enter: a ring that appears under a pointer already resting there gets no "enter" until it moves. */}
+      <button ref={ring} type="button" className="laava-usage-ring" aria-label={label} aria-expanded={shown} onPointerEnter={show} onPointerMove={show} onPointerLeave={() => setShown(false)} onFocus={show} onBlur={() => setShown(false)} onClick={show}>
         <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden>
           <circle cx="10" cy="10" r="7" fill="none" stroke="rgb(255 255 255 / 22%)" strokeWidth="2.6" />
           {/* What is used, clockwise from the top. */}
@@ -80,13 +130,18 @@ export const UsageRing: React.FC = () => {
         </svg>
       </button>
       {shown &&
-        usage &&
         createPortal(
           <div className="laava-usage-card" role="status" style={{ left: at.x, top: at.y }}>
-            <Meter label="Messages" used={usage.messages.used} limit={usage.messages.limit} />
-            <div className="my-3 h-px bg-[var(--laava-border)]" />
-            <Meter label="Agent tasks" used={usage.tasks.used} limit={usage.tasks.limit} />
-            <p className="mt-3 text-[11.5px] text-[var(--laava-muted)]">Starts again in {untilReset(usage.resetsAt)}</p>
+            {usage ? (
+              <>
+                <Meter label="Messages" used={usage.messages.used} limit={usage.messages.limit} />
+                <div className="my-3 h-px bg-[var(--laava-border)]" />
+                <Meter label="Agent tasks" used={usage.tasks.used} limit={usage.tasks.limit} />
+                <p className="mt-3 text-[11.5px] text-[var(--laava-muted)]">Starts again in {untilReset(usage.resetsAt)}</p>
+              </>
+            ) : (
+              <p className="text-[12.5px] text-[var(--laava-muted)]">Checking what is left this month…</p>
+            )}
           </div>,
           document.body
         )}

@@ -24,6 +24,7 @@ import { ChevronDown, House, MessageCircle, Settings as SettingsIcon } from 'luc
 import type { SurfaceMode } from '../../lib/assistant-surface';
 import { reportHitRegionsNow } from '../../lib/desktop-shell';
 import { useSettings } from '../../lib/settings';
+import { playSound } from '../../lib/sounds';
 import { ActivityIcon, type IconKind } from '../agents/ActivityIcon';
 import { IslandMotion, type IslandShape } from './islandMotion';
 import { TypingDots } from '../chat/TypingDots';
@@ -151,7 +152,18 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
   const onEnter = () => {
     pointerInside.current = true;
     window.clearTimeout(timer.current);
-    if (!open && openOnHover) timer.current = window.setTimeout(() => onOpen(true), OPEN_AFTER_MS);
+    if (!open && openOnHover)
+      timer.current = window.setTimeout(() => {
+        onOpen(true);
+        // Opening under the pointer is felt as well as seen: a short buzz of sound and a tiny shake of the island.
+        playSound('open');
+        const root = rootRef.current;
+        if (root && !prefersReducedMotion()) {
+          root.dataset.buzz = 'false';
+          void root.offsetWidth; // restart the shake if it is still running
+          root.dataset.buzz = 'true';
+        }
+      }, OPEN_AFTER_MS);
   };
   const onLeave = () => {
     pointerInside.current = false;

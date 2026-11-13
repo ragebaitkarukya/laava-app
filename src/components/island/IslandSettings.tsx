@@ -6,18 +6,20 @@
 
 import React, { useEffect, useState } from 'react';
 import pkg from '../../../package.json';
-import { INTEGRATIONS } from '../../lib/agents/integrations';
 import { callShell, isDesktopShell } from '../../lib/desktop-shell';
 import { settingsStore, useSettings, type Settings } from '../../lib/settings';
 import { checkForUpdate, installUpdate, useUpdateState } from '../../lib/updates';
+import { deleteAccount, logOut, whoIsSignedIn } from '../../lib/connected-apps';
+import { settingsSection, useSettingsSection, type SettingsSection } from '../../lib/settings-section';
+import { IntegrationsPage } from './IntegrationsPage';
 
-type SectionId = 'general' | 'agents' | 'apps' | 'keys';
-
-const SECTIONS: { id: SectionId; label: string }[] = [
-  { id: 'general', label: 'General' },
-  { id: 'agents', label: 'Agents' },
-  { id: 'apps', label: 'Apps' },
-  { id: 'keys', label: 'Shortcuts' },
+/** The sidebar, in groups as in HeyClicky's settings: the account, AskLaava itself, then work. */
+const SECTIONS: { id: SettingsSection; label: string; group: string }[] = [
+  { id: 'account', label: 'Account', group: '' },
+  { id: 'general', label: 'General', group: '' },
+  { id: 'keys', label: 'Shortcuts', group: 'AskLaava' },
+  { id: 'integrations', label: 'Integrations', group: 'Work' },
+  { id: 'agents', label: 'Agents', group: 'Work' },
 ];
 
 const set = (change: Partial<Settings>) => settingsStore.set(change);
@@ -173,7 +175,6 @@ function General({ s }: { s: Settings }) {
           </Row>
         </Group>
       )}
-      <p className="px-1 text-[11px] text-[var(--laava-muted)]">Version {pkg.version}</p>
     </>
   );
 }
@@ -247,18 +248,66 @@ function Agents({ s }: { s: Settings }) {
   );
 }
 
-function Apps() {
+/** The account: who is signed in, logging out, and deleting the account with everything AskLaava holds. */
+function Account() {
+  const [who, setWho] = useState<{ name: string; email: string } | null>(null);
+  const [step, setStep] = useState<'idle' | 'confirm' | 'deleting'>('idle');
+  const [trouble, setTrouble] = useState<string | null>(null);
+  useEffect(() => {
+    void whoIsSignedIn().then(setWho);
+  }, []);
   return (
     <>
-      <Heading title="Apps" about="What agents can work with today." />
-      <Group label="Ready">
-        {INTEGRATIONS.map((integration) => (
-          <Row key={integration.id} title={integration.name} about={integration.summary}>
-            <span className="shrink-0 text-[11px] font-semibold text-[var(--laava-status-working)]">Ready</span>
-          </Row>
-        ))}
+      <Heading title="Account" about="Who is signed in to AskLaava on this PC." />
+      <Group label="Signed in">
+        <Row title={who?.name || 'Signed in'} about={who?.email || undefined}>
+          <button type="button" onClick={() => void logOut()} className="h-8 shrink-0 rounded-full border border-[var(--laava-border-strong)] px-3.5 text-[12px] font-medium transition-transform duration-150 active:scale-[0.97]">
+            Log out
+          </button>
+        </Row>
       </Group>
-      <p className="px-1 text-[12px] leading-[1.5] text-[var(--laava-muted)]">Gmail, Notion and other accounts are not here yet. Each one needs you to sign in once; they will show up on this page when they work.</p>
+      <Group label="Delete account">
+        <div className="flex flex-col gap-3 px-3.5 py-3">
+          <p className="text-[12.5px] leading-[1.5] text-[var(--laava-muted)]">
+            Deletes your AskLaava account for good: your connected apps (and the access AskLaava had to them), what you have used of your plan, and your sign-in, from our side; and every chat and setting on this PC. It cannot be undone.
+          </p>
+          {trouble && (
+            <p role="alert" className="text-[12.5px] text-[var(--laava-status-error)]">
+              {trouble}
+            </p>
+          )}
+          {step === 'idle' ? (
+            <button
+              type="button"
+              onClick={() => setStep('confirm')}
+              className="h-8 self-start rounded-full border border-[var(--laava-status-error)]/50 px-3.5 text-[12px] font-medium text-[var(--laava-status-error)] transition-transform duration-150 active:scale-[0.97]"
+            >
+              Delete account…
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={step === 'deleting'}
+                onClick={() => {
+                  setStep('deleting');
+                  setTrouble(null);
+                  void deleteAccount().catch((err: Error) => {
+                    setTrouble(err.message);
+                    setStep('confirm');
+                  });
+                }}
+                className="h-8 rounded-full bg-[var(--laava-status-error)] px-3.5 text-[12px] font-semibold text-white transition-transform duration-150 active:scale-[0.97] disabled:opacity-60"
+              >
+                {step === 'deleting' ? 'Deleting…' : 'Yes, delete everything'}
+              </button>
+              <button type="button" disabled={step === 'deleting'} onClick={() => setStep('idle')} className="h-8 rounded-full px-3.5 text-[12px] font-medium text-[var(--laava-muted)] hover:text-[var(--laava-text)]">
+                Keep my account
+              </button>
+            </div>
+          )}
+        </div>
+      </Group>
     </>
   );
 }
@@ -290,27 +339,35 @@ function Shortcuts() {
 
 export const IslandSettings: React.FC = () => {
   const s = useSettings();
-  const [section, setSection] = useState<SectionId>('general');
+  const section = useSettingsSection();
   return (
     <div className="flex h-full">
       <nav aria-label="Settings sections" className="flex w-[168px] shrink-0 flex-col gap-0.5 px-2.5 pb-3 pt-1">
-        {SECTIONS.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            aria-current={section === id ? 'page' : undefined}
-            onClick={() => setSection(id)}
-            className="flex h-9 items-center rounded-[10px] px-3 text-left text-[13px] text-[var(--laava-muted)] transition-[background-color,color,transform] duration-150 ease-[var(--laava-ease-out)] hover:text-[var(--laava-text)] active:scale-[0.98] aria-[current=page]:bg-[var(--laava-panel-raised)] aria-[current=page]:font-medium aria-[current=page]:text-[var(--laava-text)]"
-          >
-            {label}
-          </button>
+        {SECTIONS.map(({ id, label, group }, i) => (
+          <React.Fragment key={id}>
+            {group && group !== SECTIONS[i - 1]?.group && <p className="mb-0.5 mt-3 px-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--laava-muted)]">{group}</p>}
+            <button
+              type="button"
+              aria-current={section === id ? 'page' : undefined}
+              onClick={() => settingsSection.set(id)}
+              className="flex h-9 shrink-0 items-center rounded-[10px] px-3 text-left text-[13px] text-[var(--laava-muted)] transition-[background-color,color,transform] duration-150 ease-[var(--laava-ease-out)] hover:text-[var(--laava-text)] active:scale-[0.98] aria-[current=page]:bg-[var(--laava-panel-raised)] aria-[current=page]:font-medium aria-[current=page]:text-[var(--laava-text)]"
+            >
+              {label}
+            </button>
+          </React.Fragment>
         ))}
+        {/* What this is, and which version: at the foot of the sidebar. */}
+        <div className="mt-auto px-3 pt-3">
+          <p className="text-[12px] font-semibold">AskLaava</p>
+          <p className="text-[11px] tabular-nums text-[var(--laava-muted)]">Version {pkg.version}</p>
+        </div>
       </nav>
       {/* A section change fades in afresh (the key), with no movement of the island itself. */}
       <div key={section} className="laava-enter min-w-0 flex-1 overflow-y-auto px-5 pb-5 pt-1" role="region" aria-label="Settings">
+        {section === 'account' && <Account />}
         {section === 'general' && <General s={s} />}
         {section === 'agents' && <Agents s={s} />}
-        {section === 'apps' && <Apps />}
+        {section === 'integrations' && <IntegrationsPage />}
         {section === 'keys' && <Shortcuts />}
       </div>
     </div>

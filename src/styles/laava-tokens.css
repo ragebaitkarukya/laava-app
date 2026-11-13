@@ -1713,3 +1713,179 @@
 .laava-ask-no:active {
   transform: scale(0.95);
 }
+
+/* Settings > Integrations (components/island/IntegrationsPage.tsx), after HeyClicky's page. */
+.laava-app-label {
+  margin: 0 0 6px;
+  padding: 0 4px;
+  color: var(--laava-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.laava-app-card {
+  padding: 12px 14px;
+  border-radius: var(--laava-radius-card);
+  background: var(--laava-panel-raised);
+}
+.laava-app-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
+  color: #1d1d1d;
+  font-size: 13px;
+}
+.laava-app-logo img {
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+}
+.laava-app-accounts {
+  margin: 10px 0 0 42px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 4%);
+}
+.laava-app-account,
+.laava-app-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  text-align: left;
+}
+.laava-app-add {
+  border-top: 1px solid rgb(255 255 255 / 6%);
+  color: var(--laava-muted);
+  font-size: 12.5px;
+  transition: color 150ms var(--laava-ease-out);
+}
+.laava-app-add:hover:not(:disabled) {
+  color: var(--laava-text);
+}
+.laava-app-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #dbcdf0;
+  color: #2a2140;
+  font-size: 12px;
+  font-weight: 700;
+}
+.laava-app-add .laava-app-avatar {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%);
+  color: inherit;
+}
+.laava-app-quiet {
+  flex: none;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--laava-chip);
+  color: var(--laava-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: transform 150ms var(--laava-ease-out);
+}
+.laava-app-quiet:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.laava-app-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--laava-panel-raised);
+}
+.laava-app-search input {
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  color: var(--laava-text);
+  font-size: 13px;
+  outline: none;
+}
+.laava-app-list {
+  overflow: hidden;
+  border-radius: var(--laava-radius-card);
+  background: var(--laava-panel-raised);
+}
+.laava-app-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+}
+.laava-app-row + .laava-app-row {
+  border-top: 1px solid var(--laava-border);
+}
+.laava-app-connect {
+  flex: none;
+  height: 28px;
+  padding: 0 15px;
+  border-radius: 999px;
+  background: #c6def1;
+  color: #1b2b3a;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 70%);
+  transition: transform 150ms var(--laava-ease-out), opacity 150ms var(--laava-ease-out);
+}
+.laava-app-connect:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.laava-app-connect:disabled {
+  opacity: 0.45;
+}
+
+/* Home's way to Integrations: connected apps' logos and a plus, at the bottom right. */
+.laava-home-apps {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border-radius: 999px;
+  background: var(--laava-chip);
+  color: var(--laava-muted);
+  transition: color 150ms var(--laava-ease-out), transform 150ms var(--laava-ease-out);
+}
+.laava-home-apps:hover {
+  color: var(--laava-text);
+}
+.laava-home-apps:active {
+  transform: scale(0.95);
+}
+.laava-home-apps .laava-app-logo {
+  border-radius: 999px;
+}
+
+/* The island opening under the pointer gives a tiny shake with its buzz of sound (Island.tsx sets data-buzz). */
+.laava-island[data-buzz='true'] {
+  animation: laava-buzz 220ms linear;
+}
+@keyframes laava-buzz {
+  0%, 100% { translate: 0 0; }
+  15% { translate: -1.5px 0; }
+  35% { translate: 1.5px 0; }
+  55% { translate: -1px 0; }
+  75% { translate: 0.8px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .laava-island[data-buzz='true'] { animation: none; }
+}

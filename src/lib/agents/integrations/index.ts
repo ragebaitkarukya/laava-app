@@ -6,12 +6,13 @@
 import type { AgentTool, Integration } from '../tools';
 import { apps } from './apps';
 import { chrome } from './chrome';
+import { connected } from './connected';
 import { files } from './files';
 import { media } from './media';
 import { screen } from './screen';
 import { web } from './web';
 
-export const INTEGRATIONS: readonly Integration[] = [apps, media, files, chrome, screen, web];
+export const INTEGRATIONS: readonly Integration[] = [apps, media, files, chrome, screen, web, connected];
 
 export const ALL_TOOLS: readonly AgentTool[] = INTEGRATIONS.flatMap((integration) => integration.tools);
 

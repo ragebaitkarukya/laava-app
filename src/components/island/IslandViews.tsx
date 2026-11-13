@@ -11,6 +11,9 @@ import { getTimePeriodInfo } from '../../lib/greetings';
 import { ActivityIcon, jobActivity } from '../agents/ActivityIcon';
 import { JobCarousel } from '../agents/JobCarousel';
 import { installUpdate, useUpdateState } from '../../lib/updates';
+import { refreshApps, useConnectedApps } from '../../lib/connected-apps';
+import { AppLogo } from './IntegrationsPage';
+import { Plus } from 'lucide-react';
 import { jobTitle, useAgentJob, useAgentJobs } from '../agents/useAgents';
 
 /** A job that ended this recently still has its card on Home, so its result can be read there. */
@@ -39,14 +42,39 @@ export function useHomeJobs(hub: AgentHub): AgentJob[] {
 }
 
 /** Home: say hello and show the jobs in hand. Asking is done in the chat (one click on the tab beside Home). */
-export const IslandHome: React.FC<{ hub: AgentHub; userName: string }> = ({ hub, userName }) => {
+/**
+ * Home's way to Integrations (as on HeyClicky's Home): the logos of a couple of connected apps, or Gmail's when
+ * none is connected yet, and a plus.
+ */
+function IntegrationsPill({ onOpen }: { onOpen: () => void }) {
+  const { apps, accounts, loaded } = useConnectedApps();
+  useEffect(() => {
+    if (!loaded) void refreshApps();
+  }, [loaded]);
+  const shown = [...new Set(accounts.map((a) => a.app))]
+    .map((slug) => apps.find((app) => app.slug === slug))
+    .filter((app): app is NonNullable<typeof app> => !!app)
+    .slice(0, 2);
+  const logos = shown.length ? shown : [{ name: 'Gmail', logo: '/integrations/gmail.svg' }];
+  return (
+    <button type="button" className="laava-home-apps" onClick={onOpen} aria-label="Connect apps" title={shown.length ? 'Connected apps' : 'Connect Gmail, Slack, Notion and more'}>
+      {logos.map((app) => (
+        <AppLogo key={app.name} app={app} size={20} />
+      ))}
+      <Plus className="size-3.5" aria-hidden />
+    </button>
+  );
+}
+
+export const IslandHome: React.FC<{ hub: AgentHub; userName: string; onIntegrations?: () => void }> = ({ hub, userName, onIntegrations }) => {
   const jobs = useHomeJobs(hub);
   const update = useUpdateState();
   const running = jobs.filter((job) => job.status === 'running').length;
   // "Good evening, Manas", or just "Good evening" before AskLaava knows a name.
   const greeting = userName.trim() ? getTimePeriodInfo(userName).timeGreeting : getTimePeriodInfo('you').timeGreeting.replace(', you', '');
   return (
-    <div className="flex size-full flex-col pb-3">
+    <div className="relative flex size-full flex-col pb-3">
+      {onIntegrations && <IntegrationsPill onOpen={onIntegrations} />}
       <div className="text-center">
         <p className="text-[19px] font-bold tracking-[-0.02em]">{/[?!.]$/.test(greeting) ? greeting : `${greeting}.`}</p>
         <p className="mt-0.5 text-[12.5px] text-[var(--laava-muted)]">{running === 0 ? 'Ask me anything in the chat.' : running === 1 ? '1 job running' : `${running} jobs running`}</p>

@@ -7,7 +7,7 @@
 
 import { settingsStore } from './settings';
 
-export type Sound = 'tap' | 'start' | 'done' | 'fail' | 'thump' | 'settle';
+export type Sound = 'tap' | 'start' | 'done' | 'fail' | 'thump' | 'settle' | 'open';
 
 /** One tone: its pitch in Hz, when it starts and how long it rings (ms), and how loud (0..1). */
 export interface Tone {
@@ -42,6 +42,12 @@ export const SOUNDS: Record<Sound, readonly Tone[]> = {
   fail: [
     { hz: 392, at: 0, ms: 110, gain: 0.045 },
     { hz: 311, at: 100, ms: 180, gain: 0.045 },
+  ],
+  // The island opening under the pointer: two quick low pulses, like a phone's haptic tap, and a soft tick.
+  open: [
+    { hz: 120, at: 0, ms: 38, gain: 0.22 },
+    { hz: 150, at: 48, ms: 34, gain: 0.16 },
+    { hz: 1318, at: 30, ms: 70, gain: 0.018 },
   ],
 };
 

@@ -24,6 +24,7 @@ import { agentLine, useAgentJobs } from '../agents/useAgents';
 import { Island, type IslandProps, type IslandTab } from '../island/Island';
 import { IslandHome, IslandNotice, useHomeJobs } from '../island/IslandViews';
 import { IslandSettings } from '../island/IslandSettings';
+import { settingsSection } from '../../lib/settings-section';
 import { settingsStore, useSettings } from '../../lib/settings';
 import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surface';
 import { playSound, tapOnPress } from '../../lib/sounds';
@@ -297,7 +298,16 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         busy={status.tone === 'working' || !!voiceTrouble}
         homeRows={homeRows}
         notice={noticeJob === null ? null : <IslandNotice hub={agents} jobId={noticeJob} onOpen={openPanel} onGone={() => setNoticeJob(null)} />}
-        home={<IslandHome hub={agents} userName={settings.userName} />}
+        home={
+          <IslandHome
+            hub={agents}
+            userName={settings.userName}
+            onIntegrations={() => {
+              settingsSection.set('integrations');
+              setTab('settings');
+            }}
+          />
+        }
         settings={<IslandSettings />}
         chat={
           <LaavaCompanionChat

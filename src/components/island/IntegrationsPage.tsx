@@ -1,0 +1,170 @@
+/**
+ * Settings > Integrations: the apps an agent can work in directly. Built after the owner's recording of
+ * HeyClicky's page (2026-11-13): what works on this PC already, a search, the connected apps with their
+ * accounts (Disconnect, add another), then every app on offer with its Connect button. Connecting opens the
+ * app's own sign-in in the user's browser; the connection appears here by itself once it is made.
+ */
+
+import { useEffect, useState } from 'react';
+import { Plus, Search } from 'lucide-react';
+import { INTEGRATIONS } from '../../lib/agents/integrations';
+import { cancelConnecting, connectApp, disconnectApp, refreshApps, useConnectedApps, type AppInfo, type ConnectedAccount } from '../../lib/connected-apps';
+
+const since = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `since ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+};
+
+/** An app's logo on a small white tile (logos are drawn for light backgrounds); its first letter if it will not load. */
+export function AppLogo({ app, size = 30 }: { app: Pick<AppInfo, 'logo' | 'name'>; size?: number }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="laava-app-logo" style={{ width: size, height: size }} aria-hidden>
+      {failed ? <b>{app.name.charAt(0)}</b> : <img src={app.logo} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />}
+    </span>
+  );
+}
+
+function AccountRow({ account, onRemoved }: { account: ConnectedAccount; onRemoved: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="laava-app-account">
+      <span className="laava-app-avatar" aria-hidden>
+        {(account.label || '?').charAt(0).toUpperCase()}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[13px] font-medium">{account.label || 'Connected account'}</p>
+        <p className="text-[11.5px] text-[var(--laava-muted)]">
+          <span className="text-[#7fd6a4]">● Connected</span> {since(account.since)}
+        </p>
+      </div>
+      <button
+        type="button"
+        className="laava-app-quiet"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          void disconnectApp(account.id)
+            .then(onRemoved)
+            .catch(() => setBusy(false));
+        }}
+      >
+        {busy ? 'Removing…' : 'Disconnect'}
+      </button>
+    </div>
+  );
+}
+
+function ConnectButton({ app }: { app: AppInfo }) {
+  const { connecting } = useConnectedApps();
+  if (connecting === app.slug)
+    return (
+      <span className="flex shrink-0 items-center gap-2">
+        <span className="text-[11.5px] text-[var(--laava-muted)]">Finish in your browser…</span>
+        <button type="button" className="laava-app-quiet" onClick={cancelConnecting}>
+          Cancel
+        </button>
+      </span>
+    );
+  return (
+    <button type="button" className="laava-app-connect" disabled={!!connecting} onClick={() => void connectApp(app.slug)}>
+      Connect
+    </button>
+  );
+}
+
+export function IntegrationsPage() {
+  const { apps, accounts, loaded, error, connecting } = useConnectedApps();
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    void refreshApps();
+  }, []);
+
+  const q = query.trim().toLowerCase();
+  const matches = (app: AppInfo) => !q || `${app.name} ${app.about}`.toLowerCase().includes(q);
+  const connectedApps = apps.filter((app) => accounts.some((a) => a.app === app.slug) && matches(app));
+  const available = apps.filter((app) => !accounts.some((a) => a.app === app.slug) && matches(app));
+  const builtIn = INTEGRATIONS.filter((i) => i.id !== 'connected');
+
+  return (
+    <>
+      <header className="mb-4">
+        <h2 className="text-[20px] font-semibold tracking-tight">Integrations</h2>
+        <p className="mt-0.5 text-[13px] text-[var(--laava-muted)]">Apps your agents can reach into.</p>
+      </header>
+
+      <h3 className="laava-app-label">On this PC</h3>
+      <div className="laava-app-card mb-5">
+        <p className="text-[12.5px] leading-[1.5] text-[var(--laava-muted)]">
+          Always ready, no sign-in: {builtIn.map((i) => i.name).join(', ')}. Agents use any app open on your PC through its window, and Chrome for the web.
+        </p>
+      </div>
+
+      <label className="laava-app-search mb-5">
+        <Search className="size-3.5 shrink-0 text-[var(--laava-muted)]" aria-hidden />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search integrations" aria-label="Search integrations" />
+      </label>
+
+      {error && (
+        <p role="alert" className="mb-4 rounded-[12px] bg-[color-mix(in_srgb,var(--laava-status-error)_14%,transparent)] px-3 py-2 text-[12.5px] text-[var(--laava-status-error)]">
+          {error}
+        </p>
+      )}
+
+      {connectedApps.length > 0 && (
+        <>
+          <h3 className="laava-app-label">Connected</h3>
+          <div className="mb-5 flex flex-col gap-2">
+            {connectedApps.map((app) => (
+              <div key={app.slug} className="laava-app-card">
+                <div className="flex items-start gap-3">
+                  <AppLogo app={app} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-semibold">{app.name}</p>
+                    <p className="text-[12px] leading-[1.45] text-[var(--laava-muted)]">{app.about}</p>
+                  </div>
+                </div>
+                <div className="laava-app-accounts">
+                  {accounts
+                    .filter((a) => a.app === app.slug)
+                    .map((account) => (
+                      <AccountRow key={account.id} account={account} onRemoved={() => void refreshApps()} />
+                    ))}
+                  <button type="button" className="laava-app-add" disabled={!!connecting} onClick={() => void connectApp(app.slug)}>
+                    <span className="laava-app-avatar" aria-hidden>
+                      <Plus className="size-3" />
+                    </span>
+                    {connecting === app.slug ? 'Finish signing in in your browser…' : `Add another ${app.name} account`}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <h3 className="laava-app-label">Available integrations</h3>
+      {!loaded ? (
+        <p className="px-1 py-4 text-[12.5px] text-[var(--laava-muted)]">Loading…</p>
+      ) : available.length === 0 ? (
+        <p className="px-1 py-4 text-[12.5px] text-[var(--laava-muted)]">{q ? 'No app matches that.' : 'Every app on offer is connected.'}</p>
+      ) : (
+        <div className="laava-app-list">
+          {available.map((app) => (
+            <div key={app.slug} className="laava-app-row">
+              <AppLogo app={app} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-semibold">{app.name}</p>
+                <p className="line-clamp-2 text-[12px] leading-[1.45] text-[var(--laava-muted)]">{app.about}</p>
+              </div>
+              <ConnectButton app={app} />
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="mt-3 px-1 text-[11.5px] leading-[1.5] text-[var(--laava-muted)]">
+        Connecting opens the app's own sign-in in your browser. Agents then work in it for you; before anything that sends, posts or deletes what you did not ask for, they ask you first.
+      </p>
+    </>
+  );
+}

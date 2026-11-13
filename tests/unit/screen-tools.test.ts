@@ -90,7 +90,7 @@ describe("working another app's controls", () => {
     const tools = screenTools(shell);
     await tool(tools, 'see_window').run({ app: 'calculator' }, ctx);
     await tool(tools, 'type_into').run({ id: 'e41', text: 'dogs' }, ctx);
-    expect(asked.filter((a) => a[0] === 'type')).toEqual([['type', '@s9:e41', 'dogs'], ['type', '@s9:e41', 'dogs', '--headed']]);
+    expect(asked.filter((a) => a[0] === 'type')).toEqual([['type', '@s9:e41', 'dogs'], ['type', '@s9:e41', 'dogs', '--headed', '--interval-ms', '18']]);
     expect(asked.filter((a) => a[0] === 'snapshot' || a[0] === 'list-windows').flat()).not.toContain('--headed');
   });
 

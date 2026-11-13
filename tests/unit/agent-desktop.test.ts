@@ -170,11 +170,12 @@ describe('a whole job, start to finish', () => {
     return { message: { role: 'assistant', content: null, tool_calls: [call] }, text: '', calls: [{ id: 'c0', name, args }], model: 'fake', ms: 1 };
   };
   const says = (text: string): ModelTurn => ({ message: { role: 'assistant', content: text }, text, calls: [], model: 'fake', ms: 1 });
-  const run = async (tools: AgentTool[], ...turns: ModelTurn[]): Promise<AgentJob> => {
+  const run = async (tools: AgentTool[], ...turns: ModelTurn[]): Promise<AgentJob> => runAsked('do it and close it when done', tools, ...turns);
+  const runAsked = async (request: string, tools: AgentTool[], ...turns: ModelTurn[]): Promise<AgentJob> => {
     const complete: CompleteTurn = async () => turns.shift()!;
     const hub = new AgentHub(complete, tools);
     const finished = new Promise<AgentJob>((resolve) => hub.on('finished', resolve));
-    hub.start('do it');
+    hub.start(request);
     return finished;
   };
 
@@ -229,5 +230,22 @@ describe('a whole job, start to finish', () => {
   it('a step for a tool that does not exist has no kind', async () => {
     const job = await run([], calls('launch_rocket', {}), says('I cannot do that.'));
     expect(job.steps[0]).toMatchObject({ kind: null, status: 'failed' });
+  });
+});
+
+describe('an agent does only what was asked', () => {
+  it('never closes an app the user did not ask to close, and does not report the job as done', async () => {
+    const pc = fakeComputer({}, { running: ['Notepad'] });
+    const turns: ModelTurn[] = [
+      { message: { role: 'assistant', content: null, tool_calls: [{ id: 'c0', type: 'function', function: { name: 'close_app', arguments: '{"name":"notepad"}' } }] }, text: '', calls: [{ id: 'c0', name: 'close_app', args: { name: 'notepad' } }], model: 'fake', ms: 1 },
+      { message: { role: 'assistant', content: 'Typed it, then closed Notepad.' }, text: 'Typed it, then closed Notepad.', calls: [], model: 'fake', ms: 1 },
+    ];
+    const hub = new AgentHub(async () => turns.shift()!, appTools(pc.shell));
+    hub.start('in notepad type: hello');
+    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+    const job = hub.getSnapshot()[0];
+    expect(job.steps[0]).toMatchObject({ status: 'failed', detail: expect.stringMatching(/did not ask to close/) });
+    expect(job.status).toBe('failed');
+    expect(job.result).toMatch(/one step did not work/);
   });
 });

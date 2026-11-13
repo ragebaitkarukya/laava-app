@@ -48,7 +48,7 @@ describe('AgentHub', () => {
     hub.on('shownElsewhere', (job) => events.push(`shown elsewhere after ${job.steps.length} steps`));
     hub.on('finished', (job) => events.push(`finished ${job.status}`));
 
-    expect(await hub.tryStart('play the latest video')).toEqual({ job: 1 });
+    expect(await hub.tryStart('play the latest video')).toEqual({ job: 1, jobs: [1] });
     expect(hub.getJob(1)).toMatchObject({ status: 'running', request: 'play the latest video' });
     await settle();
 

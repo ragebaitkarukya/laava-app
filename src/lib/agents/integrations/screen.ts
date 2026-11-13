@@ -88,14 +88,23 @@ export function describeControls(tree: UiNode): { lines: string[]; controls: Map
 }
 
 export function screenTools(shell: CallShell = callShell): AgentTool[] {
-  /** The controls of the window last looked at, by short id. */
-  let seen: { window: UiWindow; controls: Map<string, { ref: string; role: string; name: string }> } | null = null;
+  type Seen = { window: UiWindow; controls: Map<string, { ref: string; role: string; name: string }> };
+  /** For each job (jobs run at the same time), the controls of the window it last looked at, by short id. */
+  const seenBy = new Map<number, Seen>();
+  let job = 0;
+  const seenNow = () => seenBy.get(job) ?? null;
 
   async function ask<T>(...args: string[]): Promise<T> {
     let answer = JSON.parse(await shell<string>('desktop_ui', { args })) as Answer<T>;
     // The control takes no quiet press or typing: once more, with a real click or real keystrokes aimed at it.
     if (!answer.ok && (args[0] === 'click' || args[0] === 'type') && /fallback is denied/i.test(answer.error?.message ?? '')) {
-      answer = JSON.parse(await shell<string>('desktop_ui', { args: [...args, '--headed'] })) as Answer<T>;
+      // Real keystrokes go one at a time with a short gap: sent all at once, Notepad dropped and repeated letters
+      // ("AskLaava was here" arrived as "AskLaava eeeeeeee", 2026-11-13).
+      const realInput = args[0] === 'type' ? ['--headed', '--interval-ms', '18'] : ['--headed'];
+      // Real input goes to the window in front: bring this one forward first (Windows refused it otherwise).
+      const target = seenNow()?.window;
+      if (target) await shell<string>('desktop_ui', { args: ['focus-window', '--window-id', target.id] }).catch(() => '');
+      answer = JSON.parse(await shell<string>('desktop_ui', { args: [...args, ...realInput] })) as Answer<T>;
     }
     if (!answer.ok) {
       const stale = answer.error?.code === 'STALE_REF' || answer.error?.code === 'AMBIGUOUS_TARGET';
@@ -107,12 +116,12 @@ export function screenTools(shell: CallShell = callShell): AgentTool[] {
   async function look(window: UiWindow): Promise<{ lines: string[]; more: number }> {
     const snapshot = await ask<{ tree: UiNode }>('snapshot', '--window-id', window.id, '--compact', '--timeout-ms', '6000');
     const described = describeControls(snapshot.tree);
-    seen = { window, controls: described.controls };
+    seenBy.set(job, { window, controls: described.controls });
     return described;
   }
 
   function control(id: string): { ref: string; role: string; name: string } {
-    const found = seen?.controls.get(id.replace(/^@?(?:.*:)?/, ''));
+    const found = seenNow()?.controls.get(id.replace(/^@?(?:.*:)?/, ''));
     if (!found) throw new Error(`There is no control "${id}" in the window last looked at. Use see_window first, and the ids it gives.`);
     return found;
   }
@@ -124,12 +133,14 @@ export function screenTools(shell: CallShell = callShell): AgentTool[] {
    * each step slower than the one before (measured 2026-11-13: 2 s a press growing to 9 s).
    */
   const after = async () => {
+    const seen = seenNow();
     if (!seen) return {};
     const before = [...seen.controls.entries()].map(([id, c]) => `${id} ${c.role} ${c.name}`).join('|');
     await new Promise((settle) => setTimeout(settle, 350));
     const now = await look(seen.window).catch(() => null);
-    if (!now || !seen) return {};
-    const same = [...seen.controls.entries()].map(([id, c]) => `${id} ${c.role} ${c.name}`).join('|') === before;
+    const latest = seenNow();
+    if (!now || !latest) return {};
+    const same = [...latest.controls.entries()].map(([id, c]) => `${id} ${c.role} ${c.name}`).join('|') === before;
     if (same) return { window_says_now: now.lines.filter((line) => line.startsWith('  text')).map((line) => line.trim()).join('\n') || '(no text)', controls: 'the same as before, with the same ids' };
     return { window_now: now.lines.join('\n'), ...(now.more ? { not_shown: `${now.more} more controls` } : {}) };
   };
@@ -142,7 +153,8 @@ export function screenTools(shell: CallShell = callShell): AgentTool[] {
       'Reads what is in an open window of any app: every button, field, list item and piece of text, each control with a short id (e12). Use it to find out what an app shows, and always before press_control, type_into or scroll_in. The app must be open (use open_app first). Give the app name ("Notepad", "Calculator", "Settings") or part of the window title.',
     parameters: { type: 'object', properties: { app: { type: 'string', description: 'The app name or part of its window title' } }, required: ['app'] },
     describe: (args) => `Looking at ${typeof args.app === 'string' ? args.app : 'the window'}`,
-    async run(args) {
+    async run(args, ctx) {
+      job = ctx?.jobId ?? 0;
       const wanted = requireString(args, 'app');
       const windows = await ask<UiWindow[]>('list-windows');
       const window = matchWindow(wanted, windows);
@@ -176,10 +188,11 @@ export function screenTools(shell: CallShell = callShell): AgentTool[] {
     },
     describe: (args) => {
       const ids = Array.isArray(args.ids) ? args.ids : [args.id];
-      const name = typeof ids[0] === 'string' ? seen?.controls.get(ids[0])?.name : '';
+      const name = typeof ids[0] === 'string' ? seenNow()?.controls.get(ids[0])?.name : '';
       return ids.length > 1 ? `Pressing ${ids.length} controls` : name ? `Pressing “${short(name)}”` : 'Pressing a control';
     },
-    async run(args) {
+    async run(args, ctx) {
+      job = ctx?.jobId ?? 0;
       // Every id is checked before anything is pressed: a list with one wrong id presses nothing.
       const targets = idsOf(args).map(control);
       const pressed: string[] = [];
@@ -200,10 +213,11 @@ export function screenTools(shell: CallShell = callShell): AgentTool[] {
     description: 'Types text into one field of the window last read with see_window (a text box, a search box, a document). Give the field id (e13) and the text. Never for a password, PIN or card field: those are refused.',
     parameters: { type: 'object', properties: { id: { type: 'string', description: 'The field id from see_window' }, text: { type: 'string', description: 'What to type' } }, required: ['id', 'text'] },
     describe: (args) => {
-      const name = typeof args.id === 'string' ? seen?.controls.get(args.id)?.name : '';
+      const name = typeof args.id === 'string' ? seenNow()?.controls.get(args.id)?.name : '';
       return name ? `Typing into “${short(name)}”` : 'Typing';
     },
-    async run(args) {
+    async run(args, ctx) {
+      job = ctx?.jobId ?? 0;
       const target = control(requireString(args, 'id'));
       if (typeof args.text !== 'string' || !args.text) throw new Error('Missing "text".');
       if (SECRET_FIELD.test(`${target.name} ${target.role}`)) throw new Error('That is a password or payment field. AskLaava does not type into those; the user fills it in.');
@@ -223,7 +237,8 @@ export function screenTools(shell: CallShell = callShell): AgentTool[] {
       required: ['id', 'direction'],
     },
     describe: (args) => `Scrolling ${typeof args.direction === 'string' ? args.direction : 'down'}`,
-    async run(args) {
+    async run(args, ctx) {
+      job = ctx?.jobId ?? 0;
       const target = control(requireString(args, 'id'));
       const direction = ['up', 'down', 'left', 'right'].includes(String(args.direction)) ? String(args.direction) : 'down';
       const amount = Math.min(10, Math.max(1, Math.round(Number(args.amount) || 3)));

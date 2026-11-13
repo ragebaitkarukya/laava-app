@@ -48,12 +48,28 @@ export type CompleteTurn = (messages: readonly AgentMessage[], tools: readonly A
  */
 const BUSY_RETRY_PAUSES_MS = [4000, 10000, 20000];
 
+/**
+ * A conversation this long (a research job with pages in it) goes to Gemini first: Groq's free tier refuses
+ * requests past about 8,000 tokens a minute, and two pages and the tools are already more than that
+ * (measured 2026-11-13: every route failed for a minute on a report about global warming).
+ */
+const LONG_CONVERSATION_CHARS = 14_000;
+
+/** The routes for this conversation, longest-context first when it is long; a long one also gets more time to answer. */
+export function routesFor(messages: readonly AgentMessage[]): { routes: readonly ModelRoute[]; deadlineMs: number } {
+  const long = JSON.stringify(messages).length > LONG_CONVERSATION_CHARS;
+  if (!long) return { routes: AGENT_ROUTES, deadlineMs: AGENT_STEP_DEADLINE_MS };
+  const gemini = AGENT_ROUTES.filter((r) => r.model.startsWith('gemini'));
+  return { routes: [...gemini, ...AGENT_ROUTES.filter((r) => !gemini.includes(r))], deadlineMs: AGENT_STEP_DEADLINE_MS * 3 };
+}
+
 export const completeTurn: CompleteTurn = async (messages, tools, signal) => {
+  const { routes, deadlineMs } = routesFor(messages);
   for (let round = 0; ; round++) {
     const failures: string[] = [];
-    for (const [i, route] of AGENT_ROUTES.entries()) {
-      const last = i === AGENT_ROUTES.length - 1;
-      const attempt = AbortSignal.any([signal, AbortSignal.timeout(AGENT_STEP_DEADLINE_MS * (last ? 3 : 1))]);
+    for (const [i, route] of routes.entries()) {
+      const last = i === routes.length - 1;
+      const attempt = AbortSignal.any([signal, AbortSignal.timeout(deadlineMs * (last ? 3 : 1))]);
       const started = performance.now();
       try {
         const message = await request(route, messages, tools, attempt);

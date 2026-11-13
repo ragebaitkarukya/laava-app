@@ -29,6 +29,7 @@ import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surfa
 import { playSound, tapOnPress } from '../../lib/sounds';
 import type { Area } from '../../lib/focus-area';
 import { FocusArea } from './FocusArea';
+import { keepUpToDate } from '../../lib/updates';
 import { isDesktopShell, captureScreen, keyboardWishChanged, onSummon, trackKeyboardWish } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
@@ -132,6 +133,16 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   // Small sounds: a tap on anything pressed, notes when a job starts and when it ends (Settings can turn them off).
   useEffect(() => tapOnPress(), []);
   useEffect(() => agents.on('started', () => playSound('start')), [agents]);
+  // A newer version is fetched in the background and put in place only when nothing is in the way.
+  const [updating, setUpdating] = useState<string | null>(null);
+  useEffect(
+    () =>
+      keepUpToDate({
+        busy: () => surfaceNow.current === 'expanded' || agents.getSnapshot().some((job) => job.status === 'running'),
+        installing: (version) => setUpdating(version),
+      }),
+    [agents]
+  );
   useEffect(() => agents.on('finished', (job) => job.status !== 'stopped' && playSound(job.status === 'done' ? 'done' : 'fail')), [agents]);
   useEffect(
     () =>
@@ -178,7 +189,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   }, [surface, openPanel, setCardOpen]);
 
   const cardCount = Math.max(1, lessonState.cards.length);
-  const status = islandStatus(conversation, agentJobs, lessonState.status, lessonState.title, companionName);
+  const status = updating ? { label: `Updating to ${updating}. Back in a moment.`, tone: 'working' as const } : islandStatus(conversation, agentJobs, lessonState.status, lessonState.title, companionName);
 
   return (
     <div className="relative h-screen w-screen select-none overflow-hidden bg-transparent">

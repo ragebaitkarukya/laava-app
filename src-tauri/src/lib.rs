@@ -25,6 +25,7 @@ mod desktop;
 mod media;
 mod signin;
 mod ui;
+mod web;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -150,6 +151,8 @@ pub fn run() {
     .manage(desktop::WantsKeyboard::default())
     .plugin(tauri_plugin_http::init())
     .plugin(tauri_plugin_opener::init())
+    .plugin(tauri_plugin_updater::Builder::new().build())
+    .plugin(tauri_plugin_process::init())
     .plugin(
       tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, _shortcut, event| {
@@ -183,6 +186,7 @@ pub fn run() {
       media::spotify_play,
       signin::await_sign_in,
       ui::desktop_ui,
+      web::web_get,
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

@@ -9,6 +9,9 @@
 import { callShell, type CallShell } from '../../desktop-shell';
 import { requireString, type AgentTool, type Integration } from '../tools';
 
+/** Words with which a person asks for something to be closed. */
+const ASKED_TO_CLOSE = /\b(?:close|quit|exit|shut|kill|end|stop)\b/i;
+
 export interface InstalledApp {
   name: string;
   /** What Windows starts it by. */
@@ -128,7 +131,10 @@ export function appTools(shell: CallShell = callShell): AgentTool[] {
       "Closes an app that is open (Spotify, Chrome, Notepad, any program): asks each of its windows to close, as its own X button does, and checks that they are gone. It never forces anything shut, so an app with unsaved work may stay open to ask the user. Give the app's name as the user said it.",
     parameters: { type: 'object', properties: { name: { type: 'string', description: 'The app name, e.g. "Spotify" or "chrome"' } }, required: ['name'] },
     describe: (args) => `Closing ${typeof args.name === 'string' ? args.name : 'the app'}`,
-    async run(args) {
+    async run(args, ctx) {
+      // Closing loses what is open in the app: only when the user asked to close something (seen 2026-11-13: an
+      // agent asked to type into Notepad closed it, and answered its "save?" question, by itself).
+      if (ctx?.request !== undefined && !ASKED_TO_CLOSE.test(ctx.request)) throw new Error('The user did not ask to close anything, so nothing was closed. Report what was done, and what could not be done.');
       const name = spokenAppName(requireString(args, 'name'));
       const result = await shell<ClosedApp>('app_close', { name });
       if (result.still_open.length) {

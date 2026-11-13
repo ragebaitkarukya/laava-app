@@ -20,7 +20,7 @@ use std::time::Duration;
 use tauri::Manager;
 
 /// The requests the page may make of agent-desktop.
-const ALLOWED: [&str; 5] = ["list-windows", "snapshot", "click", "type", "scroll"];
+const ALLOWED: [&str; 6] = ["list-windows", "snapshot", "click", "type", "scroll", "focus-window"];
 /// Options that write files to disk or read from a pipe.
 const REFUSED_OPTIONS: [&str; 5] = ["--screenshot", "--trace", "--trace-strict", "--debug", "--stdin"];
 /// The only requests that may use the real mouse or keyboard.
@@ -117,7 +117,7 @@ mod tests {
     }
     // The real mouse or keyboard: to press or type into one control, and for nothing else.
     assert!(is_allowed(&args(&["click", "@s1:e4", "--headed"])).is_ok());
-    assert!(is_allowed(&args(&["type", "@s1:e4", "hi", "--headed"])).is_ok());
+    assert!(is_allowed(&args(&["type", "@s1:e4", "hi", "--headed", "--interval-ms", "18"])).is_ok());
     assert!(is_allowed(&args(&["scroll", "@s1:e4", "--headed"])).is_err());
     assert!(is_allowed(&args(&["snapshot", "--headed"])).is_err());
     assert!(is_allowed(&args(&["snapshot", "--screenshot=C:\\x.html"])).is_err());

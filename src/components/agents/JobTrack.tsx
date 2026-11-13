@@ -15,6 +15,8 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import type { AgentHub, AgentJob, AgentStep } from '../../lib/agents/agent-hub';
 import { TypingDots } from '../chat/TypingDots';
+import { SafeMarkdown } from '../chat/SafeMarkdown';
+import { openInBrowser } from '../../lib/desktop-shell';
 import { ActivityIcon, jobActivity, type IconKind } from './ActivityIcon';
 import { agentLine, jobColour, jobTitle, JOB_COLOURS, reportMessages, STATUS_WORD, stillWorkingNote, useJobTime } from './useAgents';
 
@@ -116,7 +118,9 @@ export const JobTrack: React.FC<JobTrackProps> = ({ hub, job, children }) => {
   const line = agentLine(job);
   const tileRef = useDoneBurst(job);
   // What it reports, then (as a person would add) what else is still in hand. Read once the job has ended; it cannot change after.
-  const says = running ? [] : [...reportMessages(job.result ?? ''), ...stillWorkingNote(job, hub.getSnapshot())];
+  // A research job's report is read as one piece (a title and its points); anything else as a few short messages.
+  const report = !running && job.sources.length > 0 && /\n\s*- /.test(job.result ?? '');
+  const says = running ? [] : [...(report ? [] : reportMessages(job.result ?? '')), ...stillWorkingNote(job, hub.getSnapshot())];
 
   return (
     <article {...jobProps(job)} className="laava-track">
@@ -145,6 +149,11 @@ export const JobTrack: React.FC<JobTrackProps> = ({ hub, job, children }) => {
         </div>
       ) : (
         <div className="flex flex-col items-start gap-1">
+          {report && (
+            <div className="laava-say laava-report select-text">
+              <SafeMarkdown text={job.result ?? ''} />
+            </div>
+          )}
           {says.map((text, i) => (
             <p key={i} className="laava-say select-text" style={{ '--i': i } as React.CSSProperties}>
               {text}
@@ -152,10 +161,42 @@ export const JobTrack: React.FC<JobTrackProps> = ({ hub, job, children }) => {
           ))}
         </div>
       )}
+      {job.sources.length > 0 && <Sources sources={job.sources} />}
       {children}
     </article>
   );
 };
+
+const site = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+};
+
+/** The pages a job read, as chips that open them in the browser. */
+function Sources({ sources }: { sources: readonly { title: string; url: string }[] }) {
+  return (
+    <div className="laava-sources" aria-label="Sources">
+      <p className="text-[11.5px] text-[var(--laava-muted)]">
+        Read {sources.length} {sources.length === 1 ? 'site' : 'sites'}
+      </p>
+      <ul className="flex flex-wrap gap-1.5">
+        {sources.map((source) => (
+          <li key={source.url}>
+            <button type="button" className="laava-source" title={source.title} onClick={() => void openInBrowser(source.url)}>
+              <span className="laava-source-letter" aria-hidden>
+                {site(source.url).charAt(0).toUpperCase()}
+              </span>
+              {site(source.url)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /**
  * A job on Home: a card made like the notepad's. A head strip (its drawing, its state, the way to stop it),

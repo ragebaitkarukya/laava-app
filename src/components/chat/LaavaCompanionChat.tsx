@@ -154,10 +154,11 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       const check = await agents.tryStart(text, { history: historyPayload.slice(0, -1), signal: abortController.signal });
       if (abortController.signal.aborted) return;
       if (check.job !== null) {
-        const jobId = check.job;
+        const jobIds = check.jobs;
         abortControllerRef.current = null;
         setIsStreaming(false);
-        setMessages((prev) => [...prev, { id: `agent-${jobId}`, agentJobId: jobId }]);
+        // A message that asked for several separate things has a card for each, all working at once.
+        setMessages((prev) => [...prev, ...jobIds.map((jobId) => ({ id: `agent-${jobId}`, agentJobId: jobId }))]);
         return;
       }
       setAgentsBusy(check.because === 'unavailable');

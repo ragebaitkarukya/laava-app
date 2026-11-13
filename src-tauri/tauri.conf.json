@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "AskLaava",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.asklaava.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -33,6 +33,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "resources": ["resources/agent-desktop.exe", "resources/agent-desktop-NOTICE.txt", "resources/agent-desktop-LICENSE.txt"],
     "icon": [
       "icons/32x32.png",
@@ -43,6 +44,13 @@
     ],
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEEwN0Q4QzZCM0MwNDg0QjQKUldTMGhBUThhNHg5b0l6R1lwYWoyOVcyWC91djFxbWs4bmRMRmxZSm9MYzBKRWVZdzVEcXNKVUEK",
+      "endpoints": ["https://gdawgslubzadzlnaywhw.supabase.co/storage/v1/object/public/downloads/latest.json"],
+      "windows": { "installMode": "passive" }
     }
   }
 }

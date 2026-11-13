@@ -8,6 +8,10 @@
 export interface ToolContext {
   /** Aborted when the user stops the agent; every tool must give up promptly. */
   signal: AbortSignal;
+  /** The job this step belongs to: jobs run at the same time, so a tool that remembers something keeps it per job. */
+  jobId?: number;
+  /** What the user asked for, in their words: a tool that changes something irreversible checks it was asked for. */
+  request?: string;
 }
 
 /**
@@ -17,6 +21,12 @@ export interface ToolContext {
  */
 export type ActivityKind = 'app' | 'close' | 'search' | 'look' | 'read' | 'write' | 'folder' | 'move' | 'copy' | 'bin' | 'open' | 'web' | 'video' | 'music' | 'mail';
 
+/** A web page a job read, shown to the user as where its answer came from. */
+export interface Source {
+  title: string;
+  url: string;
+}
+
 export interface ToolOutcome {
   /** What happened, for the activity log, in plain words ("Opened it in Chrome"). */
   summary: string;
@@ -24,6 +34,8 @@ export interface ToolOutcome {
   data: unknown;
   /** The result is now on screen in another app (a page opened in the browser), so AskLaava's panel should get out of its way. */
   showsElsewhere?: boolean;
+  /** Pages this step read: listed on the job's card as its sources. */
+  sources?: Source[];
 }
 
 export interface AgentTool<Args = Record<string, unknown>> {

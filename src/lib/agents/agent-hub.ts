@@ -11,7 +11,7 @@
 
 import { completeTurn, type AgentMessage, type CompleteTurn, type ModelTurn } from './agent-model';
 import { ALL_TOOLS } from './integrations';
-import type { ActivityKind, AgentTool } from './tools';
+import type { ActivityKind, AgentTool, Source } from './tools';
 
 export type AgentStatus = 'running' | 'done' | 'failed' | 'stopped';
 
@@ -26,6 +26,8 @@ export interface AgentStep {
   detail: string | null;
   /** Milliseconds from the start of the job to the end of this step (null while it runs). */
   endedAtMs: number | null;
+  /** The tool this step ran. */
+  tool?: string;
 }
 
 export interface AgentJob {
@@ -36,7 +38,9 @@ export interface AgentJob {
   /** The apps it has worked in so far ("Chrome"), in order of first use. */
   apps: readonly string[];
   steps: readonly AgentStep[];
-  /** The agent's own words on what was done (or what stopped it): one to three short sentences, a line each. */
+  /** Web pages the job read, in the order it read them: where its answer came from. */
+  sources: readonly Source[];
+  /** The agent's own words on what was done (or what stopped it): a few short sentences, a line each; a research job's report is longer. */
   result: string | null;
   /** Wall-clock time the user asked, for display. */
   startedAt: number;
@@ -49,7 +53,48 @@ export interface AgentJob {
  * is conversation, or the agent model could not be asked just now (busy or
  * down), in which case nobody knows whether it was a task.
  */
-export type TaskCheck = { job: number } | { job: null; because: 'conversation' | 'unavailable' };
+export type TaskCheck = { job: number; jobs: number[] } | { job: null; because: 'conversation' | 'unavailable' };
+
+/**
+ * Offered to the agent model only on its first look at a message: a message that asks for several separate
+ * things ("play lofi, and find me a pasta recipe, and close Notepad") becomes one job each, all running at once.
+ */
+export const SPLIT_TOOL: AgentTool<{ tasks?: unknown }> = {
+  name: 'split_into_jobs',
+  app: 'AskLaava',
+  kind: 'app',
+  description:
+    'Use ONLY when the message asks for two or more separate things that do not depend on each other (for example "play some lofi and also find me a pasta recipe"). Give each one as its own complete request, written so it makes sense alone (repeat names and details). Each becomes its own job and they run at the same time. Do not split one task into its steps: "find the invoices and move them into a folder" is ONE job.',
+  parameters: { type: 'object', properties: { tasks: { type: 'array', items: { type: 'string' }, description: 'Each separate request, complete on its own' } }, required: ['tasks'] },
+  describe: () => 'Splitting the request',
+  async run() {
+    return { summary: 'Split', data: {} };
+  },
+};
+
+/**
+ * A step that changed something (pressing, typing, writing, moving...) and failed, with no later step of the same
+ * tool that worked: the job did not do all it says. Looking and searching that failed and were tried another way
+ * do not count.
+ */
+export function failedNeverRedone(steps: readonly AgentStep[]): AgentStep | null {
+  const changes = new Set(['press_control', 'type_into', 'write_file', 'create_folder', 'move_item', 'copy_item', 'delete_item', 'open_path', 'play_on_spotify', 'media_control', 'open_app', 'close_app', 'open_in_browser', 'youtube_latest_video']);
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i];
+    if (step.status !== 'failed' || !step.tool || !changes.has(step.tool)) continue;
+    if (!steps.slice(i + 1).some((later) => later.tool === step.tool && later.status === 'done')) return step;
+  }
+  return null;
+}
+
+/** At most this many jobs from one message: more is almost always a misreading. */
+const MAX_SPLIT = 6;
+
+/** The separate requests the model gave, cleaned: empty and repeated ones dropped. */
+export function splitTasks(args: Record<string, unknown>): string[] {
+  const tasks = Array.isArray(args.tasks) ? args.tasks : [];
+  return [...new Set(tasks.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter((t) => t.length > 2))].slice(0, MAX_SPLIT);
+}
 
 export interface ChatTurn {
   role: 'user' | 'assistant';
@@ -65,7 +110,7 @@ export type AgentEvent = 'started' | 'finished' | 'shownElsewhere';
 
 const MAX_TURNS = 16;
 /** If the agent model has not said whether a message is a task by now, it is treated as conversation, so chat never waits long. */
-const TASK_CHECK_DEADLINE_MS = 5000;
+const TASK_CHECK_DEADLINE_MS = 9000;
 /** How much earlier conversation an agent sees, so "play his newest one" can be resolved. */
 const CONTEXT_TURNS = 6;
 const NOT_A_TASK = 'NOT_A_TASK';
@@ -80,6 +125,9 @@ You can start and close installed apps, play music in Spotify, pause, resume and
 - Paths start with a known folder: Desktop, Documents, Downloads, Pictures, Music, Videos, or Home (the user's own folder). Example: Desktop/Trip plan/notes.txt. For later steps use the full paths the tools return.
 - To make something the user wants kept (a note, a file, a document, a web page, a script, or anything they ask to save or put somewhere), write the complete content yourself with write_file, and open it afterwards when it is something the user would want to see. "Make a list", "write a poem" or "draft an email" with no word about a file, a note or saving is something to read in the chat: do not create a file for it.
 - Delete or change only what the user named. If "the old files" or "everything" is unclear, look first and act only on what plainly matches.
+- On your FIRST reply to a message, when split_into_jobs is offered and the message asks for two or more separate things (joined by "and", "also", "then", commas), call split_into_jobs with each of them, and nothing else. They then run as separate jobs at the same time.
+- Research (the user asks you to search, look something up, find out, compare, or write a report or summary): use web_search, then read_page on three to five good pages from different sites, then write the report yourself from what the pages said: a short title line, then the findings as 4 to 8 short points, each on its own line starting with "- ". Plain words, specific facts and numbers from the pages, no links in the text (the sources are listed for the user). Do not report from search snippets alone, and never from your own memory.
+- Do only what was asked. Never close an app, discard or overwrite someone's work, or answer a dialog about unsaved work unless the user asked for exactly that; if something stands in the way, stop and say what.
 - When the task is done, report it the way a person texts a friend: one to three short plain sentences, each on its own line. First what was done; then, only if there is something worth knowing, the specifics (names, titles, where it was saved). Each sentence under 15 words. No markdown, no offers, no questions.
 - If a tool fails, do not repeat the same call and do not work around it by guessing: reply with one sentence saying what stopped it. Never say something was done when it was not.
 - Every tool checks its own result (the window really opened or closed, the song really started). Report what the tool said happened, in its words, not what was asked for.
@@ -150,11 +198,19 @@ export class AgentHub {
     const messages = this.conversation(request, options.history ?? []);
     const asked = { at: Date.now(), clock: performance.now() };
     try {
-      const turn = await this.complete(messages, this.tools, AbortSignal.any([controller.signal, AbortSignal.timeout(TASK_CHECK_DEADLINE_MS)]));
+      const turn = await this.complete(messages, [...this.tools, SPLIT_TOOL], AbortSignal.any([controller.signal, AbortSignal.timeout(TASK_CHECK_DEADLINE_MS)]));
       if (!turn.calls.length) return { job: null, because: 'conversation' };
-      const job = this.addJob(request, controller, asked);
-      void this.run(job.id, messages, turn, controller.signal);
-      return { job: job.id };
+      // Several separate things asked in one message: one job each, all at once, each planned from its own first step.
+      const split = turn.calls.find((call) => call.name === SPLIT_TOOL.name);
+      const tasks = split ? splitTasks(split.args) : [];
+      if (tasks.length > 1) {
+        const ids = tasks.map((task) => this.start(task, options.history ?? []));
+        return { job: ids[0], jobs: ids };
+      }
+      // A split into one is just that job, planned afresh from its own words.
+      const job = this.addJob(tasks[0] ?? request, controller, asked);
+      void this.run(job.id, split ? this.conversation(tasks[0] ?? request, options.history ?? []) : messages, split ? null : turn, controller.signal);
+      return { job: job.id, jobs: [job.id] };
     } catch (err) {
       if (!controller.signal.aborted) console.warn('[Agent] could not check the request:', (err as Error).message);
       return { job: null, because: 'unavailable' };
@@ -200,7 +256,7 @@ export class AgentHub {
 
   /** `asked` is when the user sent the request, if the job is created later than that (after the first plan came back). */
   private addJob(request: string, controller: AbortController, asked = { at: Date.now(), clock: performance.now() }): AgentJob {
-    const job: AgentJob = { id: this.nextId++, request, status: 'running', apps: [], steps: [], result: null, startedAt: asked.at, durationMs: null };
+    const job: AgentJob = { id: this.nextId++, request, status: 'running', apps: [], steps: [], sources: [], result: null, startedAt: asked.at, durationMs: null };
     this.aborts.set(job.id, controller);
     this.starts.set(job.id, asked.clock);
     this.jobs = [...this.jobs, job];
@@ -223,7 +279,9 @@ export class AgentHub {
           const steps = this.getJob(id)?.steps ?? [];
           const lastDone = steps[steps.length - 1];
           const declined = turn.text === NOT_A_TASK;
+          const unfixed = failedNeverRedone(steps);
           if (declined && lastDone?.status === 'done') this.finish(id, 'done', `${lastDone.label}.`);
+          else if (!declined && unfixed) this.finish(id, 'failed', `${plainResult(turn.text)}\nBut one step did not work: ${unfixed.label}${unfixed.detail ? ` (${unfixed.detail.split(/[.(]/)[0].trim()})` : ''}.`);
           else this.finish(id, lastStepFailed || declined ? 'failed' : 'done', declined ? "That isn't something an agent can do yet." : plainResult(turn.text));
           return;
         }
@@ -245,12 +303,14 @@ export class AgentHub {
   /** Runs one tool as one step in the log. A failure is returned (for the model to react to), not thrown. */
   private async runTool(id: number, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ result: unknown } | { error: string }> {
     const tool = this.tools.find((t) => t.name === name);
-    const stepId = this.addStep(id, tool ? tool.describe(args) : `Tried “${name}”, which it cannot do`, tool ? kindOf(tool, args) : null, tool?.app);
+    const stepId = this.addStep(id, tool ? tool.describe(args) : `Tried “${name}”, which it cannot do`, tool ? kindOf(tool, args) : null, tool?.app, name);
     try {
       if (!tool) throw new Error(`There is no tool named ${name}.`);
-      const outcome = await tool.run(args, { signal });
+      const outcome = await tool.run(args, { signal, jobId: id, request: this.getJob(id)?.request });
       if (signal.aborted) return { error: 'Stopped.' };
       this.endStep(id, stepId, { status: 'done', label: outcome.summary });
+      const read = outcome.sources;
+      if (read?.length) this.patch(id, (j) => ({ ...j, sources: [...j.sources, ...read.filter((s) => !j.sources.some((had) => had.url === s.url))] }));
       if (outcome.showsElsewhere) this.emit('shownElsewhere', id);
       return { result: outcome.data };
     } catch (err) {
@@ -264,13 +324,13 @@ export class AgentHub {
     return Math.round(performance.now() - (this.starts.get(id) ?? performance.now()));
   }
 
-  private addStep(id: number, label: string, kind: ActivityKind | null, app?: string): number {
+  private addStep(id: number, label: string, kind: ActivityKind | null, app?: string, tool?: string): number {
     const job = this.getJob(id);
     const stepId = (job?.steps.length ?? 0) + 1;
     this.patch(id, (j) => ({
       ...j,
       apps: app && !j.apps.includes(app) ? [...j.apps, app] : j.apps,
-      steps: [...j.steps, { id: stepId, label, status: 'running', kind, detail: null, endedAtMs: null }],
+      steps: [...j.steps, { id: stepId, label, status: 'running', kind, detail: null, endedAtMs: null, tool }],
     }));
     return stepId;
   }

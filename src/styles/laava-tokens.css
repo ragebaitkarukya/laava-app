@@ -1183,3 +1183,55 @@
 .laava-usage-bar[data-spent='true'] span {
   background: var(--laava-status-error);
 }
+
+/* A research job: its report in one piece, and the sites it read as chips that open them. */
+.laava-report {
+  max-width: 96%;
+  padding: 10px 14px;
+}
+.laava-report ul {
+  margin-top: 6px;
+  padding-left: 18px;
+  list-style: disc;
+}
+.laava-report li + li {
+  margin-top: 4px;
+}
+.laava-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+.laava-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 4px;
+  border-radius: 999px;
+  background: var(--laava-panel-raised);
+  font-size: 12px;
+  transition:
+    background-color 150ms var(--laava-ease-out),
+    transform 150ms var(--laava-ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .laava-source:hover {
+    background: var(--laava-chip);
+  }
+}
+.laava-source:active {
+  transform: scale(0.96);
+}
+.laava-source-letter {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--job);
+  color: var(--job-ink);
+  font-size: 10px;
+  font-weight: 700;
+}

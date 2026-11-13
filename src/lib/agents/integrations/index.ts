@@ -9,8 +9,9 @@ import { chrome } from './chrome';
 import { files } from './files';
 import { media } from './media';
 import { screen } from './screen';
+import { web } from './web';
 
-export const INTEGRATIONS: readonly Integration[] = [apps, media, files, chrome, screen];
+export const INTEGRATIONS: readonly Integration[] = [apps, media, files, chrome, screen, web];
 
 export const ALL_TOOLS: readonly AgentTool[] = INTEGRATIONS.flatMap((integration) => integration.tools);
 

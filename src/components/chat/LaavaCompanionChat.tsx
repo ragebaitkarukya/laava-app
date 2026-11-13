@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, History, Plus, X } from 'lucide-react';
 import { brainService } from '../../lib/freellmapi';
 import { CHAT_ROUTES } from '../../lib/model-routes';
 import { isDesktopShell, readScreenFacts } from '../../lib/desktop-shell';
@@ -8,10 +8,12 @@ import { claimsAction, NO_ACTION_NOTE, NOTHING_DONE } from '../../lib/agents/act
 import { TypingDots } from './TypingDots';
 import { focusArea, FOCUS_NOTE, useFocusArea, type Area } from '../../lib/focus-area';
 import type { ConversationMode } from '../../lib/assistant-surface';
-import type { AgentHub } from '../../lib/agents/agent-hub';
+import type { AgentHub, AgentJob } from '../../lib/agents/agent-hub';
 import { mayBeTask } from '../../lib/agents/integrations';
 import { settingsStore } from '../../lib/settings';
 import { AgentJobCard } from '../agents/AgentJobCard';
+import { JobTrack } from '../agents/JobTrack';
+import { deleteChat, listChats, newChatId, saveChat, whenOf, type SavedChat, type SavedEntry } from '../../lib/chat-history';
 import { LaavaComposer } from './LaavaComposer';
 import { SafeMarkdown } from './SafeMarkdown';
 
@@ -22,8 +24,19 @@ export interface ChatMessage {
   timestamp: number;
 }
 
-/** What the conversation holds: messages, and the places where a background agent was started (shown as its card). */
-type ConversationEntry = ChatMessage | { id: string; agentJobId: number };
+/**
+ * What the conversation holds: messages, the places where a background agent was started (shown as its card),
+ * and, in a chat restored from history, those jobs as they had ended.
+ */
+type ConversationEntry = ChatMessage | { id: string; agentJobId: number } | { id: string; job: AgentJob };
+
+/** A job from a restored chat is over: its card needs no hub (nothing to stop, nothing still running beside it). */
+const ENDED: AgentHub = { stop: () => {}, getSnapshot: () => [] } as unknown as AgentHub;
+
+/** The chat to open on: the one last used, if any. */
+function latestChat(): SavedChat | null {
+  return listChats()[0] ?? null;
+}
 
 interface LaavaCompanionChatProps {
   companionName?: string;
@@ -66,7 +79,11 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   focusRequest,
   askRequest,
 }) => {
-  const [messages, setMessages] = useState<ConversationEntry[]>([]);
+  // The last chat is still there when AskLaava starts again; older ones are in History.
+  const [chatId, setChatId] = useState(() => latestChat()?.id ?? newChatId());
+  const [messages, setMessages] = useState<ConversationEntry[]>(() => latestChat()?.entries ?? []);
+  const [showHistory, setShowHistory] = useState(false);
+  const [chats, setChats] = useState<SavedChat[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingDelta, setStreamingDelta] = useState('');
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
@@ -143,7 +160,13 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
     // An agent's entry reaches the models as a note of what it was asked and what came of it.
-    const historyPayload = newHistory.map((m) => ('agentJobId' in m ? { role: 'assistant' as const, content: agents.describe(m.agentJobId) } : { role: m.role, content: m.content }));
+    const historyPayload = newHistory.map((m) =>
+      'agentJobId' in m
+        ? { role: 'assistant' as const, content: agents.describe(m.agentJobId) }
+        : 'job' in m
+          ? { role: 'assistant' as const, content: `(Background agent, ${m.job.status}. Task: "${m.job.request}".${m.job.result ? ` Outcome: ${m.job.result}` : ''})` }
+          : { role: m.role, content: m.content }
+    );
 
     // A message that sounded like a request to do something, and that no agent took: chat answers it,
     // but chat cannot act, so its reply is checked before it is shown (see action-claims.ts).
@@ -274,14 +297,83 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fires once per request id, with the conversation as it is then
   }, [askRequest]);
 
+  // Kept on this computer as it changes, with each job as it stands (a job that ends later is saved again then).
+  useEffect(() => {
+    const save = () =>
+      saveChat(
+        chatId,
+        messages.flatMap((m): SavedEntry[] => {
+          if (!('agentJobId' in m)) return [m];
+          const job = agents.getJob(m.agentJobId);
+          return job ? [{ id: m.id, job }] : [];
+        })
+      );
+    save();
+    return agents.on('finished', save);
+  }, [chatId, messages, agents]);
+
+  const openChat = (chat: SavedChat | null) => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsStreaming(false);
+    setErrorNotice(null);
+    setChatId(chat?.id ?? newChatId());
+    setMessages(chat?.entries ?? []);
+    setShowHistory(false);
+    stickToBottomRef.current = true;
+  };
+
   const hasMessages = messages.length > 0 || isStreaming;
   const markedArea = useFocusArea();
 
   return (
     <section
       aria-label={companionName}
-      className="flex h-full w-full flex-col overflow-hidden"
+      className="relative flex h-full w-full flex-col overflow-hidden"
     >
+      {/* This chat's own controls: past chats, and a new one. */}
+      <div className="laava-chat-bar">
+        <button type="button" className="laava-chat-tool" aria-expanded={showHistory} onClick={() => (setChats(listChats()), setShowHistory((open) => !open))}>
+          <History className="size-3.5" aria-hidden />
+          History
+        </button>
+        <button type="button" className="laava-chat-tool" onClick={() => openChat(null)} disabled={messages.length === 0}>
+          <Plus className="size-3.5" aria-hidden />
+          New chat
+        </button>
+      </div>
+      {showHistory && (
+        <div className="laava-history" role="dialog" aria-label="Past chats">
+          {chats.length === 0 ? (
+            <p className="px-3 py-6 text-center text-[13px] text-[var(--laava-muted)]">No chats yet.</p>
+          ) : (
+            <ul>
+              {chats.map((chat) => (
+                <li key={chat.id} className="laava-history-row" data-current={chat.id === chatId}>
+                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openChat(chat)}>
+                    <span className="block truncate text-[13.5px] font-medium">{chat.title}</span>
+                    <span className="block text-[11.5px] text-[var(--laava-muted)]">{whenOf(chat.updatedAt)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete “${chat.title}”`}
+                    title="Delete"
+                    className="laava-history-delete"
+                    onClick={() => {
+                      deleteChat(chat.id);
+                      setChats(listChats());
+                      if (chat.id === chatId) openChat(null);
+                    }}
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       {/* Conversation */}
       <div
         ref={scrollRef}
@@ -301,7 +393,9 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         {hasMessages && <div className="mt-auto" />}
 
         {messages.map((msg) =>
-          'agentJobId' in msg ? (
+          'job' in msg ? (
+            <JobTrack key={msg.id} hub={ENDED} job={msg.job} />
+          ) : 'agentJobId' in msg ? (
             <AgentJobCard key={msg.id} hub={agents} jobId={msg.agentJobId} />
           ) : (
             <div key={msg.id} className={`laava-enter flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>

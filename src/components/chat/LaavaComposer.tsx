@@ -23,7 +23,7 @@ interface LaavaComposerProps {
 const MAX_TEXT_HEIGHT = 132;
 
 /** What is said when dictation cannot do its job, by what went wrong (given the microphone's name). */
-const DICTATION_TROUBLE: Partial<Record<DictationState, (microphone: string) => string>> = {
+export const DICTATION_TROUBLE: Partial<Record<DictationState, (microphone: string) => string>> = {
   denied: () => "I can't hear you: the microphone is blocked. Turn it on in Windows Settings, under Privacy & security, Microphone.",
   unsupported: () => 'No microphone was found on this computer.',
   failed: () => "I couldn't write that down. Say it once more.",

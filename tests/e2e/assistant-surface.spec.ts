@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { installModelReplay, askInChat } from './helpers/model-replay.ts';
+import { installModelReplay, askInChat, openTheChat } from './helpers/model-replay.ts';
 
 test('the assistant panel collapses and hides without losing the conversation or draft', async ({ page }) => {
   await installModelReplay(page, { lessonLines: ['NONE'], intervalMs: 5, chatReply: 'Photosynthesis turns light into sugar.' });
@@ -24,12 +24,12 @@ test('the assistant panel collapses and hides without losing the conversation or
   await expect(prompt).toBeFocused();
   await expect(page.getByText('Photosynthesis turns light into sugar.')).toBeVisible();
 
-  // Escape twice hides everything; the shortcut brings the same conversation back.
+  // Escape twice hides everything; a click on the island brings the same conversation back.
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(capsule).toBeHidden();
   await expect(panel).toBeHidden();
-  await page.keyboard.press('Alt+Space');
+  await openTheChat(page);
   await expect(page.getByText('Photosynthesis turns light into sugar.')).toBeVisible();
   await expect(prompt).toHaveValue('a half-written follow-up');
 });

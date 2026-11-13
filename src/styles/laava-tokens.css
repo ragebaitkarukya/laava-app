@@ -203,9 +203,12 @@
   opacity: 0;
   transition: opacity 260ms var(--laava-ease-out);
 }
-.laava-island-shade[data-on='true'] {
+.laava-island-shade:not([data-on='off']) {
   opacity: 1;
   transition-duration: 420ms;
+}
+.laava-island-shade[data-on='jobs'] {
+  background: radial-gradient(ellipse 42% 62% at 50% 0, rgb(0 0 0 / 62%), rgb(0 0 0 / 30%) 45%, transparent 80%);
 }
 
 /* The field you type in, wherever it appears: white, with dark ink, standing a little off the island. */
@@ -480,14 +483,13 @@
 /*
  * A job (components/agents/JobTrack.tsx). Each job has its own pastel (--job,
  * set on it) and the colour is used whole: a surface in it (.laava-job-colour)
- * is paper in that colour, a shade deeper at the top than at the bottom, with
- * fine dots and dark ink on it, and it stands off the island like a slab: a
+ * is paper in that colour, a shade deeper at the top than at the bottom, plain
+ * (no dots), with dark ink on it, and it stands off the island like a slab: a
  * light top edge, a darker edge under it, a deep shadow. Never a tint over
  * black. Red only for what failed, grey for what was stopped.
  */
 .laava-job-colour {
   background:
-    radial-gradient(circle, color-mix(in srgb, var(--job-ink) 15%, transparent) 1px, transparent 1.4px) 0 0 / 11px 11px,
     linear-gradient(180deg, color-mix(in oklch, var(--job) 90%, #000) 0%, var(--job) 46%, color-mix(in oklch, var(--job) 72%, #fff) 100%);
   color: var(--job-ink);
   box-shadow:
@@ -669,7 +671,7 @@
   flex: none;
   align-items: center;
   height: 14px;
-  color: color-mix(in srgb, var(--job-ink) 58%, var(--job));
+  color: color-mix(in oklch, var(--job) 52%, #000);
 }
 .laava-trail li {
   display: flex;
@@ -687,7 +689,7 @@
 }
 .laava-trail li[data-status='running'],
 .laava-trail li[data-status='done']:last-child {
-  color: var(--job-ink);
+  color: color-mix(in oklch, var(--job) 36%, #000);
 }
 .laava-trail li[data-status='failed'] {
   color: #a8201a;
@@ -739,21 +741,27 @@
   justify-content: space-between;
   height: 38px;
   padding: 0 7px;
-  border-bottom: 1px solid color-mix(in srgb, var(--job-ink) 14%, transparent);
-  background: color-mix(in srgb, var(--job-ink) 6%, transparent);
+  border-bottom: 1px solid color-mix(in oklch, var(--job) 70%, #000);
+  background: color-mix(in oklch, var(--job) 86%, #000);
 }
 /* On the colour the tile turns round: dark while the job works, with the drawing in the job's colour. */
 .laava-card .laava-track-tile {
-  --ink-back: color-mix(in srgb, var(--job-ink) 12%, var(--job));
-  background: color-mix(in srgb, var(--job-ink) 12%, transparent);
-  color: var(--job-ink);
-  box-shadow: none;
+  --ink-back: color-mix(in oklch, var(--job) 55%, #fff);
+  background: var(--ink-back);
+  color: color-mix(in oklch, var(--job) 42%, #000);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 80%),
+    0 2px 0 color-mix(in oklch, var(--job) 62%, #000);
 }
-.laava-card .laava-track-tile[data-lit='true'] {
-  --ink-back: var(--job-ink);
-  background: var(--job-ink);
-  color: var(--job);
-  box-shadow: 0 2px 5px rgb(0 0 0 / 30%);
+/* While the job works its drawing breathes: a small lift and back, in step with nothing else. */
+.laava-card .laava-track-tile[data-lit='true'] > * {
+  animation: laava-tile-breathe 1.8s ease-in-out infinite;
+}
+@keyframes laava-tile-breathe {
+  50% { transform: translateY(-1.5px) scale(1.08) rotate(-4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .laava-card .laava-track-tile[data-lit='true'] > * { animation: none; }
 }
 .laava-card-line {
   color: color-mix(in srgb, var(--job-ink) 72%, var(--job));
@@ -786,11 +794,11 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 360px;
-  height: 236px;
-  margin: -120px 0 0 -180px;
+  width: 320px;
+  height: 184px;
+  margin: -94px 0 0 -160px;
   z-index: calc(10 - var(--d));
-  transform: translateX(calc(var(--o) * 158px)) translateY(calc(var(--d) * 6px)) rotate(calc(var(--o) * 5deg)) scale(calc(1 - var(--d) * 0.16));
+  transform: translateX(calc(var(--o) * 142px)) translateY(calc(var(--d) * 6px)) rotate(calc(var(--o) * 5deg)) scale(calc(1 - var(--d) * 0.16));
   transition:
     transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 260ms var(--laava-ease-out);
@@ -1417,5 +1425,131 @@
   .demo * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* The chat's own bar (History, New chat) and the list of past chats. */
+.laava-chat-bar {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 14px 4px;
+}
+.laava-chat-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--laava-chip);
+  color: var(--laava-muted);
+  font-size: 12px;
+  transition:
+    color 150ms var(--laava-ease-out),
+    transform 150ms var(--laava-ease-out);
+}
+.laava-chat-tool:hover:not(:disabled),
+.laava-chat-tool[aria-expanded='true'] {
+  color: var(--laava-text);
+}
+.laava-chat-tool:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.laava-chat-tool:disabled {
+  opacity: 0.4;
+}
+.laava-history {
+  position: absolute;
+  top: 34px;
+  right: 14px;
+  z-index: 5;
+  width: 300px;
+  max-height: 330px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 16px;
+  background: #1f1f21;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 8%),
+    0 18px 40px rgb(0 0 0 / 60%);
+  transform-origin: top right;
+  transition:
+    opacity 150ms var(--laava-ease-out),
+    transform 200ms var(--laava-ease-out);
+}
+@starting-style {
+  .laava-history {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.laava-history-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 6px 7px 10px;
+  border-radius: 11px;
+}
+.laava-history-row:hover,
+.laava-history-row[data-current='true'] {
+  background: var(--laava-panel-raised);
+}
+.laava-history-delete {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  color: var(--laava-muted);
+  opacity: 0;
+  transition: opacity 150ms var(--laava-ease-out);
+}
+.laava-history-row:hover .laava-history-delete,
+.laava-history-delete:focus-visible {
+  opacity: 1;
+}
+
+/* Listening on the island: bars that follow the microphone, in the job colours. */
+.laava-voice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+}
+.laava-voice i {
+  width: 3.5px;
+  height: 20px;
+  border-radius: 999px;
+  background: #c9e4de;
+  transform-origin: center;
+  transition: transform 90ms linear;
+}
+.laava-voice i:nth-child(2) { background: #c6def1; }
+.laava-voice i:nth-child(3) { background: #faedcb; }
+.laava-voice i:nth-child(4) { background: #f2c6de; }
+.laava-voice i:nth-child(5) { background: #dbcdf0; }
+
+/* A source's own icon, on a small white disc so dark icons still show on the dark chip. */
+.laava-source-icon {
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #fff;
+  object-fit: contain;
+}
+.laava-source {
+  transition:
+    background-color 150ms var(--laava-ease-out),
+    transform 150ms var(--laava-ease-out),
+    opacity 200ms var(--laava-ease-out);
+}
+@starting-style {
+  .laava-source {
+    opacity: 0;
+    transform: scale(0.9);
   }
 }

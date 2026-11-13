@@ -10,7 +10,7 @@
  * done; the tile shows what is being done.
  */
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import type { AgentHub, AgentJob, AgentStep } from '../../lib/agents/agent-hub';
@@ -161,7 +161,7 @@ export const JobTrack: React.FC<JobTrackProps> = ({ hub, job, children }) => {
           ))}
         </div>
       )}
-      {job.sources.length > 0 && <Sources sources={job.sources} />}
+      {job.sources.length > 0 && <Sources sources={job.sources} reading={running} />}
       {children}
     </article>
   );
@@ -175,20 +175,37 @@ const site = (url: string) => {
   }
 };
 
-/** The pages a job read, as chips that open them in the browser. */
-function Sources({ sources }: { sources: readonly { title: string; url: string }[] }) {
+/** A site's own icon, asked of the site itself (no icon service learns what was read); its first letter if it has none. */
+function SiteIcon({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  let icon = '';
+  try {
+    icon = `${new URL(url).origin}/favicon.ico`;
+  } catch {
+    /* not a web address: the letter */
+  }
+  return failed || !icon ? (
+    <span className="laava-source-letter" aria-hidden>
+      {site(url).charAt(0).toUpperCase()}
+    </span>
+  ) : (
+    <img className="laava-source-icon" src={icon} alt="" aria-hidden referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+  );
+}
+
+/** The pages a job read (as it reads them, while it works), as chips that open them in the browser. */
+function Sources({ sources, reading = false }: { sources: readonly { title: string; url: string }[]; reading?: boolean }) {
   return (
     <div className="laava-sources" aria-label="Sources">
       <p className="text-[11.5px] text-[var(--laava-muted)]">
-        Read {sources.length} {sources.length === 1 ? 'site' : 'sites'}
+        {reading ? 'Reading' : 'Read'} {sources.length} {sources.length === 1 ? 'site' : 'sites'}
+        {reading && '…'}
       </p>
       <ul className="flex flex-wrap gap-1.5">
         {sources.map((source) => (
           <li key={source.url}>
             <button type="button" className="laava-source" title={source.title} onClick={() => void openInBrowser(source.url)}>
-              <span className="laava-source-letter" aria-hidden>
-                {site(source.url).charAt(0).toUpperCase()}
-              </span>
+              <SiteIcon url={source.url} />
               {site(source.url)}
             </button>
           </li>
@@ -222,11 +239,11 @@ export const JobCard: React.FC<{ hub: AgentHub; job: AgentJob; front?: boolean }
         </span>
         {running && front && <StopButton hub={hub} job={job} />}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 pt-3">
-        <p className="line-clamp-2 text-[20px] font-bold leading-[1.14] tracking-[-0.02em]" title={job.request}>
+      <div className="flex min-h-0 flex-1 flex-col px-3.5 pb-2.5 pt-2.5">
+        <p className="line-clamp-2 text-[17px] font-bold leading-[1.16] tracking-[-0.02em]" title={job.request}>
           {jobTitle(job)}
         </p>
-        <p key={line.key} className="laava-track-line laava-card-line mt-1.5 line-clamp-2 text-[12.5px] font-medium leading-[1.38]" title={line.text}>
+        <p key={line.key} className="laava-track-line laava-card-line mt-1 line-clamp-2 text-[12px] font-medium leading-[1.38]" title={line.text}>
           {line.text}
         </p>
         <div className="mt-auto flex h-5 items-center justify-between gap-2">

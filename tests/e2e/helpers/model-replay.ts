@@ -61,9 +61,23 @@ export async function askInChat(page: Page, question: string): Promise<void> {
   const { expect } = await import('@playwright/test');
   const prompt = page.getByRole('textbox', { name: 'Prompt' }).filter({ visible: true });
   await expect(async () => {
-    if (!(await prompt.isVisible())) await page.keyboard.press('Alt+Space');
+    // A click on the closed island opens the chat (Alt + Space listens instead).
+    if (!(await prompt.isVisible())) await openTheChat(page);
     await expect(prompt).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 15_000 });
   await prompt.fill(question);
   await prompt.press('Enter');
+}
+
+/**
+ * Opens the island on the chat the way a person does with the pointer: onto the island (it opens), then the
+ * Chat tab. (Alt + Space listens instead of opening the chat.)
+ */
+export async function openTheChat(page: Page): Promise<void> {
+  const island = page.locator('.laava-island');
+  if (!['home', 'chat', 'settings'].includes((await island.getAttribute('data-view')) ?? '')) {
+    await island.getByRole('button', { name: /^(?:Summon AskLaava|Open AskLaava)/ }).first().click({ force: true });
+  }
+  await page.waitForFunction(() => ['home', 'chat', 'settings'].includes(document.querySelector('.laava-island')?.getAttribute('data-view') ?? ''));
+  if ((await island.getAttribute('data-view')) !== 'chat') await page.locator('[data-layer][data-active="true"]').getByRole('tab', { name: 'Chat' }).click({ force: true });
 }

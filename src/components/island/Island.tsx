@@ -38,8 +38,9 @@ export type IslandView = 'bead' | 'pill' | 'notice' | IslandTab;
  * 2026-11-12; made a little larger the same day).
  */
 const OPEN_W = 620;
-/** Home is short when it only greets, and as tall as the chat when it has jobs to show. */
-export const HOME_HEIGHT = { idle: 140, jobs: 490 };
+const CHAT_H = 490;
+/** Home is short when it only greets, and only as tall as its deck of job cards needs when it has jobs (no empty space). */
+export const HOME_HEIGHT = { idle: 140, jobs: 330 };
 export const homeHeight = (jobs: number) => (jobs <= 0 ? HOME_HEIGHT.idle : HOME_HEIGHT.jobs);
 
 /** The size of each view. Top corners are always square: the island is part of the screen edge. */
@@ -48,7 +49,7 @@ export const SHAPES: Record<IslandView, IslandShape> = {
   pill: { w: 400, h: 40, r: 20 },
   notice: { w: 480, h: 80, r: 22 },
   home: { w: OPEN_W, h: HOME_HEIGHT.idle, r: 26 },
-  chat: { w: OPEN_W, h: HOME_HEIGHT.jobs, r: 28 },
+  chat: { w: OPEN_W, h: CHAT_H, r: 28 },
   settings: { w: 880, h: 640, r: 28 },
 };
 
@@ -73,6 +74,17 @@ const prefersReducedMotion = () => typeof window !== 'undefined' && window.match
 const barButton =
   'flex h-7 w-9 items-center justify-center rounded-full text-[var(--laava-muted)] transition-[background-color,color,transform] duration-150 ease-[var(--laava-ease-out)] hover:text-[var(--laava-text)] active:scale-[0.9] aria-selected:bg-[var(--laava-panel-raised)] aria-selected:text-[var(--laava-accent)]';
 
+/** Listening: five bars that move with how loud the microphone is right now. */
+function VoiceBars({ level }: { level: number }) {
+  return (
+    <span className="laava-voice" aria-hidden>
+      {[0.55, 0.85, 1, 0.8, 0.5].map((weight, i) => (
+        <i key={i} style={{ transform: `scaleY(${Math.max(0.18, Math.min(1, level * 9 * weight))})` }} />
+      ))}
+    </span>
+  );
+}
+
 export interface IslandProps {
   surface: SurfaceMode;
   tab: IslandTab;
@@ -81,7 +93,7 @@ export interface IslandProps {
   onOpen: (byPointer: boolean) => void;
   onClose: () => void;
   /** One line for the pill: what is going on right now. `count` is how many jobs are at work; `glyph` the drawing of how the last one ended. */
-  status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; count?: number; glyph?: IconKind };
+  status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; count?: number; glyph?: IconKind; voice?: number };
   /** Something is at work: the bead becomes the pill even when the island was put away. */
   busy: boolean;
   /** How many jobs Home shows; with any, it is as tall as the chat. */
@@ -129,7 +141,10 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
   const closeIfLeft = useCallback(() => {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      const typing = document.hasFocus() && rootRef.current?.contains(document.activeElement);
+      // Kept open only while the user is in the middle of writing something (text in the field), not merely because
+      // the field still has the cursor after a message was sent: jobs go on in the background either way.
+      const field = document.activeElement as HTMLTextAreaElement | HTMLInputElement | null;
+      const typing = document.hasFocus() && !!rootRef.current?.contains(field) && typeof field?.value === 'string' && field.value.trim() !== '';
       if (!pointerInside.current && !typing) onClose();
     }, CLOSE_AFTER_MS);
   }, [onClose]);
@@ -195,10 +210,11 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
   return (
     <>
       {/* While the island is open, the top of the screen darkens a little behind it. */}
-      <div className="laava-island-shade" data-on={open} aria-hidden />
+      {/* The shade behind the island: as it was for the chat; lighter and only near the top for Home's job cards; none otherwise. */}
+      <div className="laava-island-shade" data-on={view === 'chat' ? 'chat' : view === 'home' && homeRows > 0 ? 'jobs' : 'off'} aria-hidden />
       <div ref={rootRef} className="laava-island pointer-events-none fixed left-1/2 top-0 z-40" style={{ width: 0, height: 0 }} data-view={view}>
         {/* What the shell is told is "the UI" (clicks pass through everywhere else), and what the pointer rests on. */}
-        <div data-hit-region className="pointer-events-auto absolute top-0" style={{ width: reach.w, height: reach.h, marginLeft: -reach.w / 2 }} onPointerEnter={onEnter} onPointerLeave={onLeave}>
+        <div data-hit-region className="pointer-events-auto absolute top-0" style={{ width: reach.w, height: reach.h, marginLeft: -reach.w / 2 }} onPointerEnter={onEnter} onPointerLeave={onLeave} onClick={open ? undefined : () => onOpen(false)}>
           <div ref={surfaceRef} data-no-hit className="laava-surface laava-island-surface" style={{ width: STAGE.w, height: STAGE.h, left: reach.w / 2 - STAGE.w / 2 }}>
             {layer('bead', <button type="button" className="size-full cursor-pointer" aria-label="Summon AskLaava" onClick={() => onOpen(false)} />)}
 
@@ -206,7 +222,9 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
               'pill',
               <button type="button" onClick={() => onOpen(false)} aria-label={`Open AskLaava. ${status.count ? `${status.count} ` : ''}${status.label}`} className="flex size-full items-center gap-2.5 px-4 text-left">
                 {/* Jobs at work: how many, as a number. A job that ended: one drawing. Anything else: a dot. Never colour alone: the text says it too. */}
-                {status.count ? (
+                {status.voice !== undefined ? (
+                  <VoiceBars level={status.voice} />
+                ) : status.count ? (
                   <span key={status.count} className="laava-pill-count">
                     {status.count}
                   </span>

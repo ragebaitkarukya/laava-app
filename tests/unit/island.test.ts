@@ -120,10 +120,11 @@ describe('the jobs Home shows', () => {
     expect(homeJobs([], now)).toEqual([]);
   });
 
-  it('make Home as tall as the chat, however many there are, and the open island keeps one width', () => {
+  it('make Home one height however many there are, shorter than the chat, and the open island keeps one width', () => {
     expect(homeHeight(0)).toBe(HOME_HEIGHT.idle);
-    expect(homeHeight(1)).toBe(SHAPES.chat.h);
-    expect(homeHeight(5)).toBe(SHAPES.chat.h);
+    expect(homeHeight(1)).toBe(HOME_HEIGHT.jobs);
+    expect(homeHeight(5)).toBe(HOME_HEIGHT.jobs);
+    expect(HOME_HEIGHT.jobs).toBeLessThan(SHAPES.chat.h);
     expect(SHAPES.home.w).toBe(SHAPES.chat.w);
     // The proportions asked for: about a third of a 1920 px screen wide (30%, then "a bit" more), 1.27 times as wide as tall.
     expect(SHAPES.chat.w / 1920).toBeGreaterThanOrEqual(0.302);

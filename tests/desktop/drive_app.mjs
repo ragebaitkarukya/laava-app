@@ -28,7 +28,7 @@ const stop = page.getByRole('button', { name: 'Stop response' });
 
 for (const request of requests) {
   // The agent may have stepped the panel down to the capsule; ask for it again each time.
-  if (!(await prompt.isVisible())) await page.keyboard.press('Alt+Space');
+  if (!(await prompt.isVisible())) await page.locator('.laava-island').getByRole('button', { name: /^(?:Summon AskLaava|Open AskLaava)/ }).first().click({ force: true });
   await prompt.waitFor({ state: 'visible', timeout: 5000 });
   const before = await cards.count();
   const started = performance.now();

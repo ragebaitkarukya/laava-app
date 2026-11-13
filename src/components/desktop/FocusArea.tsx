@@ -42,10 +42,15 @@ export const FocusArea: React.FC = () => {
   const frame = useRef(0);
 
   // Alt held: from the shell on the desktop (the page does not have the keyboard then), from the keyboard in a browser.
+  // The two are kept apart: the page losing the keyboard (as it does when Alt + Space starts listening) must not
+  // disarm an Alt the shell still sees held, since the shell only says so again when Alt changes.
   useEffect(() => {
-    const stopShell = onFocusKey(setArmed);
-    const key = (e: KeyboardEvent) => e.key === 'Alt' && setArmed(e.type === 'keydown');
-    const blur = () => setArmed(false);
+    let shellAlt = false;
+    let pageAlt = false;
+    const update = () => setArmed(shellAlt || pageAlt);
+    const stopShell = onFocusKey((down) => ((shellAlt = down), update()));
+    const key = (e: KeyboardEvent) => e.key === 'Alt' && ((pageAlt = e.type === 'keydown'), update());
+    const blur = () => ((pageAlt = false), update());
     window.addEventListener('keydown', key);
     window.addEventListener('keyup', key);
     window.addEventListener('blur', blur);

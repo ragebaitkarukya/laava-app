@@ -40,7 +40,7 @@ try {
   const prompt = island.getByRole('textbox', { name: 'Prompt' });
   const stop = island.getByRole('button', { name: 'Stop response' });
   for (const question of QUESTIONS) {
-    if (!(await prompt.isVisible())) await island.keyboard.press('Alt+Space');
+    if (!(await prompt.isVisible())) await island.locator('.laava-island').getByRole('button', { name: /^(?:Summon AskLaava|Open AskLaava)/ }).first().click({ force: true });
     await prompt.waitFor({ state: 'visible', timeout: 5000 });
     const started = performance.now();
     await prompt.fill(question);

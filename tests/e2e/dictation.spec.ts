@@ -1,3 +1,4 @@
+import { openTheChat } from './helpers/model-replay.ts';
 import { test, expect, type Page } from '@playwright/test';
 
 /**
@@ -33,7 +34,7 @@ async function openChat(page: Page) {
   await page.goto('/?phase=mascot');
   const prompt = page.getByRole('textbox', { name: 'Prompt' }).filter({ visible: true });
   await expect(async () => {
-    if (!(await prompt.isVisible())) await page.keyboard.press('Alt+Space');
+    if (!(await prompt.isVisible())) await openTheChat(page);
     await expect(prompt).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 15_000 });
   return prompt;
@@ -82,4 +83,44 @@ test('a failure to transcribe is said plainly and leaves the field as it was', a
   await expect(prompt).toHaveValue('Keep this');
   await page.getByRole('button', { name: 'Dismiss' }).click();
   await expect(page.getByRole('button', { name: 'Dictate' })).toBeEnabled();
+});
+
+test('Alt + Space listens right on the island, and what was said is asked, with the chat opening on it', async ({ page }) => {
+  await script(page, { heard: 'uh what is the the capital of France', tidied: 'What is the capital of France?' });
+  await page.goto('/?phase=mascot');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Alt+Space');
+  // Listening: the island says so and its bars move; the chat stays closed.
+  const island = page.locator('.laava-island');
+  await expect(island).toHaveAttribute('data-view', 'pill');
+  await expect(island.getByText('Listening…')).toBeVisible();
+  await expect(island.locator('.laava-voice i')).toHaveCount(5);
+  await expect(page.getByRole('textbox', { name: 'Prompt' }).filter({ visible: true })).toHaveCount(0);
+  await page.waitForTimeout(1200);
+  // The same keys again stop listening; the question is asked and the chat opens on it.
+  await page.keyboard.press('Alt+Space');
+  await expect(island).toHaveAttribute('data-view', 'chat', { timeout: 10_000 });
+  await expect(page.locator('[data-layer="chat"]').getByText('What is the capital of France?', { exact: true })).toBeVisible();
+});
+
+test('Alt + Space, then a brush with Alt still held: it listens, and the question is about the part marked', async ({ page }) => {
+  await script(page, { heard: 'what is this', tidied: 'What is this?' });
+  await page.goto('/?phase=mascot');
+  await page.waitForTimeout(800);
+  await page.keyboard.down('Alt');
+  await page.keyboard.press('Space');
+  const island = page.locator('.laava-island');
+  await expect(island.getByText('Listening…')).toBeVisible();
+  // Still holding Alt: brush over a part of the screen.
+  await page.mouse.move(300, 300);
+  await page.mouse.down();
+  await page.mouse.move(460, 300, { steps: 6 });
+  await page.mouse.move(620, 480, { steps: 6 });
+  await page.mouse.up();
+  await expect(island.getByText('Listening…')).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Space');
+  await page.keyboard.up('Alt');
+  await expect(island).toHaveAttribute('data-view', 'chat', { timeout: 10_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'Looking only at the part you marked' })).toBeVisible();
 });

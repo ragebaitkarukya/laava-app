@@ -30,6 +30,9 @@ import { playSound, tapOnPress } from '../../lib/sounds';
 import type { Area } from '../../lib/focus-area';
 import { FocusArea } from './FocusArea';
 import { keepUpToDate } from '../../lib/updates';
+import { useDictation } from '../chat/useDictation';
+import { DICTATION_TROUBLE } from '../chat/LaavaComposer';
+import { focusArea } from '../../lib/focus-area';
 import { isDesktopShell, captureScreen, keyboardWishChanged, onSummon, trackKeyboardWish } from '../../lib/desktop-shell';
 
 interface DesktopCompanionProps {
@@ -164,14 +167,44 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   );
   const startLesson = useCallback((history: Parameters<LessonController['start']>[0]) => lesson.start(history), [lesson]);
 
+  // Alt + Space (and marking a part of the screen with Alt) start listening right there on the island: no chat
+  // opens until something has been said. What was said is then asked, and the chat opens on the answer.
+  const voice = useDictation((text) => text.trim() && askInChat(text.trim()));
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+  const listenOrStop = useCallback(() => {
+    const v = voiceRef.current;
+    if (v.state === 'listening') return v.stop();
+    if (v.state === 'writing') return;
+    if (surfaceNow.current === 'expanded') dispatch({ type: 'toggle' });
+    void v.start('');
+  }, []);
+  // A part of the screen was just marked: listen for the question about it.
+  useEffect(() => {
+    let last = focusArea.get();
+    return focusArea.subscribe(() => {
+      const now = focusArea.get();
+      if (now && now !== last && voiceRef.current.state !== 'listening') void voiceRef.current.start('');
+      last = now;
+    });
+  }, []);
+  // A problem with the microphone is said on the island for a few seconds, then it goes back to how it was.
+  const voiceTrouble = DICTATION_TROUBLE[voice.state]?.(voice.microphone) ?? null;
+  useEffect(() => {
+    if (!voiceTrouble) return;
+    const timer = window.setTimeout(() => voiceRef.current.clearError(), 6000);
+    return () => window.clearTimeout(timer);
+  }, [voiceTrouble]);
+
   // Shortcut toggles the panel; Escape closes the card if focus is in it,
   // otherwise steps the surface down (panel -> capsule -> hidden).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && (e.code === 'Space' || e.key === ' ')) {
         e.preventDefault();
-        if (surface === 'expanded') dispatch({ type: 'toggle' });
-        else openPanel();
+        listenOrStop();
+      } else if (e.key === 'Escape' && voiceRef.current.state === 'listening') {
+        voiceRef.current.stop();
       } else if (e.key === 'Escape') {
         const card = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-card-index]');
         if (card && slipPadRef.current?.contains(card)) setCardOpen(Number(card.dataset.cardIndex), false);
@@ -181,15 +214,24 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
     window.addEventListener('keydown', onKeyDown);
     // From outside the page (system-wide shortcut, tray): put the panel away only if the user was
     // already in it; if they were working in another app, bring it to them (open, or just focus it).
-    const stopSummon = onSummon((hadFocus) => (surface === 'expanded' && hadFocus ? dispatch({ type: 'toggle' }) : openPanel()));
+    // The system-wide shortcut (Alt + Space anywhere): listen, or stop listening.
+    const stopSummon = onSummon(() => listenOrStop());
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       stopSummon();
     };
-  }, [surface, openPanel, setCardOpen]);
+  }, [surface, openPanel, setCardOpen, listenOrStop]);
 
   const cardCount = Math.max(1, lessonState.cards.length);
-  const status = updating ? { label: `Updating to ${updating}. Back in a moment.`, tone: 'working' as const } : islandStatus(conversation, agentJobs, lessonState.status, lessonState.title, companionName);
+  const status: IslandProps['status'] = updating
+    ? { label: `Updating to ${updating}. Back in a moment.`, tone: 'working' }
+    : voice.state === 'listening'
+      ? { label: 'Listening…', tone: 'working', voice: voice.level }
+      : voice.state === 'writing'
+        ? { label: 'Writing down what you said…', tone: 'working' }
+        : voiceTrouble
+          ? { label: voiceTrouble, tone: 'error' }
+          : islandStatus(conversation, agentJobs, lessonState.status, lessonState.title, companionName);
 
   return (
     <div className="relative h-screen w-screen select-none overflow-hidden bg-transparent">
@@ -226,7 +268,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         onOpen={openIsland}
         onClose={closeIsland}
         status={status}
-        busy={status.tone === 'working'}
+        busy={status.tone === 'working' || !!voiceTrouble}
         homeRows={homeRows}
         notice={noticeJob === null ? null : <IslandNotice hub={agents} jobId={noticeJob} onOpen={openPanel} onGone={() => setNoticeJob(null)} />}
         home={<IslandHome hub={agents} userName={settings.userName} />}

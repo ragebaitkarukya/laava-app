@@ -26,7 +26,7 @@ for (const question of questions) {
     await page.goto('http://localhost:1420/?phase=mascot');
     const prompt = page.getByRole('textbox', { name: 'Prompt' }).filter({ visible: true });
     for (let i = 0; i < 10 && !(await prompt.isVisible()); i++) {
-      await page.keyboard.press('Alt+Space');
+      await page.locator('.laava-island').getByRole('button', { name: /^(?:Summon AskLaava|Open AskLaava)/ }).first().click({ force: true });
       await page.waitForTimeout(500);
     }
     await prompt.fill(question);

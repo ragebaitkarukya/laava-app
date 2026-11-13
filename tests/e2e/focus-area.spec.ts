@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { askInChat } from './helpers/model-replay.ts';
+import { askInChat, openTheChat } from './helpers/model-replay.ts';
 
 /**
  * Marking a part of the screen: hold Alt and brush over it with the left
@@ -95,7 +95,7 @@ test('Alt and a plain click clears the mark', async ({ page }) => {
   await brush(page, [300, 300], [620, 480]);
   await page.mouse.up();
   await page.keyboard.up('Alt');
-  await page.keyboard.press('Alt+Space');
+  await openTheChat(page);
   const chip = page.getByRole('status').filter({ hasText: 'Looking only at the part you marked' });
   await expect(chip).toBeVisible();
 

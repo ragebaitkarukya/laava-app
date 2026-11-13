@@ -129,12 +129,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onDone, signIn = signInW
               </button>
               .
             </p>
-            {import.meta.env.DEV && (
-              // While the app is still being built: a way past the door without an account.
-              <button type="button" className={`${quiet} mt-2`} onClick={() => greet('')}>
-                Continue without signing in (development only)
-              </button>
-            )}
           </>
         ) : step === 'hello' ? (
           <>

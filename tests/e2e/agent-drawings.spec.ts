@@ -150,7 +150,7 @@ test('Home shows the jobs as a deck: the newest in front, and a card behind come
     const stops = image.slice(image.indexOf('linear-gradient')).match(/(?:oklch|oklab|rgb|color)\([^()]*(?:\([^()]*\)[^()]*)*\)/g) ?? [];
     return { dotted, shades: stops.map(lightness) };
   });
-  expect(card.dotted).toBe(true); // fine dots over the colour
+  expect(card.dotted).toBe(false); // plain colour, no dots (asked 2026-11-13)
   const shades = card.shades;
   expect(shades.length).toBe(3);
   expect(shades[0]).toBeLessThan(shades[1]);

@@ -13,8 +13,10 @@
  *   down to its status line so it is not in front of what the user asked for.
  */
 
-import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { LaavaCompanionChat } from '../chat/LaavaCompanionChat';
+import { Scene3DController, type Scene3DSnapshot } from '../../lib/scene3d/controller';
+import { asksFor3D } from '../../lib/scene3d/offer';
 import { LaavaSlipPad } from '../notepad/LaavaSlipPad';
 import { LessonJobCard } from '../chat/LessonJobCard';
 import { LessonController } from '../../lib/lesson-controller';
@@ -49,6 +51,9 @@ interface DesktopCompanionProps {
 
 /** Asks for the introduction tour again (Settings > General). */
 export const TOUR_REQUEST = 'laava:tour';
+
+/** The 3D card brings three.js with it: loaded the first time something is built in 3D, not before. */
+const Scene3DCard = lazy(() => import('../scene3d/Scene3DCard').then((m) => ({ default: m.Scene3DCard })));
 
 export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionName = 'AskLaava', tour = false }) => {
   const [surface, dispatch] = useReducer(surfaceReducer, 'hidden');
@@ -222,7 +227,25 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
     },
     [openPanel]
   );
-  const startLesson = useCallback((history: Parameters<LessonController['start']>[0], seen?: string, turn?: string) => lesson.start(history, seen, undefined, turn), [lesson]);
+  // Live 3D: built only when asked for in so many words, or when the user says yes to "Make it in 3D?" (owner,
+  // 2026-11-14); a message that asks for 3D gets no SlipPad sketch.
+  const [scene3d] = useState(() => new Scene3DController());
+  const scene: Scene3DSnapshot = useSyncExternalStore(scene3d.subscribe, scene3d.getSnapshot);
+  const [sceneOpen, setSceneOpen] = useState(false);
+  const make3D = useCallback(
+    (history: Parameters<Scene3DController['start']>[0], seen?: string, turn?: string) => {
+      setSceneOpen(true);
+      scene3d.start(history, seen, turn);
+    },
+    [scene3d]
+  );
+  const startLesson = useCallback(
+    (history: Parameters<LessonController['start']>[0], seen?: string, turn?: string) => {
+      if (asksFor3D(history[history.length - 1]?.content ?? '')) make3D(history, seen, turn);
+      else lesson.start(history, seen, undefined, turn);
+    },
+    [lesson, make3D]
+  );
 
   // Alt + Space (and marking a part of the screen with Alt) start listening right there on the island: no chat
   // opens until something has been said. What was said is then asked, and the chat opens on the answer.
@@ -304,6 +327,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
       } else if (e.key === 'Escape') {
         const card = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-card-index]');
         if (card && slipPadRef.current?.contains(card)) setCardOpen(Number(card.dataset.cardIndex), false);
+        else if ((document.activeElement as HTMLElement | null)?.closest('[data-scene3d]')) setSceneOpen(false);
         else if (surface !== 'hidden') dispatch({ type: 'escape' });
       }
     };
@@ -331,7 +355,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         ? { label: 'Writing down what you said…', tone: 'working' }
         : voiceTrouble
           ? { label: voiceTrouble, tone: 'error' }
-          : islandStatus(conversation, agentJobs, lessonState.status, lessonState.title, companionName);
+          : islandStatus(conversation, agentJobs, lessonState.status, lessonState.title, scene, companionName);
 
   return (
     <div className="relative h-screen w-screen select-none overflow-hidden bg-transparent">
@@ -361,6 +385,22 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
           </div>
         ))}
       </div>
+
+      {scene.lines.length > 0 && (
+        <Suspense fallback={null}>
+          <Scene3DCard
+            lines={scene.lines}
+            visible={sceneOpen}
+            building={scene.status === 'building'}
+            dockPosition={cardsAnchor}
+            onAsk={askInChat}
+            onClose={() => {
+              setSceneOpen(false);
+              scene3d.cancel();
+            }}
+          />
+        </Suspense>
+      )}
 
       <FocusArea />
       {touring && (
@@ -426,6 +466,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
             onLookAtScreen={handleLookAtScreen}
             onPointAt={handlePointAt}
             onUserMessage={startLesson}
+            onMake3D={(history, turn) => make3D(history, undefined, turn)}
             onConversationModeChange={setConversation}
             focusRequest={focusRequest}
             askRequest={askRequest}
@@ -438,12 +479,13 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   );
 };
 
-/** The island's one line of status: the conversation first, then agents at work, then the sketch job, then an invitation. */
+/** The island's one line of status: the conversation first, then agents at work, then the sketch or 3D job, then an invitation. */
 function islandStatus(
   conversation: ConversationMode,
   agentJobs: readonly AgentJob[],
   lessonStatus: ReturnType<LessonController['getSnapshot']>['status'],
   lessonTitle: string | null,
+  scene: Scene3DSnapshot,
   name: string
 ): IslandProps['status'] {
   if (conversation === 'listening') return { label: 'Listening…', tone: 'working' };
@@ -454,8 +496,10 @@ function islandStatus(
   if (working.length > 1) return { label: 'jobs working', tone: 'working', count: working.length };
   if (working.length === 1) return { label: agentLine(working[0]).text, tone: 'working', count: 1 };
   if (lessonStatus === 'sketching' || lessonStatus === 'drawing') return { label: `Sketching${lessonTitle ? `: ${lessonTitle}` : '…'}`, tone: 'working' };
+  if (scene.status === 'building') return { label: `Building in 3D${scene.title ? `: ${scene.title}` : '…'}`, tone: 'working' };
   if (conversation === 'error') return { label: 'Reply failed. Open to see why.', tone: 'error' };
   if (lessonStatus === 'failed') return { label: "Couldn't sketch that", tone: 'error' };
+  if (scene.status === 'failed') return { label: "Couldn't build that in 3D", tone: 'error' };
   // The newest agent's outcome stays on the capsule until something newer replaces it.
   const lastAgent = agentJobs[agentJobs.length - 1];
   if (lastAgent?.status === 'failed') return { label: "A job couldn't finish", tone: 'error', glyph: 'failed' };

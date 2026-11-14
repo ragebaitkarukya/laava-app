@@ -21,12 +21,15 @@ import { loadConversation, recentForModels, saveConversation, type SavedEntry } 
 import { LaavaComposer } from './LaavaComposer';
 import { SafeMarkdown } from './SafeMarkdown';
 import { isLongAnswer, LongAnswer } from './LongAnswer';
+import { asksFor3D, hideOffer, NO_TO_OFFER, takeOffer, YES_TO_OFFER } from '../../lib/scene3d/offer';
 
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: number;
+  /** The reply is about a thing worth turning round: "Make it in 3D?" is asked under it, until answered. */
+  offer3d?: boolean;
 }
 
 /**
@@ -62,6 +65,8 @@ interface LaavaCompanionChatProps {
   focusRequest?: number;
   /** A message to send on the user's behalf (a follow-up chip on a card); a new id sends it once. */
   askRequest?: { id: number; text: string };
+  /** The user said yes to "Make it in 3D?": build what the conversation (ending in their yes) is about. */
+  onMake3D?: (history: { role: 'user' | 'assistant'; content: string }[], turn: string) => void;
 }
 
 const CHAT_MAX_TOKENS = 500;
@@ -72,6 +77,21 @@ const MARKING_MAX_TOKENS = 1000;
 function finishMarks(whole: string, marks: MarkSession): string {
   marks.end();
   return withoutMarks(whole);
+}
+
+/** "Make it in 3D?" under a reply: a white yes and a quiet no, as AskLaava asks for any OK. */
+function Offer3D({ onAnswer }: { onAnswer: (yes: boolean) => void }) {
+  return (
+    <div className="laava-enter mt-2 flex items-center gap-2 text-[12.5px] text-[var(--laava-muted)]" data-offer-3d>
+      <span>Make it in 3D?</span>
+      <button type="button" className="laava-doc-copy" onClick={() => onAnswer(true)}>
+        Yes
+      </button>
+      <button type="button" className="laava-doc-show" onClick={() => onAnswer(false)}>
+        No
+      </button>
+    </div>
+  );
 }
 
 /** Within this many px of the bottom counts as "following the conversation". */
@@ -96,6 +116,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   agents,
   focusRequest,
   askRequest,
+  onMake3D,
 }) => {
   // One conversation for good: every message is still there when AskLaava starts again (no History, no New chat).
   const [messages, setMessages] = useState<ConversationEntry[]>(() => loadConversation());
@@ -171,6 +192,13 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     setAgentsBusy(false);
     stickToBottomRef.current = true;
     followedToRef.current = null;
+
+    // A short yes or no to "Make it in 3D?" under the last reply is answered here: no model is asked to reply.
+    const last = base[base.length - 1];
+    if (last && 'role' in last && last.offer3d && text.trim().split(/\s+/).length <= 5 && (YES_TO_OFFER.test(text) || NO_TO_OFFER.test(text))) {
+      answerOffer(last, YES_TO_OFFER.test(text), text, base);
+      return;
+    }
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -294,7 +322,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           if (!delta) return;
           if (!held) {
             streamedTextRef.current += delta;
-            setStreamingDelta(streamedTextRef.current);
+            // The 3D offer's mark is for the app, never shown.
+            setStreamingDelta(hideOffer(streamedTextRef.current));
             return;
           }
           // A reply that has to be checked is shown a finished sentence at a time, each one checked first:
@@ -312,11 +341,13 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           }
         },
         onComplete: (whole) => {
-          const fullText = marks ? finishMarks(whole, marks) : whole;
+          // Asked for 3D in so many words, it is being built already: no offer then.
+          const { text: fullText, offer } = takeOffer(marks ? finishMarks(whole, marks) : whole);
           setIsStreaming(false);
           setStreamingDelta('');
           streamedTextRef.current = '';
-          setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: shown(fullText), timestamp: Date.now() }]);
+          const offer3d = offer && Boolean(onMake3D) && !asksFor3D(text);
+          setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: shown(fullText), timestamp: Date.now(), ...(offer3d ? { offer3d } : {}) }]);
           // The sketch model hears what was said and what was marked on the screen, so it draws only what the marks do not show.
           if (isVisualQuery && fullText.trim()) onUserMessage?.(historyPayload, [shown(fullText), marks?.summary() ?? ''].filter(Boolean).join('\n\n'), turn);
         },
@@ -328,6 +359,23 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       },
     });
   };
+
+  /**
+   * The answer to "Make it in 3D?" under `offered`: the question goes, and yes builds what the conversation is about.
+   * `said`: the words typed or spoken (both are answered in the chat); the No button says nothing.
+   */
+  function answerOffer(offered: ChatMessage, yes: boolean, said: string | null = yes ? 'Yes, make it in 3D' : null, base: ConversationEntry[] = messages) {
+    const answered = base.map((m) => (m === offered ? { ...offered, offer3d: false } : m));
+    const now = Date.now();
+    setMessages(
+      said
+        ? [...answered, { id: `user-${now}`, role: 'user', content: said, timestamp: now }, { id: `assistant-${now}`, role: 'assistant', content: yes ? 'Building it in 3D.' : 'Okay, no 3D.', timestamp: now + 1 }]
+        : answered
+    );
+    if (!yes) return;
+    const conversation = recentForModels(answered).filter((m): m is ChatMessage => 'role' in m).map(({ role, content }) => ({ role, content }));
+    onMake3D?.([...conversation, { role: 'user', content: said ?? 'Yes, make it in 3D' }], newTurn());
+  }
 
   const handleSubmit = () => {
     const text = draft;
@@ -415,6 +463,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             // A long reply is a card to copy or open, not a long scroll (short replies stay messages).
             <div key={msg.id} className="laava-enter flex max-w-[88%] flex-col items-start">
               <LongAnswer text={msg.content} />
+              {msg.offer3d && <Offer3D onAnswer={(yes) => answerOffer(msg, yes)} />}
             </div>
           ) : (
             <div key={msg.id} className={`laava-enter flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
@@ -425,6 +474,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
               >
                 {msg.role === 'assistant' ? <SafeMarkdown text={msg.content} /> : msg.content}
               </div>
+              {msg.offer3d && <Offer3D onAnswer={(yes) => answerOffer(msg, yes)} />}
             </div>
           )
         )}

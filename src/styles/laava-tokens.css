@@ -1982,3 +1982,47 @@ img.laava-app-avatar {
     transition: none;
   }
 }
+
+/* Live 3D: the stage behind the model (the SlipPad's paper, a little light falling from above) and its labels
+   (the SlipPad's handwriting on its paper, as a note on the screen has). */
+.laava-3d-stage {
+  background:
+    radial-gradient(120% 90% at 50% 0%, #ffffff 0%, rgb(255 255 255 / 0) 60%),
+    var(--laava-paper);
+}
+.laava-3d-stage canvas {
+  cursor: grab;
+}
+.laava-3d-stage canvas:active {
+  cursor: grabbing;
+}
+.laava-3d-leaders line {
+  stroke: rgb(15 23 42 / 0.55);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  transition: opacity 160ms ease;
+}
+.laava-3d-leaders circle {
+  fill: #0f172a;
+  stroke: #fdfbf7;
+  stroke-width: 1.2;
+  transition: opacity 160ms ease;
+}
+.laava-3d-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 7px 2px;
+  border: 1px solid var(--laava-paper-border);
+  border-radius: 5px;
+  background: rgb(253 251 247 / 0.94);
+  color: #0f172a;
+  font-family: 'Patrick Hand', 'Caveat', cursive, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+  transition: opacity 160ms ease;
+  will-change: transform;
+}

@@ -1,0 +1,26 @@
+{"t":"scene","title":"How a desk fan works","size":[0.36,0.47,0.3]}
+{"t":"plan","text":"A desk fan facing the viewer (+z), 0.47 m tall. Round base on the floor (y 0 to 0.03), a stem up to the head at y=0.32. Head: the motor housing behind (z -0.13 to 0), turned on a lathe along z; in front of it the rotor group at z=0.035: a hub and three blades, 120 degrees apart, spinning about z. A wire guard round the blades: front and back rings and a badge in the middle. Air is pulled in behind and pushed out in front."}
+{"t":"part","id":"base","shape":"cylinder","r":0.14,"h":0.03,"at":[0,0.015,0],"mat":"plastic","color":"#e9eef2","label":"Base"}
+{"t":"part","id":"knob","shape":"cylinder","r":0.018,"h":0.012,"at":[0,0.036,0.08],"mat":"plastic","color":"#5b6b7a","label":"Speed switch"}
+{"t":"part","id":"stem","shape":"cylinder","r":0.014,"h":0.26,"at":[0,0.16,0],"mat":"chrome"}
+{"t":"part","id":"neck","shape":"sphere","r":0.022,"at":[0,0.295,-0.06],"mat":"plastic","color":"#e9eef2"}
+{"t":"caption","text":"A heavy base and a stem hold the fan's head up at desk height."}
+{"t":"part","id":"motor","shape":"lathe","axis":"z","profile":[[0,-0.13],[0.035,-0.125],[0.055,-0.1],[0.064,-0.06],[0.06,-0.02],[0.045,0],[0.03,0.012]],"at":[0,0.32,0],"mat":"plastic","color":"#e9eef2","label":"Electric motor"}
+{"t":"caption","text":"Inside the head an electric motor turns a shaft, many times a second."}
+{"t":"group","id":"rotor","at":[0,0.32,0.035]}
+{"t":"part","id":"hub","shape":"sphere","r":0.028,"scale":[1,1,0.7],"group":"rotor","mat":"plastic","color":"#7fb3d5"}
+{"t":"part","id":"blade_1","shape":"extrude","plane":"xy","outline":[[0.02,-0.018],[0.1,-0.045],[0.145,-0.03],[0.152,0.01],[0.12,0.04],[0.02,0.018]],"depth":0.004,"bevel":0.001,"group":"rotor","mat":"plastic","color":"#7fb3d5","opacity":0.85,"label":"Blades"}
+{"t":"part","id":"blade_2","shape":"extrude","plane":"xy","outline":[[0.02,-0.018],[0.1,-0.045],[0.145,-0.03],[0.152,0.01],[0.12,0.04],[0.02,0.018]],"depth":0.004,"bevel":0.001,"rot":[0,0,120],"group":"rotor","mat":"plastic","color":"#7fb3d5","opacity":0.85}
+{"t":"part","id":"blade_3","shape":"extrude","plane":"xy","outline":[[0.02,-0.018],[0.1,-0.045],[0.145,-0.03],[0.152,0.01],[0.12,0.04],[0.02,0.018]],"depth":0.004,"bevel":0.001,"rot":[0,0,240],"group":"rotor","mat":"plastic","color":"#7fb3d5","opacity":0.85}
+{"t":"motion","target":"rotor","kind":"spin","axis":"z","speed":3}
+{"t":"caption","text":"The shaft spins three angled blades, and each blade pushes air forward as it sweeps round."}
+{"t":"part","id":"guard_front","shape":"torus","R":0.17,"r":0.004,"axis":"z","at":[0,0.32,0.07],"mat":"chrome","label":"Safety guard"}
+{"t":"part","id":"guard_back","shape":"torus","R":0.17,"r":0.004,"axis":"z","at":[0,0.32,0],"mat":"chrome"}
+{"t":"part","id":"badge","shape":"cylinder","r":0.03,"h":0.006,"axis":"z","at":[0,0.32,0.072],"mat":"chrome"}
+{"t":"flow","path":[[0.09,0.36,-0.25],[0.09,0.35,-0.05],[0.08,0.34,0.15],[0.07,0.34,0.45]],"color":"#60a5fa","speed":0.6}
+{"t":"flow","path":[[-0.09,0.28,-0.25],[-0.09,0.29,-0.05],[-0.08,0.3,0.15],[-0.07,0.3,0.45]],"color":"#60a5fa","speed":0.6}
+{"t":"flow","path":[[0.02,0.42,-0.25],[0.02,0.4,-0.05],[0.02,0.38,0.15],[0.02,0.37,0.45]],"color":"#60a5fa","speed":0.6}
+{"t":"arrow","from":[0,0.32,0.16],"to":[0,0.32,0.36],"color":"#2563eb","label":"Air pushed out"}
+{"t":"caption","text":"Air is drawn in behind the fan and blown out in front as a breeze."}
+{"t":"camera","view":"iso"}
+{"t":"done","chips":["How an electric motor spins","Why the blades are tilted","Fan or air conditioner?"]}

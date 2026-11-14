@@ -1,0 +1,32 @@
+{"t":"scene","title":"F-16 Fighting Falcon","size":[15,4.9,10]}
+{"t":"plan","text":"Single-engine fighter, 15 m long, 9.96 m span, 4.88 m tall. Nose towards +x, span along z, fuselage centreline at y=1.6. Fuselage: one lathe along x. Bubble canopy over the nose. Chin air intake under the cockpit. Cropped-delta wings swept 40 deg at y=1.55, thin. Strakes from the wing roots to the cockpit. All-moving stabilators at the tail, each drawn round its own pivot at x=-6.4 so it can tilt. One vertical fin. Engine nozzle and its flame at the tail. Wingtip missiles. Forces: lift, weight, thrust, drag; air flowing past."}
+{"t":"part","id":"fuselage","shape":"lathe","axis":"x","profile":[[0,7.5],[0.18,7.15],[0.34,6.6],[0.5,5.8],[0.62,5.0],[0.72,4.0],[0.78,2.5],[0.8,0],[0.78,-3],[0.7,-5],[0.6,-6.4],[0.52,-7.2]],"at":[0,1.6,0],"mat":"paint","color":"#8d99a6","label":"Fuselage"}
+{"t":"caption","text":"The fuselage is one long, smooth body: the cockpit at the front, the engine inside at the back."}
+{"t":"part","id":"canopy","shape":"sphere","r":0.5,"scale":[2.6,0.8,0.95],"at":[4.3,2.22,0],"mat":"glass","color":"#c8a85a","label":"Cockpit"}
+{"t":"part","id":"intake","shape":"box","size":[2.4,0.75,1.15],"round":0.28,"at":[2.4,0.95,0],"mat":"dark_metal","label":"Air intake"}
+{"t":"caption","text":"Air for the engine comes in through the intake under the cockpit."}
+{"t":"part","id":"wing_r","shape":"extrude","plane":"xz","outline":[[2.4,0.7],[-1.6,4.98],[-2.8,4.98],[-3.6,0.7]],"depth":0.12,"bevel":0.03,"at":[0,1.55,0],"mat":"paint","color":"#8d99a6","label":"Wing"}
+{"t":"part","id":"wing_l","shape":"extrude","plane":"xz","outline":[[2.4,-0.7],[-3.6,-0.7],[-2.8,-4.98],[-1.6,-4.98]],"depth":0.12,"bevel":0.03,"at":[0,1.55,0],"mat":"paint","color":"#8d99a6"}
+{"t":"part","id":"strake_r","shape":"extrude","plane":"xz","outline":[[5.2,0.6],[2.4,1.3],[2.4,0.6]],"depth":0.08,"at":[0,1.62,0],"mat":"paint","color":"#8d99a6"}
+{"t":"part","id":"strake_l","shape":"extrude","plane":"xz","outline":[[5.2,-0.6],[2.4,-0.6],[2.4,-1.3]],"depth":0.08,"at":[0,1.62,0],"mat":"paint","color":"#8d99a6"}
+{"t":"caption","text":"The swept wings make lift as air flows over them; the strakes at their roots help at steep angles."}
+{"t":"part","id":"stab_r","shape":"extrude","plane":"xz","outline":[[1.0,0.7],[-0.4,2.9],[-1.1,2.9],[-1.1,0.7]],"depth":0.08,"at":[-6.4,1.45,0],"mat":"paint","color":"#8d99a6","label":"Stabilator"}
+{"t":"part","id":"stab_l","shape":"extrude","plane":"xz","outline":[[1.0,-0.7],[-1.1,-0.7],[-1.1,-2.9],[-0.4,-2.9]],"depth":0.08,"at":[-6.4,1.45,0],"mat":"paint","color":"#8d99a6"}
+{"t":"part","id":"fin","shape":"extrude","plane":"xy","outline":[[-4.6,2.3],[-6.9,4.88],[-7.7,4.88],[-7.4,2.3]],"depth":0.12,"bevel":0.02,"mat":"paint","color":"#8d99a6","label":"Vertical tail"}
+{"t":"part","id":"nozzle","shape":"cylinder","axis":"x","r1":0.46,"r2":0.56,"h":0.9,"at":[-7.6,1.6,0],"mat":"dark_metal","label":"Engine nozzle"}
+{"t":"part","id":"flame","shape":"cone","axis":"x","r":0.36,"h":1.4,"rot":[0,0,180],"at":[-8.7,1.6,0],"mat":"glow","color":"#ff9a3c","opacity":0.7}
+{"t":"part","id":"missile_r","shape":"cylinder","axis":"x","r":0.065,"h":2.9,"at":[-1.6,1.55,5.06],"mat":"paint","color":"#f2f2f2"}
+{"t":"part","id":"missile_l","shape":"cylinder","axis":"x","r":0.065,"h":2.9,"at":[-1.6,1.55,-5.06],"mat":"paint","color":"#f2f2f2"}
+{"t":"motion","target":"stab_r","kind":"swing","axis":"z","angle":7,"period":3}
+{"t":"motion","target":"stab_l","kind":"swing","axis":"z","angle":7,"period":3}
+{"t":"motion","target":"flame","kind":"pulse","amount":0.08,"period":0.4}
+{"t":"caption","text":"The stabilators tilt together to pitch the nose up or down."}
+{"t":"flow","path":[[7,2.4,2.6],[3,2.0,2.6],[-1,1.85,2.6],[-5,2.0,2.6],[-9,2.3,2.6]],"color":"#60a5fa","speed":4}
+{"t":"flow","path":[[7,2.4,-2.6],[3,2.0,-2.6],[-1,1.85,-2.6],[-5,2.0,-2.6],[-9,2.3,-2.6]],"color":"#60a5fa","speed":4}
+{"t":"arrow","from":[-0.5,1.7,0],"to":[-0.5,4.9,0],"color":"#16a34a","label":"Lift"}
+{"t":"arrow","from":[-0.5,1.5,0],"to":[-0.5,-1.3,0],"color":"#dc2626","label":"Weight"}
+{"t":"arrow","from":[7.6,1.6,0],"to":[10.6,1.6,0],"color":"#2563eb","label":"Thrust"}
+{"t":"arrow","from":[-9.6,1.6,0],"to":[-12,1.6,0],"color":"#d97706","label":"Drag"}
+{"t":"caption","text":"In level flight lift balances weight, and the engine's thrust beats drag."}
+{"t":"camera","view":"iso"}
+{"t":"done","chips":["How the jet engine works","Why the wings are swept","How a pilot turns"]}

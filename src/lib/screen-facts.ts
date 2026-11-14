@@ -57,6 +57,6 @@ export function asksAboutScreen(message: string): boolean {
   return (
     /\b(?:look|screen|wallpaper|code|design|ui|error|bug|wrong|see|review|critique|check|help|inspect|diagram|fix|page|this|these|here|window|tab|title|video|watching|playing|reading|showing|open)\b/i.test(message) ||
     // Asking for something on the screen to be marked or found: the answer is drawn on it (screen-marks/).
-    /\b(?:circle|underline|highlight|mark|point (?:at|to|out)|show me where|where(?:'s| is| are| do| can| should)|which (?:button|one|word|line|icon|option|setting)|button|menu|icon|vocabulary|paragraph|sentence)\b/i.test(message)
+    /\b(?:circle|underline|highlight|mark|label|annotate|point (?:at|to|out)|show me where|where(?:'s| is| are| do| can| should)|which (?:button|one|word|line|icon|option|setting)|button|menu|icon|vocabulary|paragraph|sentence)\b/i.test(message)
   );
 }

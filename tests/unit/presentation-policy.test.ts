@@ -93,6 +93,16 @@ describe('decideSketch', () => {
   );
 });
 
+describe('labelling what is on the screen (owner, 2026-11-14: a heart picture, "label it", and the SlipPad drew another heart)', () => {
+  it.each(['label it', 'label this', 'Label this on my screen', 'label it, I should see it on my screen', 'draw it on my screen', 'draw the labels on my screen', 'annotate these'])(
+    "is the screen pen's, never a SlipPad sketch: %s",
+    (msg) => {
+      expect(decideSketch(msg)).toEqual({ intent: 'no-draw', reason: 'screen-marks' });
+      expect(asksForScreenInk(msg)).toBe(true);
+    }
+  );
+});
+
 describe('asksForScreenInk', () => {
   it.each([
     'write this on my screen',

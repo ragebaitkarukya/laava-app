@@ -36,6 +36,8 @@ const EXPLICIT_DRAW =
 const SCREEN_MARKS = new RegExp(
   [
     String.raw`\b(?:circle|underline|highlight|mark|ring)\s+(?:the|all|every|each|any|those|these|this|that|it|them|my|which|where|important|key|main|hard|difficult|new|unknown|interesting|tricky|vocabulary|words?|lines?|phrases?|names?|dates?|numbers?|errors?|mistakes?|bugs?|typos?|parts?|givens?|values?)\b`,
+    // Labelling what is already there (a picture with no labels): "label this", "label it", "annotate these".
+    String.raw`\b(?:label|annotate)\s+(?:it|this|that|these|those|them|its|each|every|all|my)\b`,
     String.raw`\bpoint (?:at|to|out)\b`,
     String.raw`\bshow me where\b`,
     String.raw`\bon (?:my|the|this) (?:screen|page)\b`,
@@ -75,9 +77,13 @@ const SMALL_TALK = new RegExp(
 /** "On my screen" (or "on the screen", "on this screen"). */
 const ON_SCREEN = /\bon (?:my|the|this) (?:screen|display|monitor)\b/i;
 /** Putting something on the screen with a pen: the verb may sit anywhere in the message (a pasted text can come between). */
-const INK_VERB = /\b(?:write|scribble|jot|print|draw|sketch|mark|annotate|circle|underline|highlight)\b/i;
-/** Words, rather than a picture, are what is to go on the screen. */
-const WORDS = /\b(?:write|scribble|jot|print)\b|\bdraw (?:out )?(?:this|that|these|the|my|a|it)?\s*(?:sentence|text|words?|line|quote|message|name|paragraph|lines|it)\b/i;
+const INK_VERB = /\b(?:write|scribble|jot|print|draw|sketch|mark|annotate|label|circle|underline|highlight)\b/i;
+/**
+ * A new picture asked for in so many words ("sketch the motion", "draw the free-body diagram"): one the screen pen
+ * cannot draw, so the SlipPad does. Drawing "it", "this", labels, words or a ring on the screen is not one.
+ */
+const NEW_DIAGRAM =
+  /\b(?:draw|sketch)\s+(?:me\s+)?(?:(?:a|an|the)\s+)?(?!(?:a|an|the|it|this|that|them|these|those|labels?|names?|words?|text|sentences?|circles?|rings?|lines?|box(?:es)?|arrows?|on|around|round|under|over)\b)[a-z]|\bmake\s+(?:me\s+)?(?:a|an)\s+(?:diagram|graph|chart|flowchart|sketch)\b|\b(?:plot|graph it|visuali[sz]e|illustrate)\b|\bslip ?pad\b/i;
 
 /**
  * The user wants something drawn or written right on the screen: marks on what is there ("circle the hard words")
@@ -92,8 +98,10 @@ export function asksForScreenInk(message: string): boolean {
 export function decideSketch(message: string): SketchDecision {
   const text = message.trim();
   if (EXPLICIT_NO_DRAW.test(text)) return { intent: 'no-draw', reason: 'explicit-request' };
-  // Words to be written on the screen: the screen pen writes them; a card would only copy them.
-  if (ON_SCREEN.test(text) && WORDS.test(text)) return { intent: 'no-draw', reason: 'screen-marks' };
+  // Whatever is to be drawn, written or labelled "on my screen" is the screen pen's ("label it, I should see it on my
+  // screen": owner, 2026-11-14, when the SlipPad drew a second heart). A card only for a new diagram asked for in so
+  // many words, which the screen pen cannot draw.
+  if (ON_SCREEN.test(text)) return NEW_DIAGRAM.test(text) ? { intent: 'must-draw', reason: 'explicit-request' } : { intent: 'no-draw', reason: 'screen-marks' };
   if (SCREEN_MARKS.test(text)) return SKETCH_TOO.test(text) ? { intent: 'must-draw', reason: 'explicit-request' } : { intent: 'no-draw', reason: 'screen-marks' };
   if (EXPLICIT_DRAW.test(text)) return { intent: 'must-draw', reason: 'explicit-request' };
   if (SHORT_SOCIAL.test(text) || SMALL_TALK.test(text)) return { intent: 'no-draw', reason: 'short-answer' };

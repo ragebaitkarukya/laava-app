@@ -327,6 +327,60 @@ describe('one answer\'s marks', () => {
   });
 });
 
+describe('labels on a picture (owner, 2026-11-14: "label it" on a heart picture with no labels)', () => {
+  beforeEach(wipe);
+
+  it('reads a label line', () => {
+    expect(parseMarkLine('!label area "the right ventricle, lower left of the heart" = Right ventricle')).toEqual({
+      kind: 'label',
+      line: null,
+      target: 'the right ventricle, lower left of the heart',
+      area: true,
+      note: 'Right ventricle',
+    });
+  });
+
+  it('puts a dot on each part and its name beside the picture, left parts on the left, none on another', async () => {
+    const picture = { x: 800, y: 300, w: 320, h: 360 };
+    const parts: Record<string, { x: number; y: number; w: number; h: number }> = {
+      'the aorta': { x: 950, y: 310, w: 60, h: 60 },
+      'the right atrium': { x: 830, y: 400, w: 60, h: 60 },
+      'the left atrium': { x: 1030, y: 400, w: 60, h: 60 },
+      'the right ventricle': { x: 840, y: 520, w: 70, h: 70 },
+      'the left ventricle': { x: 1010, y: 520, w: 70, h: 70 },
+      'the vena cava': { x: 850, y: 330, w: 30, h: 50 },
+    };
+    const asked: string[][] = [];
+    const blank = { image: 'data:', words: [], listing: '', shown: { x: 0, y: 0, w: 1920, h: 1080 }, screen: { w: 1920, h: 1080 } };
+    const session = new MarkSession(blank, async (things) => {
+      asked.push([...things]);
+      return things.map((t) => parts[t] ?? (t.startsWith('the whole picture') ? picture : null));
+    });
+    session.push(Object.keys(parts).map((p) => `!label area "${p}" = ${p.slice(4)}`).join('\n') + '\n\nI have labelled the heart.');
+    session.end();
+    await session.settled();
+    expect(asked).toHaveLength(1);
+    expect(asked[0].at(-1)).toMatch(/^the whole picture/);
+    const labels = screenInk.getSnapshot().marks.filter((m) => m.kind === 'label');
+    expect(labels).toHaveLength(6);
+    const papers = labels.map((m) => (m.shapes.find((s) => s.kind === 'note') as InkNote).paper);
+    labels.forEach((m, i) => {
+      expect(m.shapes.map((s) => s.kind)).toEqual(['stroke', 'stroke', 'note']);
+      const part = Object.values(parts)[i];
+      const left = part.x + part.w / 2 < picture.x + picture.w / 2;
+      // Outside the picture, on the part's side.
+      if (left) expect(papers[i].x + papers[i].w).toBeLessThanOrEqual(picture.x);
+      else expect(papers[i].x).toBeGreaterThanOrEqual(picture.x + picture.w);
+    });
+    for (let i = 0; i < papers.length; i++)
+      for (let j = i + 1; j < papers.length; j++) {
+        const [a, b] = [papers[i], papers[j]];
+        expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h, `${i} and ${j} overlap`).toBe(false);
+      }
+    expect(session.summary()).toContain('label "the aorta" (aorta)');
+  });
+});
+
 describe('Vanish', () => {
   const look = { image: 'data:', words: NOVEL, listing: listScreenText(NOVEL), shown: { x: 0, y: 0, w: 1920, h: 1080 }, screen: { w: 1920, h: 1080 } };
   beforeEach(wipe);

@@ -9,14 +9,16 @@
  *   !box area "the play button in the timeline"
  *
  * the number being the line of the screen's text it was given (see look.ts), the words in quotes copied from
- * that line, `area` for something without words, and an optional note after "=". `!write "words"` is different:
+ * that line, `area` for something without words, and an optional note after "=". `!label area "the left ventricle,
+ * the lower right chamber" = Left ventricle` names a part of a picture the textbook way: a dot on the part and a
+ * line out to its name beside the picture (owner, 2026-11-14: a heart picture with no labels, "label it"). `!write "words"` is different:
  * the words are the user's (or the answer's), written by hand in blank space on the screen, next to the line when
  * one is given (owner, 2026-11-14: "I wanted to write" on the screen, as the introduction writes "hi"). These lines are never shown
  * in the chat: `MarkStream` takes them out of the reply as it streams and hands each one over as it completes,
  * so the pen can start on the first mark while the model is still writing the next.
  */
 
-export type MarkKind = 'circle' | 'underline' | 'highlight' | 'box' | 'arrow' | 'write';
+export type MarkKind = 'circle' | 'underline' | 'highlight' | 'box' | 'arrow' | 'write' | 'label';
 
 export interface MarkRequest {
   kind: MarkKind;
@@ -45,6 +47,7 @@ const KINDS: Record<string, MarkKind> = {
   point: 'arrow',
   write: 'write',
   scribble: 'write',
+  label: 'label',
 };
 
 /** Words to write may hold quotes of their own: everything between the first quote and the last is the words. */

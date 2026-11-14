@@ -18,7 +18,7 @@ import { locate } from './locate';
 import type { Look } from './look';
 import { MARKED_ON_SCREEN, MarkStream, type MarkRequest } from './marks';
 import { boundsOf } from './locate';
-import { placeNotes, placeStrokes, placeWords, type Box, type InkMark, type MarkTarget, type PendingNote, type PlaceContext } from './place';
+import { placeLabels, placeNotes, placeStrokes, placeWords, type Box, type InkMark, type MarkTarget, type PendingLabel, type PendingNote, type PlaceContext } from './place';
 
 export type PointAt = (things: readonly string[]) => Promise<(Box | null)[]>;
 
@@ -97,6 +97,11 @@ export class MarkSession {
       screenInk.add(ink);
       return;
     }
+    // A label names a part of a picture: always found by the pointing model, whatever the model said it was.
+    if (mark.kind === 'label') {
+      this.waiting.push({ id, mark, thing: mark.target });
+      return;
+    }
     if (!mark.area) {
       const spans = locate(mark.target, mark.line, this.look.words);
       if (spans) return this.put(id, mark, { spans });
@@ -113,11 +118,22 @@ export class MarkSession {
     if (batch.length && !pointAt) this.missed.push(...batch.map((b) => b.mark));
     this.pointing = this.pointing.then(async () => {
       if (batch.length && pointAt) {
-        const boxes = await pointAt(batch.map((b) => b.thing)).catch(() => batch.map(() => null));
+        // Labels go beside the picture they name, so the picture itself is looked for with its parts.
+        const labelled = batch.some((b) => b.mark.kind === 'label');
+        const things = batch.map((b) => b.thing);
+        if (labelled) things.push('the whole picture or figure that those parts belong to, all of it');
+        const boxes = await pointAt(things).catch(() => things.map(() => null));
+        const labels: { label: PendingLabel; mark: MarkRequest }[] = [];
         batch.forEach(({ id, mark }, i) => {
           const box = boxes[i];
-          if (box) this.put(id, mark, { box });
-          else this.missed.push(mark);
+          if (!box) this.missed.push(mark);
+          else if (mark.kind === 'label') labels.push({ label: { id, text: mark.note ?? mark.target.slice(0, 32), part: box }, mark });
+          else this.put(id, mark, { box });
+        });
+        placeLabels(labels.map((l) => l.label), labelled ? boxes[batch.length] : null, this.ctx).forEach((ink, i) => {
+          this.placed.push(ink);
+          this.requests.push(labels[i].mark);
+          screenInk.add(ink);
         });
       }
       const notes = this.notes.splice(0);
@@ -126,7 +142,7 @@ export class MarkSession {
   }
 
   private put(id: string, mark: MarkRequest, target: MarkTarget) {
-    if (mark.kind === 'write') return; // written words are placed by take(), never round a target
+    if (mark.kind === 'write' || mark.kind === 'label') return; // placed by take() and placeLabels, never round a target
     const { mark: ink, note } = placeStrokes(id, mark.kind, target, mark.note, this.ctx);
     this.placed.push(ink);
     this.requests.push(mark);

@@ -141,6 +141,36 @@ Two things. On the return line it reads data.mail, but the field is email, so ev
 
 The Export button is in the toolbar, fifth from the left. The settings are behind the gear at the far top right.`,
   },
+  {
+    // A picture with no labels, labelled where it is (owner, 2026-11-14: "label it" on a heart picture).
+    name: 'picture',
+    ask: 'Label it',
+    screen: () => (
+      <div style={{ height: '100%', background: '#eef1f4', display: 'grid', placeItems: 'center' }}>
+        <svg viewBox="170 40 280 290" width={560} height={580} style={{ background: '#fff', borderRadius: 12, boxShadow: '0 2px 12px #0002' }} data-thing="whole picture">
+          <path data-thing="heart wall" d="M 300 122 Q 268 80 228 94 Q 180 112 186 170 Q 194 250 312 314 Q 420 250 418 168 Q 420 110 372 94 Q 332 82 300 122 Z" fill="#fde2e2" stroke="#b91c1c" strokeWidth={3} />
+          <path data-thing="vena cava" d="M 216 54 L 216 144" stroke="#2563eb" strokeWidth={12} strokeLinecap="round" />
+          <ellipse data-thing="right atrium" cx={248} cy={162} rx={36} ry={26} fill="#bfdbfe" stroke="#2563eb" strokeWidth={2} />
+          <path data-thing="right ventricle" d="M 212 200 Q 216 255 296 290 Q 288 240 288 200 Q 250 192 212 200 Z" fill="#bfdbfe" stroke="#2563eb" strokeWidth={2} />
+          <path data-thing="pulmonary artery" d="M 286 136 Q 286 84 250 80" stroke="#2563eb" strokeWidth={10} fill="none" strokeLinecap="round" />
+          <path data-thing="pulmonary veins" d="M 442 150 L 388 156 M 442 173 L 388 170" stroke="#dc2626" strokeWidth={6} strokeLinecap="round" />
+          <ellipse data-thing="left atrium" cx={354} cy={162} rx={34} ry={25} fill="#fecaca" stroke="#dc2626" strokeWidth={2} />
+          <path data-thing="left ventricle" d="M 316 200 Q 310 245 320 294 Q 400 255 394 200 Q 355 192 316 200 Z" fill="#fecaca" stroke="#dc2626" strokeWidth={2} />
+          <path data-thing="aorta" d="M 318 136 Q 316 64 354 66 Q 386 68 388 110" stroke="#dc2626" strokeWidth={11} fill="none" strokeLinecap="round" />
+        </svg>
+      </div>
+    ),
+    reply: `!label area "the vena cava, the blue vessel coming down at the top left" = Vena cava
+!label area "the right atrium, the upper chamber on the left" = Right atrium
+!label area "the right ventricle, the lower chamber on the left" = Right ventricle
+!label area "the pulmonary artery, the blue arch at the top" = Pulmonary artery
+!label area "the aorta, the red arch at the top right" = Aorta
+!label area "the left atrium, the upper chamber on the right" = Left atrium
+!label area "the left ventricle, the lower chamber on the right" = Left ventricle
+!label area "the pulmonary veins, coming in from the right" = Pulmonary veins
+
+I've labelled the heart: blue is the side that carries blood from the body to the lungs, red the side that sends it out to the body.`,
+  },
 ];
 
 /** Every word on the pretend screen with its box, numbered by line as the reader would. */
@@ -184,10 +214,21 @@ export default function MarksPreview() {
     const look: Look = { image: '', words, listing: listScreenText(words), shown: { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight }, screen: { w: window.innerWidth, h: window.innerHeight } };
     const pointAt = async (things: readonly string[]): Promise<(Box | null)[]> =>
       things.map((thing) => {
-        const el = [...root.querySelectorAll<HTMLElement>('[data-thing]')].find((e) => thing.split(/\W+/).filter((t) => t.length > 3).some((t) => e.dataset.thing!.includes(t)));
+        const all = [...root.querySelectorAll<HTMLElement | SVGElement>('[data-thing]')];
+        // The thing named in full first ("the right atrium, upper left" is the right atrium, not the left one).
+        const el =
+          all.find((e) => thing.includes(e.dataset.thing!)) ??
+          all.find((e) => thing.split(/\W+/).filter((t) => t.length > 3).some((t) => e.dataset.thing!.includes(t)));
         if (!el) return null;
         const r = el.getBoundingClientRect();
-        return { x: r.left, y: r.top, w: r.width, h: r.height };
+        const box: Box = { x: r.left, y: r.top, w: r.width, h: r.height };
+        // A vessel drawn as a line: a spot half way along it, as the pointing model gives one on the thing itself.
+        if (el instanceof SVGGeometryElement && (el.getAttribute('fill') ?? 'none') === 'none') {
+          const p = el.getPointAtLength(el.getTotalLength() / 2);
+          const m = el.getScreenCTM()!;
+          box.point = [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f];
+        }
+        return box;
       });
     const lineOf = (word: string) => words.find((w) => w.text.includes(word))?.line ?? 1;
     const reply = scenario.reply.replace(/\{L:([^}]+)\}/g, (_m, word: string) => String(lineOf(word)));

@@ -7,7 +7,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
-const COUNTS = { novel: 10, letter: 9, write: 1, code: 4, app: 3 }; // marks, and the notes written after them
+const COUNTS = { novel: 10, letter: 9, write: 1, code: 4, app: 3, picture: 8 }; // marks, and the notes written after them
 mkdirSync('measurements', { recursive: true });
 const browser = await chromium.launch({ channel: 'msedge' });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });

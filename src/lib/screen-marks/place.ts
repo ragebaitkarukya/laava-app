@@ -19,6 +19,8 @@ export interface Box {
   y: number;
   w: number;
   h: number;
+  /** A spot on the thing itself, when the pointing model gave one (an arched vessel's box has nothing in its middle). */
+  point?: [number, number];
 }
 
 export interface InkStroke {
@@ -114,7 +116,7 @@ function line(from: [number, number], to: [number, number], id: string): string 
 }
 
 /** The strokes of a mark, before any note. */
-function strokes(kind: Exclude<MarkKind, 'write'>, target: MarkTarget, id: string, ctx: PlaceContext, note: string | null): { shapes: InkStroke[]; covers: Box; arrowTail?: [number, number] } {
+function strokes(kind: Exclude<MarkKind, 'write' | 'label'>, target: MarkTarget, id: string, ctx: PlaceContext, note: string | null): { shapes: InkStroke[]; covers: Box; arrowTail?: [number, number] } {
   const spans: Box[] = 'spans' in target ? [...target.spans] : [target.box];
   const all = boundsOf(spans);
   const stroke = (d: string, n: number, extra: Partial<InkStroke> = {}): InkStroke => ({ kind: 'stroke', id: `${id}-${n}`, d, color: PALETTE.primary, width: PEN, ...extra });
@@ -335,7 +337,7 @@ function gapBelow(marked: Box, ctx: PlaceContext): number {
  * A mark's strokes, placed at once (an arrow's note with them: it belongs at the arrow's tail), and its note, if it
  * has one, to be placed with the others by placeNotes. What the strokes cover is added to `ctx` for what comes after.
  */
-export function placeStrokes(id: string, kind: Exclude<MarkKind, 'write'>, target: MarkTarget, note: string | null, ctx: PlaceContext): { mark: InkMark; note: PendingNote | null } {
+export function placeStrokes(id: string, kind: Exclude<MarkKind, 'write' | 'label'>, target: MarkTarget, note: string | null, ctx: PlaceContext): { mark: InkMark; note: PendingNote | null } {
   const { shapes, covers, arrowTail } = strokes(kind, target, id, ctx, note);
   const marked = boundsOf('spans' in target ? [...target.spans] : [target.box]);
   const all: InkShape[] = [...shapes];
@@ -354,7 +356,7 @@ export function placeStrokes(id: string, kind: Exclude<MarkKind, 'write'>, targe
 }
 
 /** One mark with its note placed straight away (when it is the only one, or the others are not known). */
-export function placeMark(id: string, kind: Exclude<MarkKind, 'write'>, target: MarkTarget, note: string | null, ctx: PlaceContext): InkMark {
+export function placeMark(id: string, kind: Exclude<MarkKind, 'write' | 'label'>, target: MarkTarget, note: string | null, ctx: PlaceContext): InkMark {
   const { mark, note: pending } = placeStrokes(id, kind, target, note, ctx);
   if (!pending) return mark;
   const [placed] = placeNotes([pending], ctx);
@@ -362,6 +364,64 @@ export function placeMark(id: string, kind: Exclude<MarkKind, 'write'>, target: 
 }
 
 /** The Vanish button's size, in page pixels. */
+/** Where a label's dot goes: the spot the pointing model gave on the part, when it lies within the part's box; else its middle. */
+function onPart(part: Box): [number, number] {
+  const p = part.point;
+  const inside = p && p[0] >= part.x - 4 && p[0] <= part.x + part.w + 4 && p[1] >= part.y - 4 && p[1] <= part.y + part.h + 4;
+  return inside ? p : [part.x + part.w / 2, part.y + part.h / 2];
+}
+
+/** A part of a picture to name: where the pointing model found it, and its name. */
+export interface PendingLabel {
+  id: string;
+  text: string;
+  part: Box;
+}
+
+/**
+ * Labels on a picture, as a textbook labels one: a dot on each part and a line out to its name, the names in a
+ * column on each side of the picture (a part left of the middle is named on the left), level with their parts as
+ * far as they can be without one covering another. `picture` is the whole picture's box; without it, the parts'.
+ */
+export function placeLabels(labels: readonly PendingLabel[], picture: Box | null, ctx: PlaceContext): InkMark[] {
+  if (!labels.length) return [];
+  const frame = picture ?? grow(boundsOf(labels.map((l) => l.part)), 40);
+  const middle = frame.x + frame.w / 2;
+  const gap = 28;
+  const out = new Map<string, InkMark>();
+  for (const left of [true, false]) {
+    const side = labels
+      .map((l) => ({ l, dot: onPart(l.part), pw: noteWidth(l.text) }))
+      .filter((s) => s.dot[0] < middle === left)
+      .sort((a, b) => a.dot[1] - b.dot[1]);
+    // Level with its part, below the one above it.
+    const tops: number[] = [];
+    let floor = -Infinity;
+    for (const s of side) {
+      const top = Math.max(s.dot[1] - NOTE_H / 2, floor);
+      tops.push(top);
+      floor = top + NOTE_H + 6;
+    }
+    // A column that runs off the bottom of the screen moves up as a whole.
+    const over = side.length ? tops[side.length - 1] + NOTE_H - (ctx.screen.h - 4) : 0;
+    if (over > 0) for (let i = 0; i < tops.length; i++) tops[i] = Math.max(4, tops[i] - over);
+    side.forEach(({ l, dot, pw }, i) => {
+      const x = clamp(left ? frame.x - gap - pw : frame.x + frame.w + gap, 4, ctx.screen.w - 4 - pw);
+      const paper: Box = { x, y: tops[i], w: pw, h: NOTE_H };
+      const end: [number, number] = [left ? paper.x + paper.w + 2 : paper.x - 2, paper.y + NOTE_H / 2];
+      const shapes: InkShape[] = [
+        { kind: 'stroke', id: `${l.id}-dot`, d: toPathD(handEllipse(dot[0], dot[1], 2.2, 2.2, `${l.id}-dot`, 0)), color: PALETTE.primary, width: 3.6 },
+        { kind: 'stroke', id: `${l.id}-line`, d: line(dot, end, `${l.id}-line`), color: PALETTE.primary, width: 1.6 },
+        { kind: 'note', id: `${l.id}-note`, x: r1(paper.x + 5), y: r1(paper.y + NOTE_H * 0.76), text: l.text, px: NOTE_PX, paper },
+      ];
+      const bounds = boundsOf([paper, { x: Math.min(dot[0], end[0]) - 4, y: Math.min(dot[1], end[1]) - 4, w: Math.abs(end[0] - dot[0]) + 8, h: Math.abs(end[1] - dot[1]) + 8 }]);
+      ctx.taken.push(paper);
+      out.set(l.id, { id: l.id, kind: 'label', shapes, bounds });
+    });
+  }
+  return labels.map((l) => out.get(l.id)!);
+}
+
 export const VANISH_BUTTON = { w: 92, h: 32 };
 
 /**

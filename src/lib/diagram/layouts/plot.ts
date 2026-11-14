@@ -20,13 +20,13 @@ const H = 260;
 const SAMPLES = 160;
 
 const FUNCTIONS = new Set(['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'exp', 'log', 'log10', 'log2', 'sqrt', 'abs', 'min', 'max', 'pow', 'floor', 'ceil', 'round', 'sign', 'cbrt']);
-const SYMBOLS = new Set(['x', 'pi', 'e']);
+const CONSTANTS = new Set(['pi', 'e']);
 
-/** Compiles a y = f(x) formula, or returns null if it uses anything outside the allow-list. */
-export function compileFormula(expr: string): ((x: number) => number) | null {
+/** Compiles a y = f(x) formula (or, with `variable` t, a curve's r = f(t)), or returns null if it uses anything outside the allow-list. */
+export function compileFormula(expr: string, variable: 'x' | 't' = 'x'): ((x: number) => number) | null {
   let node: MathNode;
   try {
-    node = parse(expr.replace(/^\s*y\s*=\s*/, '').replace(/\*\*/g, '^'));
+    node = parse(expr.replace(/^\s*[xyr]\s*=\s*/, '').replace(/\*\*/g, '^'));
   } catch {
     return null;
   }
@@ -43,7 +43,7 @@ export function compileFormula(expr: string): ((x: number) => number) | null {
       case 'SymbolNode': {
         const name = (n as unknown as { name: string }).name;
         const isCallee = parent?.type === 'FunctionNode' && (parent as unknown as { fn: MathNode }).fn === n;
-        if (!isCallee && !SYMBOLS.has(name)) safe = false;
+        if (!isCallee && name !== variable && !CONSTANTS.has(name)) safe = false;
         break;
       }
       default:
@@ -54,7 +54,7 @@ export function compileFormula(expr: string): ((x: number) => number) | null {
   const code = node.compile();
   return (x: number) => {
     try {
-      const y = code.evaluate({ x });
+      const y = code.evaluate({ [variable]: x });
       return typeof y === 'number' ? y : NaN;
     } catch {
       return NaN;

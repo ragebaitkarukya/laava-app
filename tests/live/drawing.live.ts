@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, afterAll, beforeAll } from 'vitest';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { streamLesson, type LessonResult } from '../../src/lib/lesson-stream.ts';
@@ -23,6 +23,8 @@ import type { SlipPadEvent } from '../../src/lib/drawing-engine/protocol.ts';
 
 const OUT = process.env.DRAW_OUT ?? 'test-results/drawings';
 const SUBJECTS = (process.env.DRAW_SUBJECTS ?? 'a nephron|guard cells and the stoma|chlorophyll|a neuron|the human heart|a plant cell').split('|');
+/** DRAW_FILES=a.ndjson|b.ndjson: drawings already written (a model's answer, or a sheet by hand), drawn through the same pipeline with no model asked. */
+const FILES = process.env.DRAW_FILES?.split('|').filter(Boolean) ?? [];
 
 type SceneObject = Extract<SlipPadEvent, { t: 'object.add' }>['obj'];
 const COLOUR: Record<string, string> = { primary: '#2563eb', secondary: '#0284c7', output: '#16a34a', error: '#dc2626', context: '#64748b', emphasis: '#d97706', structure: '#7c3aed', ink: '#1f2937' };
@@ -61,7 +63,15 @@ async function draw(subject: string): Promise<Drawn> {
       if (event.t === 'object.add') objects.push(event.obj);
     },
     complete: (request) =>
-      route.complete({
+      FILES.includes(subject)
+        ? (async () => {
+            const text = readFileSync(subject, 'utf8');
+            firstTextMs = 0;
+            written = text;
+            request.onDelta(text);
+            return text;
+          })()
+        : route.complete({
         ...request,
         ...(process.env.DRAW_MODEL ? { model: process.env.DRAW_MODEL } : {}),
         ...(process.env.DRAW_REASONING ? { reasoningEffort: process.env.DRAW_REASONING as 'none' | 'low' } : {}),
@@ -78,7 +88,7 @@ async function draw(subject: string): Promise<Drawn> {
 const lines: string[] = [];
 let route: Awaited<ReturnType<typeof signIn>>;
 beforeAll(async () => {
-  route = await signIn();
+  if (!FILES.length) route = await signIn();
 });
 const svgs: [name: string, svg: string][] = [];
 
@@ -97,11 +107,11 @@ afterAll(async () => {
 }, 120_000);
 
 describe('live drawings', () => {
-  for (const subject of SUBJECTS) {
+  for (const subject of FILES.length ? FILES : SUBJECTS) {
     it(`draws ${subject}`, async () => {
-      await new Promise((resolve) => setTimeout(resolve, Number(process.env.DRAW_PAUSE_MS ?? 3000)));
+      if (!FILES.length) await new Promise((resolve) => setTimeout(resolve, Number(process.env.DRAW_PAUSE_MS ?? 3000)));
       const drawn = await draw(subject);
-      const name = subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const name = path.basename(subject).replace(/\.ndjson$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const attempt = drawn.result.attempts[drawn.result.attempts.length - 1];
       const labels = drawn.objects.filter((o) => o.type === 'text').length - 1;
       lines.push(

@@ -30,12 +30,66 @@ import type { Role } from '../../drawing-engine/protocol';
 import { seeded, handEllipse } from '../../drawing-engine/hand';
 import { ROLE, INK, CONTENT_AREA, polyline, type Pt, type Seg, type Shape } from '../sketch';
 import { formatScience, wrap, lineHeight, textWidth } from '../text';
+import { arc, band, helix, inset, meander, param, polar, simplify, simplifyClosed, spiral, squircle, star, superformula, turn, wave, WAVE_FORMS, wavy, type WaveForm } from '../curves';
 
 const num = z.number().finite();
-/** One thing the model drew. Exactly one of d / tube / circle / ellipse / line / dots / branches / beads says what it is. */
+/** A point the model gave: [x, y], or [x, y, 0] for a corner where an outline turns sharply (a heart's apex, a leaf's tip). */
+const point = z.union([z.tuple([num, num]), z.tuple([num, num, num])]);
+/** One thing the model drew. One of outline / curve / wave / band / spiral / arc / star / squircle / polar / param / d / tube / circle / ellipse / line / dots / branches / beads says what it is. */
 const DrawnShape = z.object({
+  /** A closed shape through points round its edge, joined smoothly by the engine: organs, cells, leaves, petals, bones. */
+  outline: z.array(point).min(3).max(48).optional(),
+  /** An open line through points, joined smoothly: a wall, an edge, a fold, a root. */
+  curve: z.array(point).min(2).max(48).optional(),
+  /** outline and curve: joined with straight lines instead (a piston, a cylinder wall, a tooth). */
+  sharp: z.boolean().optional(),
+  /** The same shape again, mirrored across the upright line x = mirror: the other lung, kidney, guard cell or petal. */
+  mirror: num.optional(),
+  /** [n, cx, cy]: n copies in all, turned evenly round the centre: petals, spokes, gear teeth, a ring of cells. */
+  around: z.tuple([num, num, num]).optional(),
+  /** Curves the engine works out (see ../curves.ts). A wave along a line through points: "amp" either side, "n" waves. */
+  wave: z.array(point).min(2).max(48).optional(),
+  amp: num.optional(),
+  /** A closed shape round a centre line through points, as wide as "widths" (given evenly from one end to the other). */
+  band: z.array(point).min(2).max(48).optional(),
+  widths: z.array(num).min(1).max(24).optional(),
+  /** Centres of a spiral, an arc, a star (or gear) and a squircle. */
+  spiral: z.tuple([num, num]).optional(),
+  arc: z.tuple([num, num]).optional(),
+  star: z.tuple([num, num]).optional(),
+  squircle: z.tuple([num, num]).optional(),
+  /** spiral: [start, end] radius; star: [outer, inner] radius. */
+  radii: z.tuple([num, num]).optional(),
+  turns: num.optional(),
+  /** squircle: [width, height] and its exponent k (2 an oval, 4 a rounded box, 12 nearly a box). */
+  size: z.union([num, z.tuple([num, num])]).optional(),
+  k: num.optional(),
+  /** r = f(t) round "c", or [x = f(t), y = g(t)] from "c"; t runs over "t" (radians, default a whole turn); y up as in maths. */
+  polar: z.string().max(200).optional(),
+  param: z.tuple([z.string().max(200), z.string().max(200)]).optional(),
+  c: z.tuple([num, num]).optional(),
+  t: z.tuple([num, num]).optional(),
+  /** [amplitude, count]: a wave on the edge of an outline or any curve above (cristae, a brain's folds, a frill). */
+  wavy: z.tuple([num, num]).optional(),
+  /** wave and wavy: the wave's form, how much it grows or dies away by the end (1 steady), and its phase in degrees. */
+  form: z.enum(Object.keys(WAVE_FORMS) as [WaveForm, ...WaveForm[]]).optional().catch(undefined),
+  decay: num.optional(),
+  phase: num.optional(),
+  /** A tube packed back and forth in the box [x, y, w, h]: "rows" runs, "w" wide (the small intestine). */
+  meander: z.tuple([num, num, num, num]).optional(),
+  rows: num.optional(),
+  /** One or two strands winding along a line through points: "amp", "turns", "strands" (1 or 2), "rungs" per turn (DNA). */
+  helix: z.array(point).min(2).max(48).optional(),
+  strands: num.optional(),
+  rungs: num.optional(),
+  /** Gielis' superformula round a centre, "size" across: "m" lobes, "n" [n1, n2, n3] how round or pinched. */
+  superformula: z.tuple([num, num]).optional(),
+  n3: z.tuple([num, num, num]).optional(),
+  /** Layers: the closed shape again this far inside it, for each distance (an eye's sclera, choroid and retina). */
+  inset: z.array(num).min(1).max(6).optional(),
   d: z.string().max(2400).optional(),
-  tube: z.string().max(1600).optional(),
+  /** A vessel's centre line: through points (joined smoothly), or as path data. */
+  tube: z.union([z.string().max(1600), z.array(point).min(2).max(48)]).optional(),
   /** tube: its width. */
   w: num.optional(),
   circle: z.tuple([num, num, num]).optional(),
@@ -53,8 +107,8 @@ const DrawnShape = z.object({
   n: num.optional(),
   len: num.optional(),
   bulbs: z.boolean().optional(),
-  /** Capsules strung along a centre line (path data): myelin segments, vertebrae, a row of cells. n of them, w thick, gap apart. */
-  beads: z.string().max(800).optional(),
+  /** Capsules strung along a centre line (path data, or points): myelin segments, vertebrae, a row of cells. n of them, w thick, gap apart. */
+  beads: z.union([z.string().max(800), z.array(point).min(2).max(48)]).optional(),
   gap: num.optional(),
   /** true tints a closed outline; "light" barely (an outline that encloses the rest); "strong" for a small dense thing (a nucleus). */
   fill: z.union([z.boolean(), z.enum(['light', 'strong'])]).optional(),
@@ -237,7 +291,7 @@ function along(pts: Pt[], at: number): { p: Pt; angle: number } {
 
 /** Capsules with round ends, evenly strung along a centre line with a gap between them. (The stored neuron's myelin.) */
 function beadShapes(drawn: DrawnShape, role: Role): Shape[] {
-  const centre = flatten(parsePath(drawn.beads!), 24);
+  const centre = flatten(typeof drawn.beads === 'string' ? parsePath(drawn.beads) : through(drawn.beads!, false, false), 24);
   if (centre.length < 2) return [];
   let total = 0;
   for (let i = 1; i < centre.length; i++) total += Math.hypot(centre[i][0] - centre[i - 1][0], centre[i][1] - centre[i - 1][1]);
@@ -261,21 +315,143 @@ function beadShapes(drawn: DrawnShape, role: Role): Shape[] {
   return shapes;
 }
 
-/** What the model drew as the engine's shapes. A shape that cannot be read gives nothing (the rest of the part is kept). */
+/**
+ * A smooth line through the model's points (a Catmull-Rom spline, as cubic curves): it passes through every point,
+ * so a model need only say where the edge of a thing is, never where a curve's control points go, which it often
+ * got wrong. A point [x, y, 0], or every point when `sharp`, is a corner: the line turns there without rounding it.
+ */
+export function through(points: readonly (readonly number[])[], closed: boolean, sharp: boolean): Seg[] {
+  const pts = points.map((p): Pt => [p[0], p[1]]);
+  const n = pts.length;
+  const wrap = (i: number) => (closed ? (i + n) % n : clamp(i, 0, n - 1));
+  const corner = (i: number) => sharp || points[wrap(i)][2] === 0;
+  const segs: Seg[] = [{ c: 'M', p: pts[0] }];
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const [p0, p1, p2, p3] = [pts[wrap(i - 1)], pts[wrap(i)], pts[wrap(i + 1)], pts[wrap(i + 2)]];
+    if (corner(i) && corner(i + 1)) {
+      segs.push({ c: 'L', p: p2 });
+      continue;
+    }
+    const c1: Pt = corner(i) ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2: Pt = corner(i + 1) ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    segs.push({ c: 'C', c1, c2, p: p2 });
+  }
+  if (closed) segs.push({ c: 'Z' });
+  return segs;
+}
+
+/** A shape mirrored across the upright line x = m. */
+function mirrored(shape: Shape, m: number): Shape {
+  const flip = (p: Pt): Pt => [2 * m - p[0], p[1]];
+  if (shape.kind === 'ellipse') return { ...shape, cx: 2 * m - shape.cx };
+  if (shape.kind !== 'path') return shape;
+  return {
+    ...shape,
+    segs: shape.segs.map((g): Seg => (g.c === 'Z' ? g : g.c === 'Q' ? { ...g, ctrl: flip(g.ctrl), p: flip(g.p) } : g.c === 'C' ? { ...g, c1: flip(g.c1), c2: flip(g.c2), p: flip(g.p) } : { ...g, p: flip(g.p) })),
+  };
+}
+
+/** A shape turned about a centre by `angle` radians. */
+function turned(shape: Shape, c: Pt, angle: number): Shape {
+  const at = (p: Pt) => turn(p, c, angle);
+  if (shape.kind === 'ellipse') {
+    const [cx, cy] = at([shape.cx, shape.cy]);
+    return { ...shape, cx, cy };
+  }
+  if (shape.kind !== 'path') return shape;
+  return { ...shape, segs: shape.segs.map((g): Seg => (g.c === 'Z' ? g : g.c === 'Q' ? { ...g, ctrl: at(g.ctrl), p: at(g.p) } : g.c === 'C' ? { ...g, c1: at(g.c1), c2: at(g.c2), p: at(g.p) } : { ...g, p: at(g.p) })) };
+}
+
+/** What the model drew as the engine's shapes, with its mirror image and its copies round a centre when it asked for them. */
 function shapesOf(drawn: DrawnShape, partRole: Role, view: DrawingView, key: string): Shape[] {
+  let shapes = drawnShapes(drawn, partRole, view, key);
+  if (drawn.mirror !== undefined) shapes = [...shapes, ...shapes.map((shape) => mirrored(shape, drawn.mirror!))];
+  if (drawn.around) {
+    const [n, cx, cy] = drawn.around;
+    const copies = Math.round(clamp(n, 1, 36));
+    shapes = Array.from({ length: copies }, (_, i) => shapes.map((shape) => (i ? turned(shape, [cx, cy], (i / copies) * Math.PI * 2) : shape))).flat();
+  }
+  return shapes;
+}
+
+/** The form of a wave: as asked, or a zigzag for "sharp":true. */
+const formOf = (drawn: DrawnShape): WaveForm => drawn.form ?? (drawn.sharp ? 'zigzag' : 'sine');
+
+/** A smooth line through the model's points, as points (the base a wave or a band follows). */
+const smoothLine = (points: readonly (readonly number[])[]) => flatten(through(points, false, false), 20);
+
+/** The curves the engine works out (../curves.ts), as points, and whether each closes on itself. Null for any other shape. */
+function curveOf(drawn: DrawnShape): { pts: Pt[]; closed: boolean } | null {
+  const turns = (pts: Pt[] | null) => pts && { pts, closed: Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1 };
+  if (drawn.wave) return { pts: wave(smoothLine(drawn.wave), clamp(drawn.amp ?? 6, 0, 120), clamp(drawn.n ?? 6, 0.5, 80), formOf(drawn), clamp(drawn.decay ?? 1, 0, 5), drawn.phase ?? 0), closed: false };
+  if (drawn.meander) return { pts: band(meander(drawn.meander, drawn.rows ?? 5), [clamp(drawn.w ?? 12, 2, 80)]), closed: true };
+  if (drawn.superformula) return { pts: superformula(drawn.superformula, clamp((typeof drawn.size === 'number' ? drawn.size : drawn.size?.[0]) ?? drawn.r ?? 80, 4, 600), drawn.n ?? 5, drawn.n3 ?? [1, 1, 1], drawn.from ?? 90), closed: true };
+  if (drawn.band) return { pts: band(smoothLine(drawn.band), (drawn.widths ?? [20]).map((w) => clamp(w, 0, 400))), closed: true };
+  if (drawn.spiral && drawn.radii) return { pts: spiral(drawn.spiral, drawn.radii[0], drawn.radii[1], drawn.turns ?? 3, drawn.from ?? 0), closed: false };
+  if (drawn.arc && drawn.r) return { pts: arc(drawn.arc, drawn.r, drawn.from ?? 0, drawn.to ?? 180), closed: false };
+  if (drawn.star && drawn.radii) {
+    const pts = star(drawn.star, drawn.n ?? 5, drawn.radii[0], drawn.radii[1], drawn.from ?? 90);
+    // Pointed by default; "sharp":false rounds it (a flower's ring of petals, a cog drawn softly).
+    return { pts: drawn.sharp === false ? flatten(through(pts, true, false), 12) : pts, closed: true };
+  }
+  if (drawn.squircle && drawn.size !== undefined) {
+    const [w, h] = typeof drawn.size === 'number' ? [drawn.size, drawn.size] : drawn.size;
+    return { pts: squircle(drawn.squircle, w, h, drawn.k ?? 4), closed: true };
+  }
+  if (drawn.polar && drawn.c) return turns(polar(drawn.c, drawn.polar, drawn.t?.[0], drawn.t?.[1]));
+  if (drawn.param && drawn.c) return turns(param(drawn.c, drawn.param[0], drawn.param[1], drawn.t?.[0], drawn.t?.[1]));
+  // An outline or a curve with a wave on its edge, or layers inside it, is worked out as points too.
+  if ((drawn.wavy || drawn.inset) && drawn.outline) return { pts: flatten(through(drawn.outline, true, drawn.sharp ?? false), 20), closed: true };
+  if (drawn.wavy && drawn.curve) return { pts: smoothLine(drawn.curve), closed: false };
+  return null;
+}
+
+/** What the model drew as the engine's shapes. A shape that cannot be read gives nothing (the rest of the part is kept). */
+function drawnShapes(drawn: DrawnShape, partRole: Role, view: DrawingView, key: string): Shape[] {
   const role = drawn.ink ? INK : partRole;
   const width = drawn.thick ? PEN.thick : PEN.line;
   const dash = drawn.dashed ? 'dashed' : 'solid';
   const arrow = drawn.arrow ? 'end' : 'none';
   const tint = drawn.fill ? TINT[String(drawn.fill) as keyof typeof TINT] : undefined;
   const path = (segs: Seg[]): Shape => ({ kind: 'path', segs, role, width, arrow, dash, fill: tint !== undefined, fillOpacity: tint, hand: false });
+  // A worked-out curve is drawn from its main points: as a smooth spline through them, or with straight joins where
+  // it is meant to have corners (a zigzag, a star, a sharp outline). Straight joins on a smooth curve looked faceted
+  // once the card scaled the picture up (a stomach, 2026-11-14).
+  const cornered = drawn.sharp === true || (drawn.star !== undefined && drawn.sharp !== false) || (drawn.wave !== undefined && formOf(drawn) !== 'sine' && formOf(drawn) !== 'rounded');
+  // Each drawn line is one protocol line of at most 8 KB: a long wavy edge is simplified a little more until it fits.
+  const budget = (pts: Pt[], ring: boolean) => {
+    const most = cornered ? 380 : 150;
+    let kept = pts;
+    for (let tolerance = cornered ? 0.25 : 0.15; tolerance < 8; tolerance *= 1.6) {
+      kept = ring ? simplifyClosed(pts, tolerance) : simplify(pts, tolerance);
+      if (kept.length <= most) break;
+    }
+    return kept;
+  };
+  const open = (pts: Pt[], w: number = width): Shape => ({ kind: 'path', segs: cornered ? polyline(budget(pts, false)) : through(budget(pts, false), false, false), role, width: w, arrow, dash, fill: false, hand: false });
+  const closed = (pts: Pt[]): Seg[] => (cornered ? [...polyline(budget(pts, true)), { c: 'Z' }] : through(budget(pts, true), true, false));
+  if (drawn.helix) {
+    const [first, second, ...rungs] = helix(smoothLine(drawn.helix), clamp(drawn.amp ?? 12, 1, 120), clamp(drawn.turns ?? 4, 0.5, 40), drawn.strands ?? 2, clamp(drawn.rungs ?? 0, 0, 6));
+    return [...rungs.map((r) => ({ ...open(r, PEN.twig), role: INK })), open(first, PEN.thick), ...(second ? [open(second, PEN.thick)] : [])];
+  }
+  const curve = curveOf(drawn);
+  if (curve) {
+    const pts = drawn.wavy ? wavy(curve.pts, clamp(drawn.wavy[0], 0, 60), clamp(drawn.wavy[1], 1, 120), curve.closed, formOf(drawn)) : curve.pts;
+    if (pts.length < 2) return [];
+    if (!curve.closed) return [open(pts)];
+    // Layers inside it, each exactly parallel to the one outside (drawn as outlines, the outer one keeps the tint).
+    const layers = (drawn.inset ?? []).map((by) => inset(pts, clamp(by, -200, 200))).filter((l) => l.length > 2);
+    return [path(closed(pts)), ...layers.map((l): Shape => ({ kind: 'path', segs: closed(l), role, width, arrow: 'none', dash, fill: false, hand: false }))];
+  }
+  if (drawn.outline) return [path(through(drawn.outline, true, drawn.sharp ?? false))];
+  if (drawn.curve) return [{ kind: 'path', segs: through(drawn.curve, false, drawn.sharp ?? false), role, width, arrow, dash, fill: false, hand: false }];
   if (drawn.d) {
     const segs = parsePath(drawn.d);
     return segs.length > 1 ? [path(segs)] : [];
   }
   if (drawn.tube) {
     // A vessel is one thick stroke of solid colour along its centre line, as wide on the card as the model drew it.
-    const segs = parsePath(drawn.tube);
+    const segs = typeof drawn.tube === 'string' ? parsePath(drawn.tube) : through(drawn.tube, false, false);
     if (flatten(segs).length < 2) return [];
     return [{ kind: 'path', segs, role, width: clamp(clamp(drawn.w ?? 14, 3, 80) / view.unit, 2.4, 60), arrow, dash, fill: false, hand: false }];
   }
@@ -442,16 +618,71 @@ export function drawPart(part: DrawingPart, index: number, labels: DrawingLabels
   // A part that lies across the middle (a pore, a pair of cells) can be labelled from either side:
   // it takes the emptier column, and its leader ends on that side of it, so the lines do not all meet at one spot.
   const across = Math.min(...xs) < mid - 12 && Math.max(...xs) > mid + 12;
-  const side = across ? (labels.left.length <= labels.right.length ? 'left' : 'right') : nearest(points)[0] < mid ? 'left' : 'right';
-  const onSide = points.filter((p) => (side === 'left' ? p[0] <= mid : p[0] >= mid));
-  const target = nearest(onSide.length ? onSide : points);
+  const wanted = across ? (labels.left.length <= labels.right.length ? 'left' : 'right') : nearest(points)[0] < mid ? 'left' : 'right';
   const lines = wrap(text, LABEL.px, LABEL.width, 3);
   const line = lineHeight(LABEL.px) * view.unit;
   const height = lines.length * line;
-  const wantedY = clamp(target[1], view.y0 + height / 2, view.y1 - height / 2);
-  const y = freeSpot(labels[side], wantedY, height, view.y0, view.y1, 5 * view.unit) ?? wantedY;
-  labels[side].push([y - height / 2, y + height / 2]);
-  const x = side === 'left' ? view.x0 - LABEL.gap * view.unit : view.x1 + LABEL.gap * view.unit;
-  const words = lines.map((label, i): Shape => ({ kind: 'text', x, y: y - height / 2 + px * 0.95 + i * line, text: label, px, bold: false, anchor: side === 'left' ? 'end' : 'start', role: INK }));
-  return [...shapes, ...words, leader([x + (side === 'left' ? 5 : -5) * view.unit, y], target)];
+  // Its own side first; a full column sends it to the other one; with both full the part goes unlabelled. A label is
+  // never put on another (owner, 2026-11-14: "the text is overlapped, and that should never happen").
+  for (const side of [wanted, wanted === 'left' ? 'right' : 'left'] as const) {
+    const onSide = points.filter((p) => (side === 'left' ? p[0] <= mid : p[0] >= mid));
+    const target = nearest(onSide.length ? onSide : points);
+    const wantedY = clamp(target[1], view.y0 + height / 2, view.y1 - height / 2);
+    const y = freeSpot(labels[side], wantedY, height, view.y0, view.y1, 5 * view.unit);
+    if (y === null) continue;
+    labels[side].push([y - height / 2, y + height / 2]);
+    const x = side === 'left' ? view.x0 - LABEL.gap * view.unit : view.x1 + LABEL.gap * view.unit;
+    const words = lines.map((label, i): Shape => ({ kind: 'text', x, y: y - height / 2 + px * 0.95 + i * line, text: label, px, bold: false, anchor: side === 'left' ? 'end' : 'start', role: INK }));
+    return [...shapes, ...words, leader([x + (side === 'left' ? 5 : -5) * view.unit, y], target)];
+  }
+  return shapes;
+}
+
+/**
+ * The model's named points (its joints: where a vessel leaves a chamber, the centre of a lens) put in for their
+ * names, in a part as the model wrote it: `"at":"apex"`, `"tube":["vc_top","ra_top"]`, `"circle":["lens",30]`,
+ * `"line":["a","b"]`. Parts given the same point meet exactly. A name never given leaves that shape out (or the
+ * part's label point, for "at"); `unknown` collects such names.
+ */
+export function withPoints(raw: unknown, points: ReadonlyMap<string, Pt>, unknown: Set<string>): unknown {
+  if (!raw || typeof raw !== 'object') return raw;
+  const part = { ...(raw as Record<string, unknown>) };
+  const pt = (v: unknown): unknown => {
+    if (typeof v !== 'string') return v;
+    const p = points.get(v);
+    if (!p) unknown.add(v);
+    return p ? [...p] : undefined;
+  };
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(pt) : v);
+  const whole = (v: unknown) => !Array.isArray(v) || v.every((x) => x !== undefined);
+  if (typeof part.at === 'string') part.at = pt(part.at);
+  if (part.at === undefined) delete part.at;
+  if (Array.isArray(part.shapes))
+    part.shapes = part.shapes
+      .map((shape): unknown => {
+        if (!shape || typeof shape !== 'object') return shape;
+        const out = { ...(shape as Record<string, unknown>) };
+        for (const key of ['outline', 'curve', 'dots', 'tube', 'beads', 'wave', 'band', 'helix'] as const) if (Array.isArray(out[key])) out[key] = list(out[key]);
+        for (const key of ['branches', 'spiral', 'arc', 'star', 'squircle', 'superformula', 'c'] as const) if (typeof out[key] === 'string') out[key] = pt(out[key]);
+        if (Array.isArray(out.around) && typeof out.around[1] === 'string') {
+          const c = pt(out.around[1]);
+          out.around = Array.isArray(c) ? [out.around[0], c[0], c[1]] : undefined;
+        }
+        // A line, circle or ellipse may start with a point's name: ["a","b"], ["centre", r], ["centre", rx, ry, deg].
+        if (Array.isArray(out.line) && out.line.length === 2) {
+          const [a, b] = out.line.map(pt);
+          out.line = Array.isArray(a) && Array.isArray(b) ? [a[0], a[1], b[0], b[1]] : undefined;
+        }
+        for (const key of ['circle', 'ellipse'] as const) {
+          const v = out[key];
+          if (Array.isArray(v) && typeof v[0] === 'string') {
+            const c = pt(v[0]);
+            out[key] = Array.isArray(c) ? [c[0], c[1], ...v.slice(1)] : undefined;
+          }
+        }
+        const broken = ['outline', 'curve', 'dots', 'tube', 'beads', 'wave', 'band', 'helix', 'line', 'circle', 'ellipse', 'branches', 'spiral', 'arc', 'star', 'squircle', 'superformula', 'c', 'around'].some((key) => key in out && (out[key] === undefined || !whole(out[key])));
+        return broken ? null : out;
+      })
+      .filter((shape) => shape !== null);
+  return part;
 }

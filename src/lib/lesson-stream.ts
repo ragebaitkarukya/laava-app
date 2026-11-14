@@ -13,6 +13,7 @@ import type { SlipPadEvent } from './drawing-engine/protocol';
 import type { SketchIntent } from './presentation-policy';
 import { DiagramStream } from './diagram/stream';
 import { MARKED_ON_SCREEN } from './screen-marks/marks';
+import { offSubjectNote, onSubject } from './on-subject';
 
 /**
  * The two worked drawings in the prompt. A model shown a finished heart draws that heart whenever it is asked for one
@@ -22,20 +23,21 @@ import { MARKED_ON_SCREEN } from './screen-marks/marks';
 const DRAWING_EXAMPLES = [
   {
     about: /\bhearts?\b|\bcardiac\b|\batri(?:um|a)\b|\bventricles?\b|\baorta\b/i,
-    text: `A tall or round thing stands in the middle and its labels go in a column on each side:
+    text: `A tall or round thing stands in the middle and its labels go in a column on each side. Its joints are named first, so each vessel meets its chamber:
 {"t":"title","text":"Four chambers of the heart"}
 {"t":"plan","text":"The heart from the front as a clear schematic, upright in the middle of the canvas, so its labels go in a column on each side; its right side is on the viewer's left. Outline: a heart shape from the notch at (300,122) round both lobes to the point at (312,314), with the wall between the two sides down its middle. Right side, blue (oxygen-poor blood): the vena cava, a thick vessel coming down into the right atrium (an oval, upper left); the right ventricle below it; the pulmonary artery arching up and to the left out of the ventricle. Left side, red (oxygen-rich): two pulmonary veins entering the left atrium (an oval, upper right) from the right; the left ventricle below it; the aorta arching up and over to the right. A valve between each atrium and its ventricle, and an arrow of flow through each, in ink."}
 {"t":"card","kind":"drawing","box":[176,50,446,318]}
-{"t":"part","id":"outline","tone":"warn","say":"Seen from the front, the heart's right side is on your left.","shapes":[{"d":"M 300 122 Q 268 80 228 94 Q 180 112 186 170 Q 194 250 312 314 Q 420 250 418 168 Q 420 110 372 94 Q 332 82 300 122 Z","fill":"light","thick":true},{"d":"M 300 130 Q 296 220 310 300"}]}
-{"t":"part","id":"vena_cava","text":"Vena cava","tone":"main","at":[216,72],"say":"Oxygen-poor blood returns from the body through the vena cava.","shapes":[{"tube":"M 216 54 L 216 144","w":12}]}
-{"t":"part","id":"right_atrium","text":"Right atrium","tone":"main","at":[214,160],"say":"It collects in the right atrium.","shapes":[{"ellipse":[248,162,36,26,0],"fill":true}]}
-{"t":"part","id":"right_ventricle","text":"Right ventricle","tone":"main","at":[228,238],"say":"The right ventricle pumps it towards the lungs.","shapes":[{"d":"M 212 200 Q 216 255 296 290 Q 288 240 288 200 Q 250 192 212 200 Z","fill":true}]}
-{"t":"part","id":"pulmonary_artery","text":"Pulmonary artery","tone":"main","at":[268,82],"say":"It leaves through the pulmonary artery.","shapes":[{"tube":"M 286 136 Q 286 84 250 80","w":10}]}
-{"t":"part","id":"pulmonary_veins","text":"Pulmonary veins","tone":"warn","at":[442,162],"say":"Oxygen-rich blood comes back from the lungs through the pulmonary veins.","shapes":[{"tube":"M 442 150 L 388 156","w":6},{"tube":"M 442 173 L 388 170","w":6}]}
-{"t":"part","id":"left_atrium","text":"Left atrium","tone":"warn","at":[376,146],"say":"It fills the left atrium.","shapes":[{"ellipse":[354,162,34,25,0],"fill":true}]}
-{"t":"part","id":"left_ventricle","text":"Left ventricle","tone":"warn","at":[384,238],"say":"The thick left ventricle pumps it out to the whole body.","shapes":[{"d":"M 316 200 Q 310 245 320 294 Q 400 255 394 200 Q 355 192 316 200 Z","fill":true}]}
-{"t":"part","id":"aorta","text":"Aorta","tone":"warn","at":[390,88],"say":"It leaves through the aorta.","shapes":[{"tube":"M 318 136 Q 316 64 354 66 Q 386 68 388 110","w":11}]}
-{"t":"part","id":"valves","text":"Valves","tone":"muted","at":[372,193],"say":"A valve between each atrium and its ventricle lets blood through one way only.","shapes":[{"d":"M 234 191 L 250 201 L 266 191","ink":true},{"d":"M 340 191 L 355 201 L 370 191","ink":true},{"line":[250,170,250,232],"arrow":true,"ink":true},{"line":[355,170,355,232],"arrow":true,"ink":true}]}
+{"t":"points","p":{"notch":[300,122],"apex":[312,314],"ra":[248,162],"la":[354,162],"vc_top":[216,54],"vc_in":[216,144],"pa_root":[286,136],"pa_end":[250,80],"ao_root":[318,136],"ao_end":[388,110],"pv_in_1":[388,156],"pv_in_2":[388,170]}}
+{"t":"part","id":"outline","tone":"warn","say":"Seen from the front, the heart's right side is on your left.","shapes":[{"outline":[[300,122,0],[266,94],[228,94],[194,122],[186,170],[222,246],[312,314,0],[393,246],[418,168],[408,121],[372,94],[334,95]],"fill":"light","thick":true},{"curve":[[300,130],[300,218],[310,300]]}]}
+{"t":"part","id":"vena_cava","text":"Vena cava","tone":"main","at":[216,72],"say":"Oxygen-poor blood returns from the body through the vena cava.","shapes":[{"tube":["vc_top","vc_in"],"w":12}]}
+{"t":"part","id":"right_atrium","text":"Right atrium","tone":"main","at":[214,160],"say":"It collects in the right atrium.","shapes":[{"ellipse":["ra",36,26,0],"fill":true}]}
+{"t":"part","id":"right_ventricle","text":"Right ventricle","tone":"main","at":[228,238],"say":"The right ventricle pumps it towards the lungs.","shapes":[{"outline":[[212,200,0],[235,250],[296,290,0],[290,243],[288,200,0],[250,196]],"fill":true}]}
+{"t":"part","id":"pulmonary_artery","text":"Pulmonary artery","tone":"main","at":[268,82],"say":"It leaves through the pulmonary artery.","shapes":[{"tube":["pa_root",[277,96],"pa_end"],"w":10}]}
+{"t":"part","id":"pulmonary_veins","text":"Pulmonary veins","tone":"warn","at":[442,162],"say":"Oxygen-rich blood comes back from the lungs through the pulmonary veins.","shapes":[{"tube":[[442,150],"pv_in_1"],"w":6},{"tube":[[442,173],"pv_in_2"],"w":6}]}
+{"t":"part","id":"left_atrium","text":"Left atrium","tone":"warn","at":[376,146],"say":"It fills the left atrium.","shapes":[{"ellipse":["la",34,25,0],"fill":true}]}
+{"t":"part","id":"left_ventricle","text":"Left ventricle","tone":"warn","at":[384,238],"say":"The thick left ventricle pumps it out to the whole body.","shapes":[{"outline":[[316,200,0],[314,246],[320,294,0],[379,251],[394,200,0],[355,196]],"fill":true}]}
+{"t":"part","id":"aorta","text":"Aorta","tone":"warn","at":[390,88],"say":"It leaves through the aorta.","shapes":[{"tube":["ao_root",[326,83],[354,66],[379,78],"ao_end"],"w":11}]}
+{"t":"part","id":"valves","text":"Valves","tone":"muted","at":[372,193],"say":"A valve between each atrium and its ventricle lets blood through one way only.","shapes":[{"curve":[[234,191],[250,201],[266,191]],"sharp":true,"ink":true},{"curve":[[340,191],[355,201],[370,191]],"sharp":true,"ink":true},{"line":[250,170,250,232],"arrow":true,"ink":true},{"line":[355,170,355,232],"arrow":true,"ink":true}]}
 {"t":"chips","options":["The path of blood","Why the left wall is thicker"]}`,
   },
   {
@@ -44,13 +46,14 @@ const DRAWING_EXAMPLES = [
 {"t":"title","text":"Structure of a neuron"}
 {"t":"plan","text":"A neuron lying on its side, the signal travelling left to right: wide and low, so its labels go above and below. Cell body: round, radius 32, centre (138,190), its nucleus inside. Dendrites: seven branching fibres leaving the cell body's rim on every side but the right. Axon: one fibre from the right of the cell body straight to (472,190). Myelin: four capsules strung along the axon with gaps between them; the gaps are the nodes of Ranvier. Terminals: four fibres fanning out to the right from the axon's end, each ending in a bulb. One colour for the cell, a second for the myelin, a third for the nodes."}
 {"t":"card","kind":"drawing","box":[40,96,548,284]}
-{"t":"part","id":"dendrites","text":"Dendrites","tone":"alt","at":[84,128],"say":"Dendrites collect signals from other cells.","shapes":[{"branches":[138,190],"r":30,"from":62,"to":296,"n":7,"len":52}]}
-{"t":"part","id":"soma","text":"Cell body","tone":"alt","at":[128,220],"say":"They pass them on to the cell body.","shapes":[{"circle":[138,190,32],"fill":true}]}
+{"t":"points","p":{"soma":[138,190],"axon_start":[168,190],"axon_end":[472,190]}}
+{"t":"part","id":"dendrites","text":"Dendrites","tone":"alt","at":[84,128],"say":"Dendrites collect signals from other cells.","shapes":[{"branches":"soma","r":30,"from":62,"to":296,"n":7,"len":52}]}
+{"t":"part","id":"soma","text":"Cell body","tone":"alt","at":[128,220],"say":"They pass them on to the cell body.","shapes":[{"circle":["soma",32],"fill":true}]}
 {"t":"part","id":"nucleus","text":"Nucleus","tone":"alt","at":[138,182],"say":"The cell body holds the nucleus.","shapes":[{"circle":[136,191,12],"fill":"strong"}]}
-{"t":"part","id":"axon","text":"Axon","tone":"alt","at":[182,190],"say":"One long axon carries the impulse away from the cell body.","shapes":[{"tube":"M 168 190 L 472 190","w":3}]}
-{"t":"part","id":"myelin","text":"Myelin sheath","tone":"accent","at":[292,178],"say":"Myelin insulates the axon, so the signal travels fast.","shapes":[{"beads":"M 192 190 L 466 190","n":4,"w":22,"gap":10}]}
+{"t":"part","id":"axon","text":"Axon","tone":"alt","at":[182,190],"say":"One long axon carries the impulse away from the cell body.","shapes":[{"tube":["axon_start","axon_end"],"w":3}]}
+{"t":"part","id":"myelin","text":"Myelin sheath","tone":"accent","at":[292,178],"say":"Myelin insulates the axon, so the signal travels fast.","shapes":[{"beads":[[192,190],[466,190]],"n":4,"w":22,"gap":10}]}
 {"t":"part","id":"nodes","text":"Node of Ranvier","tone":"warn","at":[400,192],"say":"The signal jumps from one gap in the myelin to the next.","shapes":[{"dots":[[258,190],[329,190],[400,190]],"r":2.6}]}
-{"t":"part","id":"terminals","text":"Axon terminals","tone":"alt","at":[520,150],"say":"Axon terminals pass the signal to the next cell.","shapes":[{"branches":[472,190],"from":-42,"to":42,"n":4,"len":56,"bulbs":true}]}
+{"t":"part","id":"terminals","text":"Axon terminals","tone":"alt","at":[520,150],"say":"Axon terminals pass the signal to the next cell.","shapes":[{"branches":"axon_end","from":-42,"to":42,"n":4,"len":56,"bulbs":true}]}
 {"t":"chips","options":["How an impulse travels","What a synapse does"]}`,
   },
 ];
@@ -114,24 +117,46 @@ compare: {"t":"card","kind":"compare","columns":[{"id":"a","title":"Mitosis","it
 steps: {"t":"card","kind":"steps","items":[{"id":"s1","text":"x^2 - 5x + 6 = 0","note":"standard form"},{"id":"s2","text":"(x - 2)(x - 3) = 0"}]}
 timeline: {"t":"card","kind":"timeline","events":[{"id":"a","when":"1957","text":"Sputnik"},{"id":"b","when":"1969","text":"Moon landing"}]}
 geometry: {"t":"card","kind":"geometry","points":{"A":[0,0],"B":[4,0],"C":[0,3]},"shapes":[{"id":"t","type":"polygon","pts":["A","B","C"],"fill":true},{"id":"r","type":"right","pts":["B","A","C"]},{"id":"h","type":"segment","pts":["B","C"],"text":"c = 5"}]}   types: segment, polygon, circle (pts [center], r), arrow, angle (pts [A,V,B], text), right (pts [A,V,B]), box (pts [center], w, h: a body), curve (smooth line through pts; three points give a parabola), lens (pts [center], h, "concave":true for concave); "dashed":true on segment, arrow, curve
-drawing: a plan line, the card line, then ONE LINE PER PART, each drawn the moment you write it. You draw on a canvas 600 wide and 380 high (x to the right, y downwards). ${drawingExamples(asked)}
+drawing: a plan line, the card line, a points line, then ONE LINE PER PART, each drawn the moment you write it. You draw on a canvas 600 wide and 380 high (x to the right, y downwards). ${drawingExamples(asked)}
   "box" on the card line is [left, top, right, bottom] of everything you are about to draw, from your plan; the picture is fitted to it, so nothing may fall outside it. A tall or round subject: a box about 280 wide and 270 high in the middle of the canvas. A wide subject: a box about 500 wide and no more than 200 high. Never a box that is both wide and tall: the picture would be drawn small.
+  {"t":"points","p":{"name":[x,y],...}}  the drawing's joints, named once and worked out exactly before any part: where a vessel, duct or nerve leaves an organ, where a stalk meets a flower, the centre of a lens, a nucleus or a chamber, the two ends of every tube, a tip, a notch. Wherever a shape wants a point (and for a part's "at"), its name will do: "tube":["vc_top","ra_top"], "circle":["lens",30], "ellipse":["ra",36,26,0], "line":["a","b"], "branches":"soma", "at":"apex". Parts given the same point meet exactly.
   A part is {"t":"part","id","text" (its label, 1 to 3 words; leave it out for a part that needs none),"tone","at":[x,y] (a point on the part where its label's line should end),"say" (one spoken sentence under 18 words),"shapes":[...]}. Each shape is ONE of:
-  {"d":"M x y Q cx cy x y ... Z"}  an outline or a stroke as SVG path data: absolute coordinates, only the commands M L C Q Z
-  {"tube":"M x y Q ...","w":12}  a vessel, duct, tubule, nerve, stalk, pipe or wire: its centre line and its width. It is drawn as one thick stroke of solid colour
-  {"circle":[cx,cy,r]}   {"ellipse":[cx,cy,rx,ry,degrees turned]}   drawn as loops by hand
+  {"outline":[[x,y],...]}  a closed shape through 6 to 16 points on its edge, in order round it, joined smoothly by the engine: every organ, chamber, cell, leaf, petal, bone, lobe, body and cross-section. More points where the edge bends sharply, fewer where it runs straight. A point [x,y,0] is a corner the edge turns sharply at (a heart's apex, a leaf's tip, where a petal meets the stalk); "sharp":true makes every point a corner (a piston, a cylinder, a valve flap, a gear tooth)
+  {"curve":[[x,y],...]}  an open line through points, joined smoothly: a wall, a fold, a membrane, a border, a crack
+  {"tube":[point, point, ...],"w":12}  a vessel, duct, tubule, nerve, stalk, intestine, pipe or wire through points along its centre line, and its width: drawn as one thick stroke of solid colour
+  Curves the engine works out exactly from a few numbers (use them: they are how complex shapes come out right):
+  {"band":[point, ...],"widths":[w, ...]}  a closed shape round a centre line through points, as wide as each width (widths given evenly from one end to the other, eased between; 0 makes a point). The tool for any curved, swelling or tapering body: a stomach (a J of centre line from the oesophagus round to the pylorus, widths [18,55,70,45,14]), a leaf or petal (a straight centre line, [0,40,0]), a kidney (a centre line bent like a C, even width), a fish, a horn, a muscle, a banana, a seed
+  {"wave":[point, ...],"amp":6,"n":8,"form":"sine"}  a wave n times along a line through points, amp either side. "form": "sine" (smooth), "rounded" (a smooth zigzag), "zigzag" (sharp peaks), "square" (flat tops, soft steps: villi, battlements, a digital signal), "saw" (slow rise, quick drop). "decay":0.2 dies away along it (a damped oscillation), 2 grows; "phase" in degrees shifts it. A muscle fibre, a nerve impulse, sound, light, a heartbeat trace, a coastline
+  {"meander":[x,y,w,h],"rows":6,"w":11}  a tube packed back and forth inside the box [x,y,w,h], "rows" runs joined by round turns, "w" wide: the coiled small intestine (inside the frame of the large intestine), a convoluted tubule, a coiled gland. Never draw the small intestine as a wave or a squiggle: it is a coiled tube
+  {"helix":[point, point],"amp":16,"turns":3,"strands":2,"rungs":3}  one or two strands winding along a line, "rungs" per turn between them: DNA (two strands, rungs for base pairs), a spring or coil seen side on (one strand)
+  {"superformula":[cx,cy],"size":70,"n":5,"n3":[n1,n2,n3]}  Gielis' superformula, size across: n lobes; [1,1,1] soft rounded lobes (a flower, a cell with lobes), [0.3,0.3,0.3] a spiky star (a starfish, a virus), [2,8,8] a rounded square, n 0 a circle
+  {"spiral":[cx,cy],"radii":[r0,r1],"turns":3,"from":90}  a spiral from radius r0 out to r1: a cochlea, a snail's shell, a galaxy's arm, a coiled spring seen end on
+  {"arc":[cx,cy],"r":40,"from":0,"to":180}  part of a circle, angles in degrees (0 to the right, 90 up, anticlockwise): a rib, an arch, a lens face, a bowl, a rainbow
+  {"star":[cx,cy],"n":12,"radii":[outer,inner],"from":90}  n points round a centre, alternately far and near: gear teeth, a star, sun rays; "sharp":false rounds it (a ring of petals, a cog drawn softly)
+  {"squircle":[cx,cy],"size":[w,h],"k":4}  a rounded box (k 2 an oval, 4 rounded, 10 nearly square): a plant cell, a tablet, a screen, a tank
+  {"polar":"formula in t","c":[cx,cy],"t":[0,6.283]}  r = f(t) round a centre, y up as in maths: "40*(1-cos(t))" a cardioid, "50*cos(3*t)" a three-petalled rose, "30+12*cos(t)" a limacon, "8*t" a spiral
+  {"param":["x formula","y formula"],"c":[cx,cy],"t":[0,6.283]}  x = f(t), y = g(t) from c, y up: ["6*t+10*cos(t)","10*sin(t)"] over [0,37.7] a coiled spring or helix seen side on; ["40*sin(2*t)","30*sin(3*t)"] a Lissajous figure; ["50*cos(t)","20*sin(t)"] an ellipse
+  Formulas use only t, numbers, + - * / ^, sin cos tan sqrt abs exp log, and pi.
+  {"circle":[cx,cy,r]}   {"ellipse":[cx,cy,rx,ry,degrees turned]}   drawn as loops by hand: only for what really is round or oval (a nucleus, a lens, a pupil, a planet)
   {"branches":[x,y],"r":30,"from":60,"to":300,"n":7,"len":50}  n fibres branching out from the rim (radius r) of a round body centred at [x,y], or from the point itself when r is left out, fanned across the angles from..to in degrees (0 is to the right, 90 is up, 180 is left, 270 is down); each is drawn a little differently, with twigs. Add "bulbs":true and each ends in a small bulb instead. Dendrites, roots, root hairs, bronchi, nerve endings, veins of a leaf, cilia
-  {"beads":"M x y L x y","n":4,"w":22,"gap":10}  n capsules strung evenly along a centre line, w thick, gap apart: myelin, vertebrae, a row of cells, a stack of discs, segments
+  {"beads":[[x,y],[x,y]],"n":4,"w":22,"gap":10}  n capsules strung evenly along a centre line through points, w thick, gap apart: myelin, vertebrae, a row of cells, a stack of discs, segments
   {"line":[x1,y1,x2,y2]}   {"dots":[[x,y],[x,y]],"r":3}  granules, ribosomes, pores, electrons
-  and any shape may add "fill":true (tint a closed outline; "fill":"light" for the outline that encloses everything else, "fill":"strong" for a small dense thing such as a nucleus), "thick":true, "dashed":true, "arrow":true (which way something flows), "ink":true (drawn in dark ink whatever the part's colour: valves, arrows of flow, fine detail)
+  {"d":"M x y Q cx cy x y ... Z"}  SVG path data (M L C Q Z), only when nothing above fits
+  and any shape may add "fill":true (tint a closed outline; "fill":"light" for the outline that encloses everything else, "fill":"strong" for a small dense thing such as a nucleus), "thick":true, "dashed":true, "arrow":true (which way something flows), "ink":true (drawn in dark ink whatever the part's colour: valves, arrows of flow, fine detail), "mirror":x (the same shape again, mirrored across the upright line at x: draw one lung, kidney, guard cell, eye or petal and mirror it about the middle, so the pair matches exactly), "around":[n,cx,cy] (n copies in all, turned evenly round the centre: petals, spokes, gear teeth, a ring of cells, the segments of an orange), "wavy":[amp,n] (a wave on the edge of any outline or curve, in any "form": the folded inner membrane of a mitochondrion, the folds of a brain, the pouches (haustra) of the large intestine, a cloud, a frilled edge), and "inset":[d, d, ...] (the closed shape again, d further inside it for each d, exactly parallel: the layers of the eye (sclera, choroid, retina), a cell wall and its membrane, the walls of an artery, the Earth's crust and mantle)
+  Draw what was asked, nothing else:
+  - The subject is what the latest message asks about: the thing it names, or, for "this", "that" or "it", the thing the conversation (or "On their screen") is about. The title names that subject in the message's own words. Never draw another subject, and never the subject of an example unless it is the one asked for.
+  - Draw only what you know is there. A part you are not sure of is left out, not guessed; a label you are not sure of is not written. Fewer, correct parts beat many doubtful ones.
+  - If you cannot tell what is being asked about, answer NONE rather than guess.
   How to draw well:
   - Draw the clearest textbook schematic of the thing, not a realistic rendering: bold, simple, a little stylised, every part a clean shape that is read at a glance, symmetrical where the thing is. The examples are the standard to reach, for any subject: how much detail, how clean, how clear. They are not the answer to any question: even for the very same subject, draw it fresh from what you know of it, never by copying an example's coordinates.
-  - Still true to the thing: every part its real shape, in proportion, in its real place. A kidney is a bean; a guard cell is a curved sausage, and two of them face each other around a pore; a nephron is one long folded tube with a cup at its start. Never blobs floating inside a bubble.
+  - True to the thing: every part its real shape, in its real place, in proportion. Work the proportions out in the plan: how wide and tall the whole thing is, and how big each part is against it (an eye's lens is about a third of the eyeball's width; the stomach is a J-shaped bag about a quarter of the abdomen's width; a bean-shaped kidney is about twice as long as it is wide). A kidney is a bean; a guard cell is a curved sausage, and two of them face each other around a pore; a nephron is one long folded tube with a cup at its start; an eyeball is round. Never a box, a triangle or a plain circle standing in for something that is not one; never blobs floating inside a bubble.
+  - Outside in: the outer body, wall or cross-section is the first part, an outline through its edge. Everything inside it lies wholly inside it: every point of an inner part within that outline. Layers (a cell wall around its membrane; the sclera around the choroid around the retina) are outlines inside one another, each a little smaller, never crossing.
+  - Joined means touching: a tube starts and ends at named points, and a tube that enters an organ ends at a point on that organ's edge; parts that meet share a point. Nothing that is attached in the real thing floats apart in the drawing.
+  - Pairs match: draw one of a pair and add "mirror" with the x of the middle line.
   - Colour means something, so use few: ONE tone for the thing itself, a second for what differs in kind (oxygen-rich against oxygen-poor, the insulation on a fibre, what flows through), a third only if it is needed. Parts of one system share one tone. Never a different tone for every part. (main is blue, warn is red, alt is purple, accent is orange, output is green, input is teal, muted is grey.)
-  - Use the engine's pen: a vessel or fibre is a tube, never two thin lines; anything that branches is branches; repeated segments along a line are beads. An outline you draw yourself is 4 to 8 smooth Q or C curves ending in Z.
-  - What is joined in the real thing meets in the drawing: a tube begins at the very point where the one before it ends; a part that lies inside another is wholly inside its outline; paired parts mirror each other exactly (same y, x mirrored about the middle).
-  - Write the plan line first: the view, whether it is wide or tall, then every part's real shape, where it sits (coordinates) and what it joins, and which tone means what. Then draw exactly that plan.
-  - 5 to 10 parts, in the order you would draw them by hand: the outer body first, then what is inside or attached, in teaching order.
+  - Use the engine's pen: a vessel or fibre is a tube, never two thin lines; anything that branches is branches; repeated segments along a line are beads; a curved organ that swells and narrows is a band along its centre line; folds and coils are waves or "wavy"; anything set round a centre is "around"; anything round and regular (a gear, a spiral, a cardioid, a spring) is its curve or its formula; any other shape is an outline through points, never hand-made curve controls.
+  - Write the plan line first: the view (from the front, from the side, a cross-section), whether it is wide or tall, then every part: its real shape, its size against the whole, where it sits (coordinates), what it joins, and which tone means what. Then the points line, then draw exactly that plan.
+  - 6 to 12 parts, in the order you would draw them by hand: the outer body first, then what is inside or attached, in teaching order.
   forces on a body: {"t":"card","kind":"geometry","points":{"C":[0,0],"R":[3,0],"L":[-2,0],"D":[0,-2]},"shapes":[{"id":"cart","type":"box","pts":["C"],"w":2,"h":1.2,"text":"m = 2 kg"},{"id":"f","type":"arrow","pts":["C","R"],"text":"F = 10 N"},{"id":"fr","type":"arrow","pts":["C","L"],"text":"friction 4 N","tone":"warn"},{"id":"w","type":"arrow","pts":["C","D"],"text":"mg","tone":"muted"}]}   arrow length shows magnitude
   projectile: {"t":"card","kind":"geometry","points":{"O":[0,0],"H":[5,2.5],"L":[10,0],"V":[2,2],"X":[2,0]},"shapes":[{"id":"path","type":"curve","pts":["O","H","L"],"dashed":true,"text":"trajectory","tone":"muted"},{"id":"v","type":"arrow","pts":["O","V"],"text":"v","tone":"output"},{"id":"vx","type":"arrow","pts":["O","X"],"text":"v_x"},{"id":"vy","type":"arrow","pts":["X","V"],"text":"v_y","tone":"alt"}]}
 molecule: {"t":"card","kind":"molecule","molecules":[{"id":"glc","smiles":"OCC1OC(O)C(O)C(O)C1O","name":"Glucose","note":"ring form"}],"notes":[{"id":"n","text":"5 OH groups"}]}
@@ -157,7 +182,7 @@ export interface LessonTurn {
   content: string;
 }
 
-export type AttemptOutcome = 'drew' | 'declined' | 'empty' | 'no-first-event' | 'failed' | 'partial' | 'rate-limited';
+export type AttemptOutcome = 'drew' | 'declined' | 'empty' | 'no-first-event' | 'failed' | 'partial' | 'rate-limited' | 'off-subject';
 
 export interface LessonAttempt {
   model: string;
@@ -243,6 +268,11 @@ class DeadlineExceeded extends Error {
   name = 'DeadlineExceeded';
 }
 
+/** A drawing whose title names something other than what was asked (on-subject.ts): stopped before it is shown. */
+class OffSubject extends Error {
+  name = 'OffSubject';
+}
+
 export async function streamLesson(
   history: readonly LessonTurn[],
   options: {
@@ -276,7 +306,11 @@ export async function streamLesson(
   let firstCommitMs: number | null = null;
 
   const mustDraw = options.intent === 'must-draw';
-  const messages = lessonMessages(history, mustDraw, options.seen);
+  let messages = lessonMessages(history, mustDraw, options.seen);
+  // What the drawing must be about: everything the drawer is shown of the conversation and the screen.
+  const asked = messages[messages.length - 1].content;
+  // A drawing of the wrong subject is stopped and asked for again once, the model told what was asked.
+  let corrected = false;
 
   const waited = new Set<string>();
   let committed = false;
@@ -354,6 +388,11 @@ export async function streamLesson(
                   } catch {
                     /* a line the diagram stream will repair or skip: still a drawing on its way */
                   }
+                  if (title && !corrected && !onSubject(title, asked)) {
+                    committed = false;
+                    controller.abort(new OffSubject(title));
+                    return;
+                  }
                   options.onCommitted?.(title);
                 }
               }
@@ -364,6 +403,8 @@ export async function streamLesson(
           // Before anything was drawn this is a failed attempt (the next model is tried); after, it is a cut.
           if (controller.signal.aborted || attemptEvents === 0 || round >= MAX_CONTINUATIONS || !drawingCutShort(text)) throw err;
         }
+        // Stopped for drawing the wrong subject, even if the stream ran on to its end regardless.
+        if (controller.signal.reason instanceof OffSubject) throw controller.signal.reason;
         if (round >= MAX_CONTINUATIONS || attemptEvents === 0 || !drawingCutShort(text)) break;
         text = text.slice(0, text.lastIndexOf('\n') + 1); // whole lines only: the half-written one is asked for again
         diagram.dropPartialLine();
@@ -383,6 +424,14 @@ export async function streamLesson(
       record('empty');
     } catch (err) {
       if (options.signal?.aborted) throw err;
+      if (controller.signal.reason instanceof OffSubject) {
+        record('off-subject', (controller.signal.reason as Error).message);
+        corrected = true;
+        const latest = history[history.length - 1]?.content ?? '';
+        messages = [messages[0], { ...messages[1], content: messages[1].content + offSubjectNote(latest) }];
+        r--; // the same model, told what was asked
+        continue;
+      }
       if (controller.signal.reason instanceof DeadlineExceeded) {
         record('no-first-event');
         // A model that is this slow now will be slow for the next drawing too: it sits out a few minutes.

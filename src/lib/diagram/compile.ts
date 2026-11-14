@@ -21,7 +21,7 @@ import { layoutCycle, layoutSequence, layoutNetwork, layoutCompare, layoutSteps,
 import { layoutPlot } from './layouts/plot';
 import { layoutGeometry } from './layouts/geometry';
 import { layoutReaction, layoutMolecules } from './layouts/chem';
-import { drawPart, drawingFrame, drawingView, noLabels, type DrawingLabels, type DrawingView } from './layouts/drawing';
+import { drawPart, drawingFrame, drawingView, noLabels, withPoints, type DrawingLabels, type DrawingView } from './layouts/drawing';
 import { layoutCircuit } from './layouts/circuit';
 import { layoutAtom } from './layouts/atom';
 import { layoutOptics } from './layouts/optics';
@@ -170,6 +170,8 @@ interface CardState {
   /** A drawing in progress: where its labels stand so far, and the part of the model's canvas it occupies. */
   labels?: DrawingLabels;
   view?: DrawingView;
+  /** A drawing's named points (its joints), which its parts may use instead of numbers. */
+  points?: Map<string, Pt>;
 }
 
 /**
@@ -179,6 +181,8 @@ interface CardState {
  */
 export class DiagramCompiler {
   private pendingTitle = '';
+  /** Points named before the drawing's card line: they belong to the next drawing. */
+  private pendingPoints = new Map<string, Pt>();
   private objects = 0;
   private groups = 0;
   private readonly cards: CardState[] = [];
@@ -213,6 +217,12 @@ export class DiagramCompiler {
       case 'card':
         this.card(raw, source);
         break;
+      case 'points': {
+        const into = this.current?.points ?? this.pendingPoints;
+        for (const [name, p] of Object.entries(line.p))
+          if (Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])) into.set(name, [p[0], p[1]]);
+        break;
+      }
       case 'part':
         this.part(raw, source);
         break;
@@ -257,6 +267,8 @@ export class DiagramCompiler {
     if (parsed.data.kind === 'drawing') {
       card.labels = noLabels();
       card.view = drawingView(parsed.data.box);
+      card.points = this.pendingPoints;
+      this.pendingPoints = new Map();
       this.cards.push(card);
       for (const part of parsed.data.parts) this.part(part, source);
       return;
@@ -277,7 +289,9 @@ export class DiagramCompiler {
     if (!this.current?.labels) this.card({ t: 'card', kind: 'drawing' }, source);
     const card = this.current;
     if (!card?.labels || !card.view) return;
-    const parsed = DrawingPartSchema.safeParse(raw);
+    const unknown = new Set<string>();
+    const parsed = DrawingPartSchema.safeParse(withPoints(raw, card.points ?? new Map(), unknown));
+    if (unknown.size) this.onIssue({ line: source, error: `part: points never named: ${[...unknown].join(', ')}` });
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       this.onIssue({ line: source, error: `part: ${issue?.path.join('.')} ${issue?.message}` });

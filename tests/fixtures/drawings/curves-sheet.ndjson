@@ -1,0 +1,16 @@
+{"t":"title","text":"Every curve the engine draws"}
+{"t":"plan","text":"A test sheet, not a lesson: one of each curve the engine works out, laid out in a grid on the 600 by 380 canvas."}
+{"t":"card","kind":"drawing","box":[20,30,580,360]}
+{"t":"points","p":{"oesophagus_end":[96,62],"pylorus":[150,150],"cochlea":[260,95]}}
+{"t":"part","id":"stomach","text":"Band: stomach","tone":"warn","at":[60,110],"shapes":[{"band":["oesophagus_end",[80,95],[78,135],[105,160],"pylorus"],"widths":[16,46,58,40,14],"fill":true},{"tube":[[96,34],"oesophagus_end"],"w":8}]}
+{"t":"part","id":"intestine","text":"Wave: intestine","tone":"accent","at":[210,180],"shapes":[{"wave":["pylorus",[175,175],[215,190],[245,175]],"amp":7,"n":6,"thick":true}]}
+{"t":"part","id":"cochlea","text":"Spiral: cochlea","tone":"main","at":[300,95],"shapes":[{"spiral":"cochlea","radii":[4,42],"turns":2.6,"from":200,"thick":true}]}
+{"t":"part","id":"cardioid","text":"Polar: cardioid","tone":"alt","at":[425,60],"shapes":[{"polar":"28*(1 - cos(t))","c":[430,100],"fill":true}]}
+{"t":"part","id":"gear","text":"Star: gear","tone":"muted","at":[540,95],"shapes":[{"star":[540,95],"n":12,"radii":[34,27],"fill":true},{"circle":[540,95,9]}]}
+{"t":"part","id":"flower","text":"Around: petals","tone":"warn","at":[70,280],"shapes":[{"band":[[70,282],[70,236]],"widths":[0,26,0],"around":[6,70,282],"fill":true},{"circle":[70,282,8],"fill":"strong"}]}
+{"t":"part","id":"cell","text":"Squircle: plant cell","tone":"output","at":[200,250],"shapes":[{"squircle":[200,285],"size":[110,80],"k":5,"fill":"light","thick":true},{"squircle":[200,285],"size":[96,66],"k":5}]}
+{"t":"part","id":"mito","text":"Wavy: mitochondrion","tone":"accent","at":[330,250],"shapes":[{"outline":[[290,285],[310,262],[350,260],[372,282],[352,306],[310,306]],"fill":true},{"outline":[[298,285],[314,270],[348,268],[364,284],[348,298],[312,298]],"wavy":[4,14]}]}
+{"t":"part","id":"spring","text":"Param: spring","tone":"main","at":[455,250],"shapes":[{"param":["t*6 + 10*cos(t)","10*sin(t)"],"c":[420,285],"t":[0,37.7]}]}
+{"t":"part","id":"lens","text":"Arc: lens","tone":"input","at":[545,240],"shapes":[{"arc":[515,290],"r":40,"from":-45,"to":45,"thick":true},{"arc":[573,290],"r":40,"from":135,"to":225,"thick":true}]}
+{"t":"part","id":"villi","text":"Zigzag","tone":"muted","at":[300,350],"shapes":[{"wave":[[240,345],[380,345]],"amp":8,"n":7,"sharp":true}]}
+{"t":"chips","options":["One","Two"]}

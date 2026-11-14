@@ -7,7 +7,7 @@
 
 import { DiagramCompiler } from './compile';
 
-const DIAGRAM_LINES = new Set(['title', 'plan', 'card', 'part', 'step', 'chips']);
+const DIAGRAM_LINES = new Set(['title', 'plan', 'card', 'points', 'part', 'step', 'chips']);
 const FENCE = /^```/;
 
 export interface DiagramStreamIssue {

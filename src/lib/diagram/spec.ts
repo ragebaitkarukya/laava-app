@@ -215,6 +215,8 @@ export const LineSchema = z.discriminatedUnion('t', [
   // The model's own note on what it is about to draw (it draws better for having said it); never shown.
   z.object({ t: z.literal('plan') }).passthrough(),
   z.object({ t: z.literal('card') }).passthrough(),
+  // A drawing's joints, named once ({"p":{"apex":[312,314]}}), so its parts can meet exactly (layouts/drawing.ts).
+  z.object({ t: z.literal('points'), p: z.record(z.string(), z.unknown()) }),
   z.object({ t: z.literal('part') }).passthrough(),
   z.object({ t: z.literal('step'), show: z.array(z.string()).default([]), say: label(240).default('') }),
   z.object({ t: z.literal('chips'), options: z.array(label(60)).min(1).max(8) }), // the first three are shown

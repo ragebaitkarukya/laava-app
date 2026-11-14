@@ -1,0 +1,14 @@
+{"t":"title","text":"More curves the engine draws"}
+{"t":"plan","text":"A test sheet, not a lesson: a stomach as a band, the small intestine as a meander framed by the large intestine, DNA, an eye in layers, three wave forms, two superformula shapes and a crescent."}
+{"t":"card","kind":"drawing","box":[20,30,580,370]}
+{"t":"points","p":{"cardia":[140,76],"pylorus":[178,160],"duodenum_end":[206,196]}}
+{"t":"part","id":"stomach","text":"Band: stomach","tone":"warn","at":[92,120],"shapes":[{"band":[[146,62],"cardia",[112,80],[96,112],[104,146],[132,170],[160,170],"pylorus"],"widths":[10,26,52,64,62,50,32,14],"fill":true},{"tube":[[148,40],[146,62]],"w":9},{"tube":["pylorus",[196,176],"duodenum_end"],"w":9}]}
+{"t":"part","id":"large_intestine","text":"Band + wavy: large intestine","tone":"accent","at":[196,250],"shapes":[{"band":[[214,320],[208,215],[230,200],[330,200],[352,215],[348,320]],"widths":[24],"wavy":[2.5,26],"fill":true}]}
+{"t":"part","id":"small_intestine","text":"Meander: small intestine","tone":"warn","at":[280,262],"shapes":[{"meander":[232,222,96,92],"rows":6,"w":11,"fill":true}]}
+{"t":"part","id":"dna","text":"Helix: DNA","tone":"main","at":[420,70],"shapes":[{"helix":[[410,50],[410,200]],"amp":16,"turns":3,"strands":2,"rungs":3}]}
+{"t":"part","id":"eye","text":"Inset: eye layers","tone":"main","at":[520,70],"shapes":[{"squircle":[515,120],"size":[96,96],"k":2,"inset":[5,10],"fill":"light","thick":true},{"ellipse":[478,120,9,20,0],"fill":true},{"tube":[[562,120],[586,128]],"w":9}]}
+{"t":"part","id":"waves","text":"Waves: rounded, square, dying","tone":"output","at":[40,322],"shapes":[{"wave":[[40,322],[190,322]],"amp":7,"n":6,"form":"rounded"},{"wave":[[40,342],[190,342]],"amp":6,"n":6,"form":"square"},{"wave":[[40,362],[190,362]],"amp":9,"n":7,"decay":0.15}]}
+{"t":"part","id":"starfish","text":"Superformula: starfish","tone":"accent","at":[430,270],"shapes":[{"superformula":[430,300],"size":70,"n":5,"n3":[0.35,0.35,0.35],"fill":true}]}
+{"t":"part","id":"blossom","text":"Superformula: blossom","tone":"alt","at":[505,265],"shapes":[{"superformula":[510,300],"size":60,"n":6,"n3":[1,1,1],"fill":true}]}
+{"t":"part","id":"moon","text":"Band on an arc: crescent","tone":"muted","at":[565,250],"shapes":[{"band":[[560,262],[574,300],[560,338]],"widths":[0,20,0],"fill":true}]}
+{"t":"chips","options":["One","Two"]}

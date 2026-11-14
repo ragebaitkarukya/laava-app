@@ -107,9 +107,11 @@ export interface ModelRoute {
 }
 
 export const DRAWING_ROUTES: readonly ModelRoute[] = [
+  // 2026-11-14: 3.6 and 3.5 took 12.7 s to write their first word even with reasoning off, past the 6 s a drawing
+  // waits (lesson-stream.ts FIRST_EVENT_DEADLINE_MS), so every drawing first lost 12 s to them; 3 Flash starts in 1.6 s.
+  { model: 'gemini-3-flash-preview', maxTokens: 5000, reasoningEffort: 'none' },
   { model: 'gemini-3.6-flash', maxTokens: 5000, reasoningEffort: 'none' },
   { model: 'gemini-3.5-flash', maxTokens: 5000, reasoningEffort: 'none' },
-  { model: 'gemini-3-flash-preview', maxTokens: 2500, reasoningEffort: 'none' },
   { model: 'gemini-robotics-er-2-preview', maxTokens: 2500, reasoningEffort: 'none' },
   { model: 'gpt-oss-120b', maxTokens: 2500 },
   { model: 'qwen3.8-27b', maxTokens: 900 },

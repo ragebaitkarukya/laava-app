@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { arc, asLayer, band, fitStroke, fourierSmooth, layerOf, nearEllipse, param, polar, spiral, squircle, star, wave, wavy } from '../../src/lib/diagram/curves';
+import { arc, asLayer, band, fitStroke, layerOf, nearEllipse, param, polar, spiral, squircle, star, wave, wavy } from '../../src/lib/diagram/curves';
 import { flatten, through, withPoints } from '../../src/lib/diagram/layouts/drawing';
 import { DiagramStream } from '../../src/lib/diagram/stream';
 import { LESSON_SYSTEM_PROMPT } from '../../src/lib/lesson-stream';
@@ -199,15 +199,6 @@ describe('lines drawn exactly, and parts that meet (owner, 2026-11-14: "geometri
   const radius = (p: Pt) => Math.hypot(p[0], p[1]);
   const eye = circle(100);
 
-  it('takes the wobble out of a hand-placed outline and keeps its form', () => {
-    const wobbly = Array.from({ length: 120 }, (_, i): Pt => {
-      const t = (i / 120) * Math.PI * 2;
-      const r = 50 + 4 * Math.sin(20 * t);
-      return [r * Math.cos(t), r * Math.sin(t)];
-    });
-    for (const p of fourierSmooth(wobbly, 3)) expect(Math.abs(radius(p) - 50)).toBeLessThan(1.5);
-  });
-
   it('makes an almost-oval the exact oval, and leaves a box a box', () => {
     const turned = (x: number, y: number): Pt => [x * Math.cos(0.35) - y * Math.sin(0.35), x * Math.sin(0.35) + y * Math.cos(0.35)];
     const rough = Array.from({ length: 40 }, (_, i): Pt => {
@@ -282,5 +273,30 @@ describe('lines drawn exactly, and parts that meet (owner, 2026-11-14: "geometri
     const { issues, objects } = compile(card.join('\n'));
     expect(issues).toEqual([expect.stringContaining('part x: none of its shapes could be drawn')]);
     expect(objects.filter((o) => o.type === 'path').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('irregular outlines (owner, 2026-11-14: "best in drawing irregular surfaces and curved things")', () => {
+  it('never loops between unevenly spaced points (a long base beside a short side)', () => {
+    const pts: Pt[] = [[0, 100], [200, 100], [203, 96], [205, 90], [100, 0]];
+    const line = flatten(through(pts, true, false), 30);
+    const cross = (a: Pt, b: Pt, c: Pt, d: Pt) => {
+      const side = (p: Pt, q: Pt, r: Pt) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+      return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+    };
+    for (let i = 0; i < line.length - 1; i++)
+      for (let j = i + 2; j < line.length - 1; j++) expect(cross(line[i], line[i + 1], line[j], line[j + 1]), `segments ${i} and ${j}`).toBe(false);
+  });
+
+  it('keeps a range of peaks with its valleys sharp, never an oval', () => {
+    const text = [
+      '{"t":"title","text":"Mountains"}',
+      '{"t":"card","kind":"drawing","box":[50,60,550,340]}',
+      '{"t":"part","id":"peaks","text":"Mountains","shapes":[{"outline":[[100,200,0],[180,120],[230,200,0],[300,90],[370,210,0],[420,130],[500,210,0],[480,240],[120,240]],"fill":"light"}]}',
+    ].join('\n');
+    const { issues, objects } = compile(text);
+    expect(issues).toEqual([]);
+    expect(objects.some((o) => o.type === 'ellipse')).toBe(false);
+    expect(objects.filter((o) => o.type === 'path').length).toBeGreaterThan(0);
   });
 });

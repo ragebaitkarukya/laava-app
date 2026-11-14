@@ -446,43 +446,10 @@ export function soften(line: readonly Pt[], reach: number): Pt[] {
 }
 
 /**
- * A closed line drawn again from the first `harmonics` terms of its Fourier series (the line resampled evenly along
- * its length, as complex numbers): its overall form kept exactly, the small wobbles a hand-placed outline has taken
- * out (owner, 2026-11-14: a model's freehand eyeball came out lumpy). Few harmonics give a smooth blob, more keep
- * finer features such as a stomach's notch.
- */
-export function fourierSmooth(pts: readonly Pt[], harmonics: number, samples = 256): Pt[] {
-  const along = resample([...pts, pts[0]], samples).slice(0, -1).map((a) => a.p);
-  const n = along.length;
-  if (n < 8) return [...pts];
-  const k = Math.round(clamp(harmonics, 1, Math.floor(n / 2) - 1));
-  const coefficients: { k: number; re: number; im: number }[] = [];
-  for (let f = -k; f <= k; f++) {
-    let [re, im] = [0, 0];
-    for (let i = 0; i < n; i++) {
-      const a = (-TAU * f * i) / n;
-      const [x, y] = along[i];
-      re += x * Math.cos(a) - y * Math.sin(a);
-      im += x * Math.sin(a) + y * Math.cos(a);
-    }
-    coefficients.push({ k: f, re: re / n, im: im / n });
-  }
-  return Array.from({ length: n }, (_, i): Pt => {
-    let [x, y] = [0, 0];
-    for (const c of coefficients) {
-      const a = (TAU * c.k * i) / n;
-      x += c.re * Math.cos(a) - c.im * Math.sin(a);
-      y += c.re * Math.sin(a) + c.im * Math.cos(a);
-    }
-    return [x, y];
-  });
-}
-
-/**
  * The exact ellipse a closed line nearly is, or null when it is not one (no point more than `tolerance` of the way
  * off it). An eyeball, a cell, a nucleus or a planet traced by hand comes out as the true oval it was meant to be.
  */
-export function nearEllipse(pts: readonly Pt[], tolerance = 0.12): Pt[] | null {
+export function nearEllipse(pts: readonly Pt[], tolerance = 0.06): Pt[] | null {
   const along = resample([...pts, pts[0]], 180).slice(0, -1).map((a) => a.p);
   const n = along.length;
   if (n < 12) return null;
@@ -496,7 +463,9 @@ export function nearEllipse(pts: readonly Pt[], tolerance = 0.12): Pt[] | null {
   const b = Math.max(...local.map((p) => Math.abs(p[1])));
   if (a < 1 || b < 1) return null;
   const off = Math.max(...local.map(([x, y]) => Math.abs(Math.sqrt((x / a) ** 2 + (y / b) ** 2) - 1)));
-  if (off > tolerance) return null;
+  // Close to the oval everywhere and as big: a flat-bottomed range of peaks passed the first test alone (2026-11-14).
+  const filled = Math.abs(area2(along)) / 2 / (Math.PI * a * b);
+  if (off > tolerance || Math.abs(filled - 1) > 0.06) return null;
   return Array.from({ length: 160 }, (_, i): Pt => {
     const t = (i / 160) * TAU;
     const [x, y] = [a * Math.cos(t), b * Math.sin(t)];

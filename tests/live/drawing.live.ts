@@ -118,7 +118,7 @@ describe('live drawings', () => {
       const labels = drawn.objects.filter((o) => o.type === 'text').length - 1;
       lines.push(
         `${subject.padEnd(28)} ${drawn.result.drew ? 'drew' : 'NOTHING'} with ${drewWith}: first word ${Math.round(drawn.firstTextMs ?? -1)} ms, first stroke ${Math.round(drawn.result.timings.firstCommitMs ?? -1)} ms, done ${Math.round(drawn.result.timings.totalMs)} ms; ${drawn.objects.length} objects, ${labels} labels` +
-          (drawn.result.attempts.length > 1 ? `; tried first: ${drawn.result.attempts.slice(0, -1).map((a) => `${a.model} (${a.outcome})`).join(', ')}` : '') +
+          (drawn.result.attempts.length > 1 ? `; tried first: ${drawn.result.attempts.slice(0, -1).map((a) => `${a.model} (${a.outcome}${a.error ? `: ${a.error.slice(0, 90)}` : ''})`).join(', ')}` : '') +
           (drawn.result.issues.length ? `; ${drawn.result.issues.length} lines dropped: ${drawn.result.issues[0].errors[0]?.slice(0, 80)}` : '')
       );
       svgs.push([name, toSvg(`${subject} · ${drewWith}`, drawn.objects)]);

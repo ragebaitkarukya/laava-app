@@ -30,7 +30,7 @@ import type { Role } from '../../drawing-engine/protocol';
 import { seeded, handEllipse } from '../../drawing-engine/hand';
 import { ROLE, INK, CONTENT_AREA, polyline, type Pt, type Seg, type Shape } from '../sketch';
 import { formatScience, wrap, lineHeight, textWidth } from '../text';
-import { arc, asLayer, band, containerOf, fitStroke, fourierSmooth, insideOf, layerOf, helix, inset, meander, nearEllipse, param, polar, simplify, simplifyClosed, spiral, squircle, star, superformula, turn, wave, WAVE_FORMS, wavy, type WaveForm } from '../curves';
+import { arc, asLayer, band, containerOf, fitStroke, insideOf, layerOf, helix, inset, meander, nearEllipse, param, polar, simplify, simplifyClosed, spiral, squircle, star, superformula, turn, wave, WAVE_FORMS, wavy, type WaveForm } from '../curves';
 
 const num = z.number().finite();
 /** A point the model gave: [x, y], or [x, y, 0] for a corner where an outline turns sharply (a heart's apex, a leaf's tip). */
@@ -338,8 +338,17 @@ export function through(points: readonly (readonly number[])[], closed: boolean,
       segs.push({ c: 'L', p: p2 });
       continue;
     }
-    const c1: Pt = corner(i) ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2: Pt = corner(i + 1) ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    // Centripetal Catmull-Rom (alpha 1/2) as a cubic: unlike the uniform kind it never overshoots, loops or hooks
+    // where the points are unevenly spaced (a long base beside a short side hooked at its ends, 2026-11-14).
+    // A corner leaves straight along its chord: it turns there and nowhere else.
+    const [d1, d2, d3] = [Math.sqrt(Math.hypot(p1[0] - p0[0], p1[1] - p0[1])), Math.sqrt(Math.hypot(p2[0] - p1[0], p2[1] - p1[1])), Math.sqrt(Math.hypot(p3[0] - p2[0], p3[1] - p2[1]))];
+    const chord = (from: Pt, to: Pt): Pt => [from[0] + (to[0] - from[0]) / 3, from[1] + (to[1] - from[1]) / 3];
+    const c1: Pt = corner(i) || d1 < 1e-6 || d2 < 1e-6
+      ? chord(p1, p2)
+      : [0, 1].map((k) => (d1 * d1 * p2[k] - d2 * d2 * p0[k] + (2 * d1 * d1 + 3 * d1 * d2 + d2 * d2) * p1[k]) / (3 * d1 * (d1 + d2))) as Pt;
+    const c2: Pt = corner(i + 1) || d3 < 1e-6 || d2 < 1e-6
+      ? chord(p2, p1)
+      : [0, 1].map((k) => (d3 * d3 * p1[k] - d2 * d2 * p3[k] + (2 * d3 * d3 + 3 * d3 * d2 + d2 * d2) * p2[k]) / (3 * d3 * (d3 + d2))) as Pt;
     segs.push({ c: 'C', c1, c2, p: p2 });
   }
   if (closed) segs.push({ c: 'Z' });
@@ -359,7 +368,11 @@ function mirrored(shape: Shape, m: number): Shape {
 
 /** A shape turned about a centre by `angle` radians. */
 function turned(shape: Shape, c: Pt, angle: number): Shape {
-  const at = (p: Pt) => turn(p, c, angle);
+  return mapped(shape, (p) => turn(p, c, angle));
+}
+
+/** A shape with every point moved by `at`. */
+function mapped(shape: Shape, at: (p: Pt) => Pt): Shape {
   if (shape.kind === 'ellipse') {
     const [cx, cy] = at([shape.cx, shape.cy]);
     return { ...shape, cx, cy };
@@ -374,11 +387,35 @@ function shapesOf(drawn: DrawnShape, partRole: Role, view: DrawingView, key: str
   if (drawn.mirror !== undefined) shapes = [...shapes, ...shapes.map((shape) => mirrored(shape, drawn.mirror!))];
   if (drawn.around) {
     const [n, cx, cy] = drawn.around;
+    // A shape written relative to the centre it goes round ("around":[4,300,140] with "circle":[20,0,8]) is put
+    // there: taken as written, its copies landed far off the picture (2026-11-14).
+    const pts = outlinePoints(shapes);
+    if (pts.length) {
+      const [mx, my] = [pts.reduce((sum, p) => sum + p[0], 0) / pts.length, pts.reduce((sum, p) => sum + p[1], 0) / pts.length];
+      const inView = (x: number, y: number) => x >= view.x0 && x <= view.x1 && y >= view.y0 && y <= view.y1;
+      if (!inView(mx, my) && inView(mx + cx, my + cy)) shapes = shapes.map((shape) => mapped(shape, (p) => [p[0] + cx, p[1] + cy]));
+    }
     const copies = Math.round(clamp(n, 1, 36));
     shapes = Array.from({ length: copies }, (_, i) => shapes.map((shape) => (i ? turned(shape, [cx, cy], (i / copies) * Math.PI * 2) : shape))).flat();
   }
   return shapes;
 }
+
+/**
+ * How far a closed outline turns at its point i, in degrees (0 runs straight on, 180 doubles back): negative where
+ * it turns against the way the outline runs round, a dent (an apple's top, a heart's notch, a valley).
+ */
+function turnAt(pts: readonly (readonly number[])[], i: number): number {
+  const n = pts.length;
+  const [a, b, c] = [pts[(i - 1 + n) % n], pts[i], pts[(i + 1) % n]];
+  const turn = ((((Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0])) * 180) / Math.PI + 540) % 360) - 180;
+  let area = 0;
+  for (let k = 0; k < n; k++) area += pts[k][0] * pts[(k + 1) % n][1] - pts[(k + 1) % n][0] * pts[k][1];
+  return Math.sign(area) === Math.sign(turn) || !area ? Math.abs(turn) : -Math.abs(turn);
+}
+/** A marked corner that turns less than this is smoothed (points round a circle of ten turn 36 degrees each); a dent of more than DENT is kept. */
+const SHARP_TURN = 50;
+const DENT = 8;
 
 /** The form of a wave: as asked, or a zigzag for "sharp":true. */
 const formOf = (drawn: DrawnShape): WaveForm => drawn.form ?? (drawn.sharp ? 'zigzag' : 'sine');
@@ -413,15 +450,21 @@ function curveOf(drawn: DrawnShape): { pts: Pt[]; closed: boolean } | null {
   }
   if (drawn.polar && drawn.c) return turns(polar(drawn.c, drawn.polar, drawn.t?.[0], drawn.t?.[1]));
   if (drawn.param && drawn.c) return turns(param(drawn.c, drawn.param[0], drawn.param[1], drawn.t?.[0], drawn.t?.[1]));
-  // A freehand outline is made geometrically clean: an exact ellipse if it nearly is one, else its Fourier series cut
-  // to the detail its points can carry (no wobble between them). Corners the model marked keep it as drawn.
+  // A freehand outline is drawn through the model's points by the centripetal spline (no wobble, no overshoot), and
+  // made the exact oval it nearly is, when it is one. A Fourier cut of it trimmed a guitar's waist (2026-11-14).
   if (drawn.outline) {
-    // A real outline has a corner or two at most (a heart's apex, a leaf's tip): more are a model's habit of writing
-    // [x, y, 0] (an eyeball came with five, each a kink), and are smoothed like the rest.
-    const corners = drawn.outline.filter((p) => p[2] === 0).length;
-    const freehand = !drawn.sharp && (corners === 0 || corners > 2);
-    const traced = flatten(through(freehand ? drawn.outline.map((p) => [p[0], p[1]]) : drawn.outline, true, drawn.sharp ?? false), 20);
-    return { pts: freehand ? (nearEllipse(traced) ?? fourierSmooth(traced, Math.max(3, Math.floor(drawn.outline.length / 2) - 1))) : traced, closed: true };
+    // A corner the model marked [x, y, 0] stays sharp where the outline really turns there (a peak, a valley, a
+    // leaf's tip); one where it runs on nearly straight is a habit of writing ,0 (an eyeball came with five, each a
+    // kink) and is smoothed; a dent is always meant. Counting corners instead turned a range of mountains into an
+    // oval (2026-11-14).
+    const sharpAt = (i: number) => {
+      const turn = turnAt(drawn.outline!, i);
+      return turn > SHARP_TURN || turn < -DENT;
+    };
+    const marked = drawn.outline.map((p, i) => (p[2] === 0 && sharpAt(i) ? [p[0], p[1], 0] : [p[0], p[1]]));
+    const freehand = !drawn.sharp && !marked.some((p) => p.length === 3);
+    const traced = flatten(through(marked, true, drawn.sharp ?? false), 20);
+    return { pts: freehand ? (nearEllipse(traced) ?? traced) : traced, closed: true };
   }
   if (drawn.curve) return { pts: flatten(through(drawn.curve, false, drawn.sharp ?? false), 20), closed: false };
   return null;

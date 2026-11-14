@@ -85,22 +85,33 @@ test('a failure to transcribe is said plainly and leaves the field as it was', a
   await expect(page.getByRole('button', { name: 'Dictate' })).toBeEnabled();
 });
 
-test('Alt + Space listens right on the island, and what was said is asked, with the chat opening on it', async ({ page }) => {
+test('Alt + Space held listens right on the island, and what was said is asked, with the chat opening on it', async ({ page }) => {
   await script(page, { heard: 'uh what is the the capital of France', tidied: 'What is the capital of France?' });
   await page.goto('/?phase=mascot');
   await page.waitForTimeout(800);
-  await page.keyboard.press('Alt+Space');
-  // Listening: the island says so and its bars move; the chat stays closed.
+  await page.keyboard.down('Alt');
+  await page.keyboard.press('Space');
+  // Listening while the keys are held: the island says so and its bars move; the chat stays closed.
   const island = page.locator('.laava-island');
   await expect(island).toHaveAttribute('data-view', 'pill');
   await expect(island.getByText('Listening…')).toBeVisible();
   await expect(island.locator('.laava-voice i')).toHaveCount(5);
   await expect(page.getByRole('textbox', { name: 'Prompt' }).filter({ visible: true })).toHaveCount(0);
   await page.waitForTimeout(1200);
-  // The same keys again stop listening; the question is asked and the chat opens on it.
-  await page.keyboard.press('Alt+Space');
+  // Letting go ends it; the question is asked and the chat opens on it.
+  await page.keyboard.up('Alt');
   await expect(island).toHaveAttribute('data-view', 'chat', { timeout: 10_000 });
   await expect(page.locator('[data-layer="chat"]').getByText('What is the capital of France?', { exact: true })).toBeVisible();
+});
+
+test('a quick press of Alt + Space never leaves it listening (owner, 2026-11-14: "it still listened")', async ({ page }) => {
+  await script(page, { heard: 'hello', tidied: 'Hello.' });
+  await page.goto('/?phase=mascot');
+  await page.waitForTimeout(800);
+  // Pressed and let go at once, before the microphone has even opened.
+  await page.keyboard.press('Alt+Space');
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.laava-island').getByText('Listening…')).toHaveCount(0);
 });
 
 test('Alt + Space, then a brush with Alt still held: it listens, and the question is about the part marked', async ({ page }) => {

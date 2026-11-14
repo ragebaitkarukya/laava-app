@@ -19,7 +19,13 @@ export type DictationState = 'off' | 'listening' | 'writing' | 'denied' | 'unsup
 /** After the speaker has said something, this much quiet ends the recording. */
 export const QUIET_ENDS_AFTER_MS = 2200;
 /** A recording never runs longer than this. */
-export const LONGEST_MS = 90_000;
+export const LONGEST_MS = 60_000;
+/**
+ * Writing down what was said never takes longer than this; past it the user is told, instead of waiting on
+ * "Writing down what you said…" (owner, 2026-11-14: a minute of it, and then nothing). Measured through the route:
+ * 2 s for a sentence, 2 s for a minute of speech.
+ */
+export const WRITING_LIMIT_MS = 25_000;
 /** Loudness (0..1) above which someone is speaking; a quiet room measures well under it. */
 const SPEAKING = 0.045;
 /** A microphone whose loudest sample stays under this for this long is giving nothing at all: even a quiet room has noise. */
@@ -49,6 +55,9 @@ export function useDictation(onText: (text: string) => void) {
   const [microphone, setMicrophone] = useState('');
   const recording = useRef<Recording | null>(null);
   const transcription = useRef<AbortController | null>(null);
+  /** The microphone is being opened (it takes a moment); a stop asked for meanwhile is kept for when it is open. */
+  const starting = useRef(false);
+  const stopWhenOpen = useRef(false);
 
   const release = useCallback(() => {
     const r = recording.current;
@@ -61,16 +70,22 @@ export function useDictation(onText: (text: string) => void) {
     setLevel(0);
   }, []);
 
-  /** Ends the recording; what was said is then written into the field. */
+  /**
+   * Ends the recording; what was said is then written into the field. Asked while the microphone is still being
+   * opened (keys let go at once), the recording ends as soon as it begins.
+   */
   const stop = useCallback(() => {
     const r = recording.current;
     if (r && r.recorder.state !== 'inactive') r.recorder.stop();
+    else if (starting.current) stopWhenOpen.current = true;
   }, []);
 
   const start = useCallback(
     async (base: string) => {
-      if (recording.current || state === 'writing') return;
+      if (recording.current || starting.current || state === 'writing') return;
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return setState('unsupported');
+      starting.current = true;
+      stopWhenOpen.current = false;
       let stream: MediaStream;
       try {
         const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
@@ -80,6 +95,7 @@ export function useDictation(onText: (text: string) => void) {
           .getUserMedia({ audio: chosen ? { ...audio, deviceId: { exact: chosen } } : audio })
           .catch((err) => (chosen ? navigator.mediaDevices.getUserMedia({ audio }) : Promise.reject(err)));
       } catch (err) {
+        starting.current = false;
         return setState((err as DOMException).name === 'NotFoundError' ? 'unsupported' : 'denied');
       }
 
@@ -94,13 +110,15 @@ export function useDictation(onText: (text: string) => void) {
         if (!spoke) return setState('unheard');
         const audio = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
         setState('writing');
-        transcription.current = new AbortController();
+        const own = (transcription.current = new AbortController());
         try {
-          const { text } = await speechToText(audio, transcription.current.signal);
-          if (text) onText(`${base} ${text}`.trim());
+          const { text } = await speechToText(audio, AbortSignal.any([own.signal, AbortSignal.timeout(WRITING_LIMIT_MS)]));
+          // Nothing made out of the recording is said, never passed over in silence.
+          if (!text) return setState('unheard');
+          onText(`${base} ${text}`.trim());
           setState('off');
         } catch (err) {
-          if (!transcription.current.signal.aborted) {
+          if (!own.signal.aborted) {
             console.warn('[Dictation]', err);
             setState('failed');
           }
@@ -140,7 +158,13 @@ export function useDictation(onText: (text: string) => void) {
       };
       recording.current = { recorder, stream, audio, frame: requestAnimationFrame(listen), limit: window.setTimeout(stop, LONGEST_MS) };
       recorder.start();
+      starting.current = false;
       setState('listening');
+      // The keys were let go while the microphone was opening: end it now (nothing was said into it).
+      if (stopWhenOpen.current) {
+        stopWhenOpen.current = false;
+        stop();
+      }
     },
     [onText, release, state, stop]
   );

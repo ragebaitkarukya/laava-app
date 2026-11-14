@@ -50,9 +50,6 @@ interface DesktopCompanionProps {
 /** Asks for the introduction tour again (Settings > General). */
 export const TOUR_REQUEST = 'laava:tour';
 
-/** Alt + Space held longer than this is "hold to talk": letting go ends the listening. Shorter is a tap. */
-export const HOLD_TO_TALK_MS = 350;
-
 export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionName = 'AskLaava', tour = false }) => {
   const [surface, dispatch] = useReducer(surfaceReducer, 'hidden');
   const [tab, setTab] = useState<IslandTab>('home');
@@ -232,42 +229,58 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   const voice = useDictation((text) => text.trim() && askInChat(text.trim()));
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
-  /** When the keys that started listening went down (null once they are let go, or when a press stops it). */
-  const heldSince = useRef<number | null>(null);
+  /** Alt is down: watched by the shell everywhere, and by the page while it has the keyboard. */
+  const altDown = useRef(false);
+  /** The listening under way was started by the keys: it lasts only while Alt is held. */
+  const byKeys = useRef(false);
   const listenOrStop = useCallback(() => {
     const v = voiceRef.current;
-    heldSince.current = null;
-    if (v.state === 'listening') return v.stop();
+    // The same press, still held (a held key repeats): listening goes on until Alt is let go.
+    if (byKeys.current) return;
+    if (v.state === 'listening') return v.stop(); // listening started by the mic button: the keys stop it
     if (v.state === 'writing') return;
     if (surfaceNow.current === 'expanded') dispatch({ type: 'toggle' });
-    heldSince.current = performance.now();
+    byKeys.current = true;
     void v.start('');
   }, []);
-  // Hold to talk: keys held down past a tap, then let go, end the listening at once and what was said is asked
-  // (owner, 2026-11-13: it went on listening after the keys were released). The keys are Alt + Space, and Alt is
-  // what is watched: it is still down while a part of the screen is being marked. A quick tap keeps listening
-  // until the pause at the end of what is said, or the next press.
+  // Hold to talk: listening lasts exactly as long as the keys are held, and ends the moment they are let go, even
+  // when they are let go before the microphone has opened (owner, 2026-11-13 and again 2026-11-14: "as soon as the
+  // user removes their hands ... it should not listen"; it once went on for a minute). The keys are Alt + Space, and
+  // Alt is what is watched: it is still down while a part of the screen is being marked.
   useEffect(() => {
-    const released = () => {
-      const since = heldSince.current;
-      heldSince.current = null;
-      if (since === null || voiceRef.current.state !== 'listening') return;
-      if (performance.now() - since >= HOLD_TO_TALK_MS) voiceRef.current.stop();
+    const pressed = (down: boolean) => {
+      altDown.current = down;
+      if (down || !byKeys.current) return;
+      byKeys.current = false;
+      voiceRef.current.stop();
     };
-    const offShell = onFocusKey((down) => !down && released());
-    const onKeyUp = (e: KeyboardEvent) => e.key === 'Alt' && released();
+    const offShell = onFocusKey(pressed);
+    const onKeyDown = (e: KeyboardEvent) => e.key === 'Alt' && pressed(true);
+    const onKeyUp = (e: KeyboardEvent) => e.key === 'Alt' && pressed(false);
+    window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     return () => {
       offShell();
+      window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
   }, []);
-  // A part of the screen was just marked: listen for the question about it.
+  // Listening that ended by itself (a pause, the time limit, a problem) is no longer held by the keys.
+  const wasListening = useRef(false);
+  useEffect(() => {
+    if (wasListening.current && voice.state !== 'listening') byKeys.current = false;
+    wasListening.current = voice.state === 'listening';
+  }, [voice.state]);
+  // A part of the screen was just marked: listen for the question about it, for as long as Alt is still held (if it
+  // was already let go, until the pause at the end of what is said).
   useEffect(() => {
     let last = focusArea.get();
     return focusArea.subscribe(() => {
       const now = focusArea.get();
-      if (now && now !== last && voiceRef.current.state !== 'listening') void voiceRef.current.start('');
+      if (now && now !== last && voiceRef.current.state !== 'listening') {
+        byKeys.current = altDown.current;
+        void voiceRef.current.start('');
+      }
       last = now;
     });
   }, []);

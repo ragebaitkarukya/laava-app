@@ -28,7 +28,7 @@ export const DICTATION_TROUBLE: Partial<Record<DictationState, (microphone: stri
   unsupported: () => 'No microphone was found on this computer.',
   failed: () => "I couldn't write that down. Say it once more.",
   silent: (microphone) => `No sound at all is coming from ${microphone ? `“${microphone}”` : 'the microphone'}. Check that it is connected and not muted, or choose another one in Windows sound settings.`,
-  unheard: () => "I didn't hear anything. Press the mic and speak.",
+  unheard: () => "I didn't catch anything. Hold Alt + Space while you speak, or press the mic.",
 };
 
 export const LaavaComposer = forwardRef<HTMLTextAreaElement, LaavaComposerProps>(function LaavaComposer(

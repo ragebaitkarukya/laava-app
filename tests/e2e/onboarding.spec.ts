@@ -43,7 +43,7 @@ test('a new computer is welcomed, and offered only Google to sign in with, with 
   await expect(card).toContainText('manasj9202@gmail.com');
   await card.getByRole('button', { name: 'Back' }).click();
   await card.getByRole('button', { name: 'Terms' }).click();
-  await expect(card).toContainText('17 messages and 17 agent tasks');
+  await expect(card).toContainText('20 messages and 10 agent tasks');
   // The island is not there yet: AskLaava has no home until the introduction is over.
   await expect(page.locator('.laava-island')).toHaveCount(0);
 });

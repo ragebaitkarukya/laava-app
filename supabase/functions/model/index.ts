@@ -32,7 +32,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { peekSketch } from './sketch.ts';
 
-const FREE = { messages: 17, tasks: 17 };
+const FREE = { messages: 20, tasks: 10 };
 
 interface Provider {
   base: string;
@@ -311,7 +311,7 @@ Deno.serve(async (req) => {
       // A sketch is follow work until its model's answer shows it is drawing (below).
       const sketch = !agentStep && asked === 'sketch';
       const spent = await meter(user, kind, kind === 'message' ? turn : null);
-      if (!spent.allowed) return refuse(402, kind === 'message' ? 'messages_used_up' : 'plan_used_up', kind === 'message' ? 'All 17 free messages of this month are used.' : 'The free plan is used up.', spent.left);
+      if (!spent.allowed) return refuse(402, kind === 'message' ? 'messages_used_up' : 'plan_used_up', kind === 'message' ? `All ${FREE.messages} free messages of this month are used.` : 'The free plan is used up.', spent.left);
 
       const res = await upstream(String(body.model ?? 'auto'), '/chat/completions', (providerModel, key) => ({
         method: 'POST',
@@ -327,7 +327,7 @@ Deno.serve(async (req) => {
         const task = await meter(user, 'sketch', turn);
         if (!task.allowed) {
           await stream.cancel().catch(() => {});
-          return refuse(402, 'sketches_used_up', 'Sketches use agent tasks, and all 17 of this month are used.', task.left);
+          return refuse(402, 'sketches_used_up', `Sketches use agent tasks, and all ${FREE.tasks} of this month are used.`, task.left);
         }
         return new Response(stream, { status: res.status, headers: { ...headers, ...task.left } });
       }
@@ -338,7 +338,7 @@ Deno.serve(async (req) => {
       const answer = await res.json();
       if (!answer?.choices?.[0]?.message?.tool_calls?.length) return json(200, answer, headers);
       const task = await meter(user, 'task');
-      if (!task.allowed) return refuse(402, 'tasks_used_up', 'All 17 free agent tasks of this month are used.', task.left);
+      if (!task.allowed) return refuse(402, 'tasks_used_up', `All ${FREE.tasks} free agent tasks of this month are used.`, task.left);
       return json(200, answer, { ...headers, ...task.left });
     }
   } catch (err) {

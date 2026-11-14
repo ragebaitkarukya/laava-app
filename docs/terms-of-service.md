@@ -14,7 +14,7 @@ You sign in with a Google account. You must be at least 13. Keep your Google acc
 
 ## 3. Free use and limits
 
-The free plan includes 17 messages and 17 agent tasks. A drawing counts as a message only when one is actually drawn. We may change these limits, and we will say so in the app when we do.
+The free plan includes 20 messages and 10 agent tasks a month. A drawing counts as an agent task only when one is actually drawn. We may change these limits, and we will say so in the app when we do.
 
 ## 4. AI can be wrong
 

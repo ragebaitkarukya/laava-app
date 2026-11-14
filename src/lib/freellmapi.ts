@@ -32,9 +32,9 @@ export const FREELLMAPI_CONFIG = {
 export function planTrouble(status: number, body: string): string | null {
   if (status === 401) return 'Sign in again to keep using AskLaava.';
   if (status !== 402) return null;
-  if (body.includes('sketches_used_up')) return "Sketches use agent tasks, and this month's 17 are used. They start again on the 1st.";
-  if (body.includes('tasks_used_up')) return "You've used this month's 17 free agent tasks. They start again on the 1st.";
-  return "You've used this month's 17 free messages. They start again on the 1st.";
+  if (body.includes('sketches_used_up')) return "Sketches use agent tasks, and this month's 10 are used. They start again on the 1st.";
+  if (body.includes('tasks_used_up')) return "You've used this month's 10 free agent tasks. They start again on the 1st.";
+  return "You've used this month's 20 free messages. They start again on the 1st.";
 }
 
 /**

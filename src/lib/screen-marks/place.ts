@@ -47,7 +47,17 @@ export interface InkNote {
   paper: Box;
 }
 
-export type InkShape = InkStroke | InkNote;
+/** Words written by hand on the screen (a `write` mark): one text per line, written letter by letter by the pen. */
+export interface InkWords {
+  kind: 'words';
+  id: string;
+  /** Each line's start, on its baseline, and its words. */
+  lines: { x: number; y: number; text: string }[];
+  px: number;
+  color: string;
+}
+
+export type InkShape = InkStroke | InkNote | InkWords;
 
 export interface InkMark {
   id: string;
@@ -104,7 +114,7 @@ function line(from: [number, number], to: [number, number], id: string): string 
 }
 
 /** The strokes of a mark, before any note. */
-function strokes(kind: MarkKind, target: MarkTarget, id: string, ctx: PlaceContext, note: string | null): { shapes: InkStroke[]; covers: Box; arrowTail?: [number, number] } {
+function strokes(kind: Exclude<MarkKind, 'write'>, target: MarkTarget, id: string, ctx: PlaceContext, note: string | null): { shapes: InkStroke[]; covers: Box; arrowTail?: [number, number] } {
   const spans: Box[] = 'spans' in target ? [...target.spans] : [target.box];
   const all = boundsOf(spans);
   const stroke = (d: string, n: number, extra: Partial<InkStroke> = {}): InkStroke => ({ kind: 'stroke', id: `${id}-${n}`, d, color: PALETTE.primary, width: PEN, ...extra });
@@ -325,7 +335,7 @@ function gapBelow(marked: Box, ctx: PlaceContext): number {
  * A mark's strokes, placed at once (an arrow's note with them: it belongs at the arrow's tail), and its note, if it
  * has one, to be placed with the others by placeNotes. What the strokes cover is added to `ctx` for what comes after.
  */
-export function placeStrokes(id: string, kind: MarkKind, target: MarkTarget, note: string | null, ctx: PlaceContext): { mark: InkMark; note: PendingNote | null } {
+export function placeStrokes(id: string, kind: Exclude<MarkKind, 'write'>, target: MarkTarget, note: string | null, ctx: PlaceContext): { mark: InkMark; note: PendingNote | null } {
   const { shapes, covers, arrowTail } = strokes(kind, target, id, ctx, note);
   const marked = boundsOf('spans' in target ? [...target.spans] : [target.box]);
   const all: InkShape[] = [...shapes];
@@ -344,7 +354,7 @@ export function placeStrokes(id: string, kind: MarkKind, target: MarkTarget, not
 }
 
 /** One mark with its note placed straight away (when it is the only one, or the others are not known). */
-export function placeMark(id: string, kind: MarkKind, target: MarkTarget, note: string | null, ctx: PlaceContext): InkMark {
+export function placeMark(id: string, kind: Exclude<MarkKind, 'write'>, target: MarkTarget, note: string | null, ctx: PlaceContext): InkMark {
   const { mark, note: pending } = placeStrokes(id, kind, target, note, ctx);
   if (!pending) return mark;
   const [placed] = placeNotes([pending], ctx);
@@ -386,4 +396,67 @@ export function placeVanishButton(marks: readonly InkMark[], words: readonly Box
     return c;
   };
   return candidates.map((b, rank) => ({ b, c: cost(b, rank) })).reduce((a, z) => (z.c < a.c ? z : a)).b;
+}
+
+/** Words written on the screen: the SlipPad's handwriting, large and bold, in the pen's blue. */
+const WRITE_SIZES = [34, 28, 23];
+const WRITE_LEADING = 1.3;
+
+/** The words broken into lines no wider than `width` at `px` (a word longer than that keeps a line to itself). */
+function wrapWords(text: string, px: number, width: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && textWidth(next, px, true) > width) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/**
+ * Words written by hand on the screen (owner, 2026-11-14), in blank space: the place, size and line breaks that
+ * cover the fewest of the screen's words and marks, clear of the island, as large as fits (34, 28 or 23 px).
+ * With `near` (the line the model named), next to that line: under it, or beside it; otherwise near the middle of
+ * the screen.
+ */
+export function placeWords(id: string, text: string, near: Box | null, ctx: PlaceContext): InkMark {
+  const { w: sw, h: sh } = ctx.screen;
+  const island: Box = { x: sw / 2 - 340, y: 0, w: 680, h: 70 };
+  const wanted = near ? { x: near.x + near.w / 2, y: near.y + near.h + 40 } : { x: sw / 2, y: sh * 0.42 };
+  let best: { cost: number; box: Box; lines: string[]; px: number } | null = null;
+  for (const [rank, px] of WRITE_SIZES.entries()) {
+    const lines = wrapWords(text, px, Math.min(760, sw * 0.46));
+    const w = Math.max(...lines.map((l) => textWidth(l, px, true))) + 8;
+    const h = lines.length * px * WRITE_LEADING + 6;
+    for (let y = 24; y + h <= sh - 24; y += 24) {
+      for (let x = 24; x + w <= sw - 24; x += 24) {
+        const box = { x, y, w, h };
+        const room = grow(box, 10);
+        let cost = rank * 4000 + Math.hypot(x + w / 2 - wanted.x, y + h / 2 - wanted.y) * 0.6;
+        cost += overlap(room, island) * 50;
+        for (const word of ctx.words) cost += overlap(room, word) * 6;
+        for (const taken of ctx.taken) cost += overlap(room, taken) * 12;
+        if (!best || cost < best.cost) best = { cost, box, lines, px };
+      }
+    }
+  }
+  if (!best) {
+    // A screen too small for even the smallest size: from the top left, as it comes.
+    const lines = wrapWords(text, WRITE_SIZES[2], sw - 48);
+    best = { cost: 0, box: { x: 24, y: 24, w: sw - 48, h: lines.length * WRITE_SIZES[2] * WRITE_LEADING }, lines, px: WRITE_SIZES[2] };
+  }
+  const { box, lines, px } = best;
+  const shape: InkWords = {
+    kind: 'words',
+    id: `${id}-words`,
+    lines: lines.map((line, i) => ({ x: r1(box.x + 4), y: r1(box.y + px * 0.95 + i * px * WRITE_LEADING), text: line })),
+    px,
+    color: PALETTE.primary,
+  };
+  ctx.taken.push(box);
+  return { id, kind: 'write', shapes: [shape], bounds: box };
 }

@@ -13,7 +13,7 @@ interface Rect {
 }
 
 /** How many groups each pretend reply draws: its marks, and a group for each note (written after the marks; an arrow's note is part of the arrow). */
-const MARKS: Record<string, number> = { novel: 10, letter: 9, code: 4, app: 3 };
+const MARKS: Record<string, number> = { novel: 10, letter: 9, write: 1, code: 4, app: 3 };
 
 async function open(page: Page, scene: string) {
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -218,3 +218,22 @@ test('the marks stay until Vanish is clicked, whose button sits in blank space; 
   expect(opacities[opacities.length - 1]).toBeLessThan(1);
   await expect(page.locator('[data-screen-ink]')).toHaveCount(0, { timeout: 5000 });
 });
+
+test("words of the user's own are written by hand in blank space, and Vanish takes them away", async ({ page }) => {
+  await open(page, 'write');
+  const lines = page.locator('[data-kind="write"] text');
+  await expect(lines.first()).toBeVisible();
+  const written = (await lines.allTextContents()).join(' ');
+  expect(written).toBe('The best way to predict the future is to create it, one honest step at a time.');
+  const covered = await page.evaluate(() => {
+    const preview = (window as unknown as { __marksPreview: { words: { text: string; x: number; y: number; w: number; h: number }[] } }).__marksPreview;
+    return [...document.querySelectorAll('[data-kind="write"] text')].flatMap((t) => {
+      const r = t.getBoundingClientRect();
+      return preview.words.filter((w) => r.left < w.x + w.w && r.right > w.x && r.top < w.y + w.h && r.bottom > w.y).map((w) => w.text);
+    });
+  });
+  expect(covered).toEqual([]);
+  await page.getByRole('button', { name: 'Vanish' }).click();
+  await expect(page.locator('[data-screen-ink]')).toHaveCount(0, { timeout: 5000 });
+});
+

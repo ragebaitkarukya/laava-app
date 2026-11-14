@@ -2,11 +2,12 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { brainService, newTurn } from '../../lib/freellmapi';
 import { CHAT_ROUTES, MARKING_CHAT_ROUTES } from '../../lib/model-routes';
-import type { Look } from '../../lib/screen-marks/look';
+import { questionOnScreen, type Look } from '../../lib/screen-marks/look';
 import { MarkSession, type PointAt } from '../../lib/screen-marks/session';
 import { withoutMarks } from '../../lib/screen-marks/marks';
 import { isDesktopShell, readScreenFacts } from '../../lib/desktop-shell';
 import { asksAboutScreen, describeScreen } from '../../lib/screen-facts';
+import { asksForScreenInk } from '../../lib/presentation-policy';
 import { claimsAction, NO_ACTION_NOTE, NOTHING_DONE } from '../../lib/agents/action-claims';
 import { TypingDots } from './TypingDots';
 import { focusArea, FOCUS_NOTE, useFocusArea, type Area } from '../../lib/focus-area';
@@ -202,7 +203,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     let unhandledAsk: keyof typeof NOTHING_DONE | null = null;
 
     // A task goes to a background agent, which answers with its card; the chat is free again at once.
-    if (settingsStore.get().agentsEnabled && mayBeTask(text)) {
+    // Drawing or writing on the screen is the screen pen's work, even when it says "write": never an agent's.
+    if (settingsStore.get().agentsEnabled && mayBeTask(text) && !asksForScreenInk(text)) {
       const check = await agents.tryStart(text, { history: historyPayload.slice(0, -1), signal: abortController.signal });
       if (abortController.signal.aborted) return;
       if (check.job !== null) {
@@ -224,7 +226,23 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     // The picture of the screen goes only with a question about what is on it; the window titles (below) go always.
     // A part of the screen the user marked is always looked at: that is what marking it is for.
     const marked = focusArea.get();
-    const isVisualQuery = marked !== null || asksAboutScreen(text);
+    let isVisualQuery = marked !== null || asksAboutScreen(text);
+    // A question that does not say "this" or "screen" can still be about what is on it ("what are encoder and
+    // decoder stacks?" with that paper open). On the desktop the screen's words are read here, on this PC, and the
+    // question counts as one about the screen when the words it is about are there; otherwise nothing is sent.
+    let peeked: Look | null = null;
+    if (!isVisualQuery && onLookAtScreen && isDesktopShell) {
+      try {
+        const look = await onLookAtScreen(null);
+        if (look && questionOnScreen(text, look.words)) {
+          peeked = look;
+          isVisualQuery = true;
+        }
+      } catch (err) {
+        console.warn('Reading the screen failed:', err);
+      }
+      if (abortController.signal.aborted) return;
+    }
 
     // The sketch request runs alongside this reply. For a question about the screen it waits for the reply instead:
     // the drawing model never sees the screen, so the answer is what tells it what was there.
@@ -235,7 +253,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     let marks: MarkSession | null = null;
     if (onLookAtScreen && isVisualQuery) {
       try {
-        const look = await onLookAtScreen(marked);
+        const look = peeked ?? (await onLookAtScreen(marked));
         if (look) {
           ambientScreen = look.image;
           marks = new MarkSession(look, onPointAt?.(look) ?? null);

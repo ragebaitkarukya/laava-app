@@ -9,18 +9,20 @@
  *   !box area "the play button in the timeline"
  *
  * the number being the line of the screen's text it was given (see look.ts), the words in quotes copied from
- * that line, `area` for something without words, and an optional note after "=". These lines are never shown
+ * that line, `area` for something without words, and an optional note after "=". `!write "words"` is different:
+ * the words are the user's (or the answer's), written by hand in blank space on the screen, next to the line when
+ * one is given (owner, 2026-11-14: "I wanted to write" on the screen, as the introduction writes "hi"). These lines are never shown
  * in the chat: `MarkStream` takes them out of the reply as it streams and hands each one over as it completes,
  * so the pen can start on the first mark while the model is still writing the next.
  */
 
-export type MarkKind = 'circle' | 'underline' | 'highlight' | 'box' | 'arrow';
+export type MarkKind = 'circle' | 'underline' | 'highlight' | 'box' | 'arrow' | 'write';
 
 export interface MarkRequest {
   kind: MarkKind;
   /** The line of the screen's text the words are on (1-based, as listed to the model), or null. */
   line: number | null;
-  /** Words copied from the screen, or (with `area`) what a thing without words is and where. */
+  /** Words copied from the screen, or (with `area`) what a thing without words is and where; for `write`, the words to write. */
   target: string;
   area: boolean;
   /** A few words written beside the mark, or null. */
@@ -41,7 +43,14 @@ const KINDS: Record<string, MarkKind> = {
   box: 'box',
   arrow: 'arrow',
   point: 'arrow',
+  write: 'write',
+  scribble: 'write',
 };
+
+/** Words to write may hold quotes of their own: everything between the first quote and the last is the words. */
+const WRITE_LINE = new RegExp(`^\\s*[-*•]?\\s*!\\s*(?:write|scribble)\\b\\s*(?:L?(\\d{1,4})\\s*[:.)]?\\s*)?${'["“”„«»\']'}(.*)${'["“”„«»\']'}\\s*$`, 'i');
+/** Most a mark may write, so a runaway answer cannot fill the screen. */
+const MAX_WRITE = 400;
 
 const QUOTE = `["“”„«»']`;
 const MARK_LINE = new RegExp(
@@ -51,6 +60,11 @@ const MARK_LINE = new RegExp(
 
 /** The mark a line of the model's reply asks for, or null when the line is not a mark. */
 export function parseMarkLine(line: string): MarkRequest | null {
+  const w = WRITE_LINE.exec(line.replace(/`/g, ''));
+  if (w) {
+    const words = w[2].replace(/\s+/g, ' ').trim().slice(0, MAX_WRITE);
+    return words ? { kind: 'write', line: w[1] ? Number(w[1]) : null, target: words, area: false, note: null } : null;
+  }
   const m = MARK_LINE.exec(line.replace(/`/g, ''));
   if (!m) return null;
   const target = m[4].trim();

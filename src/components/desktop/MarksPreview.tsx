@@ -84,6 +84,15 @@ I've circled four words worth learning, with their meanings beside them. The und
 I've circled those tricky words for you and underlined the sentence about the mysterious letter.`,
   },
   {
+    // Words of the user's own, written by hand in blank space (owner, 2026-11-14).
+    name: 'write',
+    ask: 'Write this on my screen: The best way to predict the future is to create it, one honest step at a time.',
+    screen: () => SCENARIO_NOVEL_PAGE(),
+    reply: `!write "The best way to predict the future is to create it, one honest step at a time."
+
+Done, it's written on your screen.`,
+  },
+  {
     name: 'code',
     ask: "What's wrong in this code?",
     screen: () => (

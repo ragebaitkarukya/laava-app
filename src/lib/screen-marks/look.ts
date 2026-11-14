@@ -84,3 +84,30 @@ export async function lookAtScreen(area: Box | null): Promise<Look | null> {
   const raw = await invoke<RawLook>('look_at_screen', { region: area ? [area.x * scale, area.y * scale, area.w * scale, area.h * scale] : null });
   return fromRaw(raw, scale, { w: window.innerWidth, h: window.innerHeight });
 }
+
+/** Words that carry no subject of their own ("what", "about", "this"...), left out when matching a question to the screen. */
+const PLAIN_WORDS = new Set(
+  'what when where which while with would could should about above after again also because been before being below between both does doing done down each from have having here into itself just like more most much only other over same some such than that their them then there these they this those through under until very were what whom whose will your yours tell explain mean means meaning show give know need want please thing things work works'.split(' ')
+);
+
+/** The words of a question that say what it is about: four letters or more, not plain words, plural or not. */
+function subjectWords(question: string): string[] {
+  const words = question.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [];
+  return [...new Set(words.filter((w) => !PLAIN_WORDS.has(w)))];
+}
+
+const singular = (w: string) => w.replace(/(?:es|s)$/, '');
+
+/**
+ * Whether a question is about what is on the screen though it does not say so: "what are encoder and decoder
+ * stacks?" with that paper open (owner, 2026-11-14: he asked that about a PDF and the answer never looked at it).
+ * True when most of the words it is about are on the screen: at least two of them, or one long one.
+ */
+export function questionOnScreen(question: string, words: readonly ScreenWord[]): boolean {
+  const subject = subjectWords(question);
+  if (!subject.length) return false;
+  const onScreen = new Set(words.flatMap((w) => (w.text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(singular)));
+  const found = subject.filter((w) => onScreen.has(singular(w))).length;
+  if (subject.length === 1) return found === 1 && subject[0].length >= 7;
+  return found >= 2 && found / subject.length >= 0.6;
+}

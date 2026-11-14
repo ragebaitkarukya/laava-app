@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { decideSketch } from '../../src/lib/presentation-policy.ts';
+import { asksForScreenInk, decideSketch } from '../../src/lib/presentation-policy.ts';
 
 describe('decideSketch', () => {
   it.each([
@@ -84,4 +84,28 @@ describe('decideSketch', () => {
   it.each(['what is the area of a circle?', 'draw a circle and its tangent', 'draw the unit circle'])('"circle" as a thing to draw is still a sketch: %s', (msg) => {
     expect(decideSketch(msg).reason).not.toBe('screen-marks');
   });
+
+  it.each(['write this sentence on my screen: The quick brown fox. It jumps.', 'draw this sentence on the screen', 'Draw "hello world" on my screen', 'jot my name on the screen'])(
+    "words to write on the screen are the screen pen's, not the SlipPad's: %s",
+    (msg) => {
+      expect(decideSketch(msg)).toEqual({ intent: 'no-draw', reason: 'screen-marks' });
+    }
+  );
 });
+
+describe('asksForScreenInk', () => {
+  it.each([
+    'write this on my screen',
+    'Write the following on the screen. Life is short. Make it count.',
+    'draw a heart on my screen',
+    'circle the hard words',
+    'show me where the save button is',
+  ])("drawing or writing on the screen is never an agent's job: %s", (msg) => {
+    expect(asksForScreenInk(msg)).toBe(true);
+  });
+
+  it.each(['write a file called notes.txt on my desktop', 'type hello in notepad', 'open spotify', 'write an email to Riya'])('everything else can still go to an agent: %s', (msg) => {
+    expect(asksForScreenInk(msg)).toBe(false);
+  });
+});
+

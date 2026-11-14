@@ -196,6 +196,19 @@ function Shape({ shape }: { shape: InkShape }) {
       />
     );
   }
+  if (shape.kind === 'words') {
+    // Words written on the screen: the SlipPad's handwriting, bold, in the pen's blue with its paper rim, written
+    // line by line, letter by letter, the pen at the end of the words.
+    return (
+      <g>
+        {shape.lines.map((line, i) => (
+          <text key={i} id={`${shape.id}-${i}`} x={line.x} y={line.y} fontSize={shape.px} fontWeight="700" fill={shape.color} className="anim-text font-handwriting" style={{ ...HANDWRITING, filter: RIM }}>
+            {line.text}
+          </text>
+        ))}
+      </g>
+    );
+  }
   const p = shape.paper;
   return (
     <g>

@@ -72,9 +72,28 @@ const SMALL_TALK = new RegExp(
   'i'
 );
 
+/** "On my screen" (or "on the screen", "on this screen"). */
+const ON_SCREEN = /\bon (?:my|the|this) (?:screen|display|monitor)\b/i;
+/** Putting something on the screen with a pen: the verb may sit anywhere in the message (a pasted text can come between). */
+const INK_VERB = /\b(?:write|scribble|jot|print|draw|sketch|mark|annotate|circle|underline|highlight)\b/i;
+/** Words, rather than a picture, are what is to go on the screen. */
+const WORDS = /\b(?:write|scribble|jot|print)\b|\bdraw (?:out )?(?:this|that|these|the|my|a|it)?\s*(?:sentence|text|words?|line|quote|message|name|paragraph|lines|it)\b/i;
+
+/**
+ * The user wants something drawn or written right on the screen: marks on what is there ("circle the hard words")
+ * or words of their own ("write this sentence on my screen"). That is the screen pen's work (screen-marks/), never an
+ * agent's: an agent once took "write" for a job and wrote an .html file and typed into Notepad instead (owner,
+ * 2026-11-14).
+ */
+export function asksForScreenInk(message: string): boolean {
+  return SCREEN_MARKS.test(message) || (INK_VERB.test(message) && ON_SCREEN.test(message));
+}
+
 export function decideSketch(message: string): SketchDecision {
   const text = message.trim();
   if (EXPLICIT_NO_DRAW.test(text)) return { intent: 'no-draw', reason: 'explicit-request' };
+  // Words to be written on the screen: the screen pen writes them; a card would only copy them.
+  if (ON_SCREEN.test(text) && WORDS.test(text)) return { intent: 'no-draw', reason: 'screen-marks' };
   if (SCREEN_MARKS.test(text)) return SKETCH_TOO.test(text) ? { intent: 'must-draw', reason: 'explicit-request' } : { intent: 'no-draw', reason: 'screen-marks' };
   if (EXPLICIT_DRAW.test(text)) return { intent: 'must-draw', reason: 'explicit-request' };
   if (SHORT_SOCIAL.test(text) || SMALL_TALK.test(text)) return { intent: 'no-draw', reason: 'short-answer' };

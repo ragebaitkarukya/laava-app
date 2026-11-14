@@ -17,7 +17,8 @@ import { screenInk } from './ink';
 import { locate } from './locate';
 import type { Look } from './look';
 import { MARKED_ON_SCREEN, MarkStream, type MarkRequest } from './marks';
-import { placeNotes, placeStrokes, type Box, type InkMark, type MarkTarget, type PendingNote, type PlaceContext } from './place';
+import { boundsOf } from './locate';
+import { placeNotes, placeStrokes, placeWords, type Box, type InkMark, type MarkTarget, type PendingNote, type PlaceContext } from './place';
 
 export type PointAt = (things: readonly string[]) => Promise<(Box | null)[]>;
 
@@ -87,6 +88,15 @@ export class MarkSession {
 
   private take(mark: MarkRequest) {
     const id = `ink-${nextMark++}`;
+    if (mark.kind === 'write') {
+      // Words to write, in blank space; beside the line the model named, when it named one.
+      const line = mark.line === null ? [] : this.look.words.filter((w) => w.line === mark.line);
+      const ink = placeWords(id, mark.target, line.length ? boundsOf(line) : null, this.ctx);
+      this.placed.push(ink);
+      this.requests.push(mark);
+      screenInk.add(ink);
+      return;
+    }
     if (!mark.area) {
       const spans = locate(mark.target, mark.line, this.look.words);
       if (spans) return this.put(id, mark, { spans });
@@ -116,6 +126,7 @@ export class MarkSession {
   }
 
   private put(id: string, mark: MarkRequest, target: MarkTarget) {
+    if (mark.kind === 'write') return; // written words are placed by take(), never round a target
     const { mark: ink, note } = placeStrokes(id, mark.kind, target, mark.note, this.ctx);
     this.placed.push(ink);
     this.requests.push(mark);

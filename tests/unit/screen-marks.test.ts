@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MarkStream, parseMarkLine, withoutMarks, type MarkRequest } from '../../src/lib/screen-marks/marks';
 import { locate, type ScreenWord } from '../../src/lib/screen-marks/locate';
 import { placeMark, placeVanishButton, VANISH_BUTTON, type InkNote, type InkStroke, type PlaceContext } from '../../src/lib/screen-marks/place';
+import * as lookModule from '../../src/lib/screen-marks/look';
 import { fromRaw, listScreenText } from '../../src/lib/screen-marks/look';
 import { parseBoxes } from '../../src/lib/screen-marks/ground';
 import { MarkSession } from '../../src/lib/screen-marks/session';
@@ -370,5 +371,57 @@ describe('Vanish', () => {
     screenInk.vanished();
     expect(screenInk.getSnapshot().marks.map((m) => m.kind)).toEqual(['underline']);
     expect(screenInk.getSnapshot().button).not.toBeNull();
+  });
+});
+
+describe('words written on the screen (owner, 2026-11-14: "I wanted to write" on the screen)', () => {
+  const look = { image: 'data:', words: NOVEL, listing: listScreenText(NOVEL), shown: { x: 0, y: 0, w: 1920, h: 1080 }, screen: { w: 1920, h: 1080 } };
+  beforeEach(wipe);
+
+  it('reads a write line, keeping quotes inside the words', () => {
+    expect(parseMarkLine('!write "She said \u201chello\u201d and left."')).toEqual({ kind: 'write', line: null, target: 'She said \u201chello\u201d and left.', area: false, note: null });
+    expect(parseMarkLine('!write 8 "Due on Friday"')).toMatchObject({ kind: 'write', line: 8, target: 'Due on Friday' });
+    expect(parseMarkLine('!write ""')).toBeNull();
+  });
+
+  it('writes a long sentence in blank space: wrapped, large, on no word of the page and clear of the island', () => {
+    const sentence = 'The best way to predict the future is to create it, one small honest step after another, every single day.';
+    new MarkSession(look, null).push(`!write "${sentence}"\n\nDone.`);
+    const [mark] = screenInk.getSnapshot().marks;
+    expect(mark.kind).toBe('write');
+    const words = mark.shapes[0] as { kind: string; lines: { text: string }[]; px: number };
+    expect(words.kind).toBe('words');
+    expect(words.lines.map((l) => l.text).join(' ')).toBe(sentence);
+    expect(words.lines.length).toBeGreaterThan(1);
+    expect(words.px).toBe(34);
+    const b = mark.bounds;
+    for (const w of NOVEL) expect(b.x >= w.x + w.w || b.x + b.w <= w.x || b.y >= w.y + w.h || b.y + b.h <= w.y, w.text).toBe(true);
+    expect(b.y >= 70 || b.x + b.w <= 960 - 340 || b.x >= 960 + 340).toBe(true);
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.w).toBeLessThanOrEqual(1920);
+  });
+
+  it('writes next to the line the model named', () => {
+    new MarkSession(look, null).push('!write 4 "see chapter 2"\n');
+    const b = screenInk.getSnapshot().marks[0].bounds;
+    const line4 = NOVEL.filter((w) => w.line === 4);
+    const bottom = Math.max(...line4.map((w) => w.y + w.h));
+    expect(Math.abs(b.y - bottom)).toBeLessThan(160);
+  });
+});
+
+describe('a question about the screen that does not say so', () => {
+  const PAPER = page(['3.1 Encoder and Decoder Stacks', 'Encoder: The encoder is composed of a stack of N = 6 identical layers.', 'Decoder: The decoder is also composed of a stack of N = 6 identical layers.']);
+  it('is about the screen when the words it is about are on it', () => {
+    const { questionOnScreen } = lookModule;
+    expect(questionOnScreen('what are encoder and decoder stacks', PAPER)).toBe(true);
+    expect(questionOnScreen('What is an encoder stack?', PAPER)).toBe(true);
+  });
+  it('is not when they are not, or when it says too little', () => {
+    const { questionOnScreen } = lookModule;
+    expect(questionOnScreen('what is the capital of france?', PAPER)).toBe(false);
+    expect(questionOnScreen('how are you?', PAPER)).toBe(false);
+    expect(questionOnScreen('what is a stack?', PAPER)).toBe(false); // one short word is too little to go on
+    expect(questionOnScreen('explain identical twins and their genetics', PAPER)).toBe(false);
   });
 });

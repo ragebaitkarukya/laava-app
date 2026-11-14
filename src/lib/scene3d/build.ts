@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { MaterialName, Part, Place, SceneLine } from './protocol';
+import { coil, formula, meander, pathThrough, spiral, tubeAlong } from './paths';
 
 const DEG = Math.PI / 180;
 
@@ -61,8 +62,11 @@ function alongAxis(geometry: THREE.BufferGeometry, axis: 'x' | 'y' | 'z' | undef
 
 type XYZ = [number, number, number];
 
-/** A part's shape. A tube's points are given already found (named points looked up): `points`. */
-export function geometryFor(part: Part, points: XYZ[] = []): THREE.BufferGeometry {
+/**
+ * A part's shape. A tube's points are given already found (named points looked up): `points`; a coil's far end is
+ * given from its start (`to`). Null when it cannot be made (a formula that is not allowed).
+ */
+export function geometryFor(part: Part, points: XYZ[] = [], to?: XYZ): THREE.BufferGeometry | null {
   switch (part.shape) {
     case 'box':
       return part.round && part.round > 0
@@ -85,7 +89,7 @@ export function geometryFor(part: Part, points: XYZ[] = []): THREE.BufferGeometr
     }
     case 'tube': {
       const ends = points.map((p) => new THREE.Vector3(...p));
-      if (ends.length === 2) {
+      if (ends.length === 2 && typeof part.r === 'number') {
         // A straight bar from one point to the other (a frame tube, a strut, an axle), closed at both ends.
         const length = Math.max(ends[0].distanceTo(ends[1]), 1e-4);
         const bar = new THREE.CylinderGeometry(part.r, part.r, length, 32, 1);
@@ -93,8 +97,18 @@ export function geometryFor(part: Part, points: XYZ[] = []): THREE.BufferGeometr
         const middle = ends[0].clone().add(ends[1]).multiplyScalar(0.5);
         return bar.translate(middle.x, middle.y, middle.z);
       }
-      const curve = new THREE.CatmullRomCurve3(ends, part.closed ?? false, 'centripetal');
-      return new THREE.TubeGeometry(curve, Math.max(24, ends.length * 12), part.r, 16, part.closed ?? false);
+      // A bent tube, or one whose radius changes along it (radii given evenly from one end to the other).
+      return tubeAlong(ends.length === 2 ? new THREE.LineCurve3(ends[0], ends[1]) : pathThrough(ends, part.closed), part.r, part.closed);
+    }
+    case 'coil':
+      return coil(new THREE.Vector3(), new THREE.Vector3(...(to ?? [0, 1, 0])), part.R, part.turns, part.r, part.strands, part.rungs);
+    case 'spiral':
+      return tubeAlong(pathThrough(spiral(part.axis ?? 'y', part.R[0], part.R[1], part.turns, part.rise ?? 0)), part.r);
+    case 'meander':
+      return tubeAlong(pathThrough(meander(part.size[0], part.size[1], part.rows, part.plane)), part.r);
+    case 'curve': {
+      const path = formula(part.x, part.y, part.z, part.range?.[0], part.range?.[1]);
+      return path ? tubeAlong(pathThrough(path), part.r) : null;
     }
     case 'lathe': {
       // [radius, position along the axis]: three turns a profile round y.
@@ -243,8 +257,13 @@ export class SceneBuilder {
         const parent = this.parentOf(line.group);
         const at = this.where(line.at, parent);
         const points = line.shape === 'tube' ? this.allWhere(line.points, parent) : [];
-        if (at === null || points === null) return;
-        const mesh = new THREE.Mesh(geometryFor(line, points), materialFor(line.mat, line.color, line.opacity));
+        // A coil runs from its "at" to its "to": its shape is made from the start, out to the far end.
+        const end = line.shape === 'coil' ? this.where(line.to, parent) : undefined;
+        if (at === null || points === null || end === null) return;
+        const to = end && ([end[0] - (at?.[0] ?? 0), end[1] - (at?.[1] ?? 0), end[2] - (at?.[2] ?? 0)] as XYZ);
+        const geometry = geometryFor(line, points, to);
+        if (!geometry) return;
+        const mesh = new THREE.Mesh(geometry, materialFor(line.mat, line.color, line.opacity));
         mesh.name = line.id;
         mesh.castShadow = true;
         mesh.receiveShadow = true;

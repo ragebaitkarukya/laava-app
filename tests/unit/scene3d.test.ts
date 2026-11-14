@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SceneBuilder } from '../../src/lib/scene3d/build';
@@ -249,5 +250,37 @@ describe('the 3D controller', () => {
     controller.cancel();
     expect(controller.getSnapshot().status).toBe('cancelled');
     release();
+  });
+});
+
+describe('new 3D shapes (owner, 2026-11-14: "introduce new formulas ... picture perfect, accurate models")', () => {
+  const build = (raw: string) => {
+    const b = new SceneBuilder();
+    for (const line of raw.trim().split('\n')) {
+      const parsed = parseSceneLine(line);
+      if (parsed.issue) throw new Error(parsed.issue.why);
+      b.add(parsed.line!);
+    }
+    b.root.updateMatrixWorld(true);
+    return b;
+  };
+
+  it('builds every shape of the test sheet', () => {
+    const b = build(readFileSync('tests/fixtures/scenes/shapes-sheet.ndjson', 'utf8'));
+    expect([...b.objects.keys()]).toEqual(['aorta', 'dna', 'cochlea', 'gut', 'stomach', 'knot']);
+  });
+
+  it('tapers a tube as asked, and runs a coil from its start to its end', () => {
+    const b = build('{"t":"part","id":"horn","shape":"tube","points":[[0,0,0],[1,0,0]],"r":[0.2,0.02]}\n{"t":"part","id":"spring","shape":"coil","at":[0,0,0],"to":[0,1,0],"R":0.1,"turns":5,"r":0.01}');
+    const horn = new THREE.Box3().setFromObject(b.objects.get('horn')!);
+    expect(horn.max.y).toBeCloseTo(0.2, 1);
+    const spring = new THREE.Box3().setFromObject(b.objects.get('spring')!);
+    expect(spring.max.y - spring.min.y).toBeCloseTo(1.02, 1);
+    expect(spring.max.x).toBeCloseTo(0.11, 2);
+  });
+
+  it('leaves out a curve whose formula is not maths', () => {
+    const b = build('{"t":"part","id":"bad","shape":"curve","x":"process.exit()","y":"t","z":"0","r":0.01}');
+    expect(b.objects.has('bad')).toBe(false);
   });
 });

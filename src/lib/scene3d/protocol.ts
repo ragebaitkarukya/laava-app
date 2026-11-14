@@ -71,6 +71,8 @@ const common = {
 };
 
 const pos = num.positive().max(10_000);
+/** Radii given evenly along a tube, from one end to the other. */
+const radii = z.array(num.min(0).max(10_000)).min(2).max(24);
 
 export const PartSchema = z.discriminatedUnion('shape', [
   z.object({ t: z.literal('part'), shape: z.literal('box'), size: xyz, round: num.min(0).max(1000).optional(), ...common }),
@@ -80,7 +82,16 @@ export const PartSchema = z.discriminatedUnion('shape', [
   z.object({ t: z.literal('part'), shape: z.literal('torus'), R: pos, r: pos, axis: axis.optional(), arc: num.min(1).max(360).optional(), ...common }),
   z.object({ t: z.literal('part'), shape: z.literal('capsule'), r: pos, len: num.min(0).max(10_000), axis: axis.optional(), ...common }),
   // A pipe through points: vessels, hoses, wires, exhaust pipes.
-  z.object({ t: z.literal('part'), shape: z.literal('tube'), points: z.array(vec3).min(2).max(64), r: pos, closed: z.boolean().optional(), ...common }),
+  // r may be a list of radii, given evenly from one end to the other: a tube that swells and narrows (a vessel, a horn, a gut).
+  z.object({ t: z.literal('part'), shape: z.literal('tube'), points: z.array(vec3).min(2).max(64), r: z.union([pos, radii]), closed: z.boolean().optional(), ...common }),
+  // A helix from "at" to "to": R its radius, "turns", r the wire; two strands (half a turn apart) with rungs per turn make DNA.
+  z.object({ t: z.literal('part'), shape: z.literal('coil'), to: vec3, R: pos, turns: num.min(0.25).max(200), r: pos, strands: z.number().int().min(1).max(2).optional(), rungs: num.min(0).max(20).optional(), ...common }),
+  // A spiral round "axis" through "at": radius from R[0] out to R[1] in "turns", rising "rise" along the axis; r the tube (radii taper): a cochlea, a shell.
+  z.object({ t: z.literal('part'), shape: z.literal('spiral'), R: z.tuple([num.min(0), pos]), turns: num.min(0.25).max(40), rise: num.optional(), r: z.union([pos, radii]), axis: axis.optional(), ...common }),
+  // A tube packed back and forth in a w by h patch of "plane" centred on "at", "rows" runs: the small intestine, a convoluted tubule.
+  z.object({ t: z.literal('part'), shape: z.literal('meander'), size: z.tuple([pos, pos]), rows: num.min(2).max(16), r: pos, plane: z.enum(['xy', 'xz', 'yz']).optional(), ...common }),
+  // A tube along x = f(t), y = g(t), z = h(t) from "at", t over "t": any path a formula describes.
+  z.object({ t: z.literal('part'), shape: z.literal('curve'), x: z.string().max(200), y: z.string().max(200), z: z.string().max(200), range: z.tuple([num, num]).optional(), r: z.union([pos, radii]), ...common }),
   // A profile turned round an axis, as on a lathe: [radius, position along the axis]. Fuselages, nacelles, bottles.
   z.object({ t: z.literal('part'), shape: z.literal('lathe'), profile: z.array(vec2).min(2).max(64), axis: axis.optional(), ...common }),
   // A flat outline given thickness: wings, fins, plates, brackets. `plane` is the plane the outline is drawn in.

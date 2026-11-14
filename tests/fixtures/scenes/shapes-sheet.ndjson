@@ -1,0 +1,11 @@
+{"t":"scene","title":"New 3D shapes","size":[1.2,0.5,0.4]}
+{"t":"plan","text":"A test sheet, not a lesson: one of each new shape, side by side along x."}
+{"t":"points","p":{"aorta_root":[-0.5,0.05,0],"arch":[-0.45,0.3,0],"aorta_down":[-0.36,0.05,0]}}
+{"t":"part","id":"aorta","shape":"tube","points":["aorta_root",[-0.5,0.22,0],"arch",[-0.38,0.24,0],"aorta_down"],"r":[0.03,0.028,0.024,0.02,0.016],"mat":"tissue","color":"#c2413b","label":"Tapered tube"}
+{"t":"part","id":"dna","shape":"coil","at":[-0.2,0.02,0],"to":[-0.2,0.45,0],"R":0.045,"turns":3,"r":0.008,"strands":2,"rungs":8,"mat":"plastic","color":"#3b82f6","label":"Coil: DNA"}
+{"t":"part","id":"cochlea","shape":"spiral","at":[0.02,0.2,0],"axis":"z","R":[0.012,0.09],"turns":2.6,"rise":0.04,"r":[0.006,0.02],"mat":"tissue","color":"#e8b4a0","label":"Spiral: cochlea"}
+{"t":"part","id":"gut","shape":"meander","at":[0.25,0.2,0],"size":[0.16,0.2],"rows":6,"r":0.012,"plane":"xy","mat":"tissue","color":"#e98a7a","label":"Meander: small intestine"}
+{"t":"part","id":"stomach","shape":"tube","points":[[0.47,0.42,0],[0.43,0.36,0],[0.41,0.25,0],[0.45,0.13,0],[0.53,0.1,0],[0.6,0.14,0]],"r":[0.012,0.04,0.055,0.05,0.032,0.012],"mat":"tissue","color":"#d9776b","label":"Tapered tube: stomach"}
+{"t":"part","id":"knot","shape":"curve","at":[0.0,0.2,-0.25],"x":"0.05*(sin(t) + 2*sin(2*t))","y":"0.05*(cos(t) - 2*cos(2*t))","z":"-0.05*sin(3*t)","range":[0,6.2832],"r":0.012,"mat":"metal","color":"#a78bfa","label":"Formula: trefoil knot"}
+{"t":"camera","view":"front"}
+{"t":"done","chips":["One","Two"]}

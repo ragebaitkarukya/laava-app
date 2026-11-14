@@ -10,6 +10,7 @@ import type { ModelRoute } from '../model-routes';
 import { screenNote } from '../lesson-stream';
 import { SceneStream, type LineIssue, type SceneLine } from './protocol';
 import { scene3dPrompt } from './prompt';
+import { offSubjectNote, onSubject } from '../on-subject';
 
 /**
  * Gemini first: it writes long, exact JSON fast with reasoning off (the SlipPad's drawings, model-routes.ts). A scene
@@ -42,7 +43,7 @@ export interface SceneResult {
   built: boolean;
   model: string | null;
   issues: LineIssue[];
-  attempts: { model: string; outcome: 'built' | 'silent' | 'empty' | 'failed'; ms: number; error?: string }[];
+  attempts: { model: string; outcome: 'built' | 'silent' | 'empty' | 'failed' | 'off-subject'; ms: number; error?: string }[];
 }
 
 export function sceneMessages(history: readonly SceneTurn[], seen?: string) {
@@ -64,10 +65,14 @@ export async function streamScene(
   options: { onLine: (line: SceneLine) => void; signal?: AbortSignal; seen?: string; turn?: string; complete?: Complete }
 ): Promise<SceneResult> {
   const complete: Complete = options.complete ?? ((request) => brainService.streamCompletion(request));
-  const messages = sceneMessages(history, options.seen);
+  let messages = sceneMessages(history, options.seen);
+  // What the model must be of (on-subject.ts): a scene titled otherwise is stopped and asked for again once.
+  const asked = messages[1].content;
+  let corrected = false;
   const result: SceneResult = { built: false, model: null, issues: [], attempts: [] };
 
-  for (const route of SCENE3D_ROUTES) {
+  for (let r = 0; r < SCENE3D_ROUTES.length; r++) {
+    const route = SCENE3D_ROUTES[r];
     if (options.signal?.aborted) break;
     const started = performance.now();
     const controller = new AbortController();
@@ -76,7 +81,14 @@ export async function streamScene(
     let text = '';
     let parts = 0;
     let ended = false;
+    let offSubject = false;
     const stream = new SceneStream((line) => {
+      if (offSubject) return;
+      if (line.t === 'scene' && !corrected && !onSubject(line.title, asked)) {
+        offSubject = true;
+        controller.abort(new Error(`off subject: ${line.title}`));
+        return;
+      }
       if (line.t === 'part') parts++;
       if (line.t === 'done') ended = true;
       options.onLine(line);
@@ -106,6 +118,8 @@ export async function streamScene(
           // Before anything was built this attempt failed (the next model is tried); after, it was cut short.
           if (controller.signal.aborted || parts === 0 || round >= MAX_CONTINUATIONS) throw err;
         }
+        // Stopped for building the wrong subject, even if the stream ran on to its end regardless.
+        if (offSubject) throw new Error('off subject');
         stream.end();
         if (ended || parts === 0 || round >= MAX_CONTINUATIONS) break;
         text = text.slice(0, text.lastIndexOf('\n') + 1); // whole lines only: the half-written one is asked for again
@@ -120,6 +134,14 @@ export async function streamScene(
       record('empty');
     } catch (err) {
       if (options.signal?.aborted) throw err;
+      if (offSubject) {
+        record('off-subject', (controller.signal.reason as Error)?.message);
+        corrected = true;
+        const latest = history[history.length - 1]?.content ?? '';
+        messages = [messages[0], { ...messages[1], content: messages[1].content + offSubjectNote(latest) }];
+        r--; // the same model, told what was asked
+        continue;
+      }
       result.issues.push(...stream.issues);
       if (parts > 0) {
         // What was built stays; a second model's scene is never added to it.

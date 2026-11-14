@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { arc, band, param, polar, spiral, squircle, star, wave, wavy } from '../../src/lib/diagram/curves';
+import { arc, asLayer, band, fitStroke, fourierSmooth, layerOf, nearEllipse, param, polar, spiral, squircle, star, wave, wavy } from '../../src/lib/diagram/curves';
 import { flatten, through, withPoints } from '../../src/lib/diagram/layouts/drawing';
 import { DiagramStream } from '../../src/lib/diagram/stream';
 import { LESSON_SYSTEM_PROMPT } from '../../src/lib/lesson-stream';
@@ -191,5 +191,96 @@ describe('what gemini-3.6-flash wrote that the engine dropped, 2026-11-14', () =
     const { issues, objects } = compile(card + '{"t":"part","id":"wall","text":"Wall","shapes":[{"outline":[a,b,c]}]}\n{"t":"part","id":"fundus","text":"Fundus","at":"fundus_top","shapes":[]}');
     expect(issues).toEqual([]);
     expect(objects.filter((o) => o.type === 'text').map((o) => (o as unknown as { text: string }).text)).toContain('Fundus');
+  });
+});
+
+describe('lines drawn exactly, and parts that meet (owner, 2026-11-14: "geometrically perfect")', () => {
+  const circle = (r: number, n = 96, c: Pt = [0, 0]): Pt[] => Array.from({ length: n }, (_, i): Pt => [c[0] + r * Math.cos((i / n) * Math.PI * 2), c[1] + r * Math.sin((i / n) * Math.PI * 2)]);
+  const radius = (p: Pt) => Math.hypot(p[0], p[1]);
+  const eye = circle(100);
+
+  it('takes the wobble out of a hand-placed outline and keeps its form', () => {
+    const wobbly = Array.from({ length: 120 }, (_, i): Pt => {
+      const t = (i / 120) * Math.PI * 2;
+      const r = 50 + 4 * Math.sin(20 * t);
+      return [r * Math.cos(t), r * Math.sin(t)];
+    });
+    for (const p of fourierSmooth(wobbly, 3)) expect(Math.abs(radius(p) - 50)).toBeLessThan(1.5);
+  });
+
+  it('makes an almost-oval the exact oval, and leaves a box a box', () => {
+    const turned = (x: number, y: number): Pt => [x * Math.cos(0.35) - y * Math.sin(0.35), x * Math.sin(0.35) + y * Math.cos(0.35)];
+    const rough = Array.from({ length: 40 }, (_, i): Pt => {
+      const t = (i / 40) * Math.PI * 2;
+      return turned(60 * Math.cos(t) + (i % 2 ? 1.5 : -1.5), 30 * Math.sin(t));
+    });
+    const oval = nearEllipse(rough);
+    expect(oval).not.toBeNull();
+    for (const p of oval!) {
+      const [x, y] = [p[0] * Math.cos(0.35) + p[1] * Math.sin(0.35), -p[0] * Math.sin(0.35) + p[1] * Math.cos(0.35)];
+      expect(Math.abs(Math.hypot(x / 60, y / 30) - 1)).toBeLessThan(0.06);
+    }
+    expect(nearEllipse([[0, 0], [100, 0], [100, 100], [0, 100]])).toBeNull();
+  });
+
+  it('lines a part exactly parallel to its outline, over the angles asked', () => {
+    const retina = layerOf(eye, 8, 90, 270);
+    expect(retina.length).toBeGreaterThan(20);
+    for (const p of retina) {
+      expect(Math.abs(radius(p) - 92)).toBeLessThan(1);
+      expect(p[0]).toBeLessThan(1);
+    }
+  });
+
+  it('makes a freehand line alongside an outline its exact layer', () => {
+    const freehand = Array.from({ length: 12 }, (_, i): Pt => {
+      const t = Math.PI * 0.6 + (i / 11) * Math.PI * 0.8;
+      const r = 91 + (i % 2 ? 1.5 : -1.5);
+      return [r * Math.cos(t), r * Math.sin(t)];
+    });
+    const layer = asLayer(freehand, [eye]);
+    expect(layer).not.toBeNull();
+    const depths = layer!.map((p) => 100 - radius(p));
+    expect(Math.max(...depths) - Math.min(...depths)).toBeLessThan(1);
+  });
+
+  it('keeps detail drawn mostly inside a part inside it, cut at its edge', () => {
+    const pieces = fitStroke([[0, 0], [130, 0]], [eye], 'detail');
+    expect(pieces).toHaveLength(1);
+    const end = pieces![0][pieces![0].length - 1];
+    expect(Math.abs(radius(end) - 100)).toBeLessThan(1);
+    expect(fitStroke([[0, 0], [60, 0]], [eye], 'detail')).toBeNull();
+  });
+
+  it('starts a nerve that leaves a part at its edge, not inside it', () => {
+    const [nerve] = fitStroke([[80, 0], [200, 0]], [eye], 'tube')!;
+    expect(Math.abs(radius(nerve[0]) - 100)).toBeLessThan(1);
+    expect(near(nerve[nerve.length - 1], [200, 0])).toBe(true);
+  });
+
+  it('moves a cap drawn just off a part onto it, and leaves one bulging towards it', () => {
+    const cornea = arc([-125, 0], 44, 115, 245);
+    const [moved] = fitStroke(cornea, [eye], 'cap')!;
+    for (const end of [moved[0], moved[moved.length - 1]]) expect(Math.abs(radius(end) - 100)).toBeLessThan(1.5);
+    expect(Math.min(...moved.map((p) => p[0]))).toBeLessThan(-100);
+    expect(fitStroke(arc([-170, 0], 44, -65, 65), [eye], 'cap')).toBeNull();
+  });
+
+  it('never cuts a stroke down to less than 40% of it', () => {
+    expect(fitStroke([[60, 0], [400, 0]], [eye], 'detail')).toBeNull();
+    expect(fitStroke([[-50, 0], [50, 0]], [eye], 'tube')).toBeNull();
+  });
+
+  it('draws a layer named by its part, and nothing for a part never drawn', () => {
+    const card = [
+      '{"t":"title","text":"Eye"}',
+      '{"t":"card","kind":"drawing","box":[180,60,420,320]}',
+      '{"t":"part","id":"sclera","text":"Sclera","shapes":[{"circle":[300,190,110]}]}',
+      '{"t":"part","id":"retina","text":"Retina","shapes":[{"layer":"sclera","depth":8,"from":40,"to":320}]}',
+      '{"t":"part","id":"x","text":"Ghost","shapes":[{"layer":"nothing","depth":8}]}',
+    ];
+    const { issues, objects } = compile(card.join('\n'));
+    expect(issues).toEqual([expect.stringContaining('part x: none of its shapes could be drawn')]);
+    expect(objects.filter((o) => o.type === 'path').length).toBeGreaterThanOrEqual(2);
   });
 });

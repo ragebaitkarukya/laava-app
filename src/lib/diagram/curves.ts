@@ -444,3 +444,259 @@ export function soften(line: readonly Pt[], reach: number): Pt[] {
     return [x / (2 * r + 1), y / (2 * r + 1)] as Pt;
   });
 }
+
+/**
+ * A closed line drawn again from the first `harmonics` terms of its Fourier series (the line resampled evenly along
+ * its length, as complex numbers): its overall form kept exactly, the small wobbles a hand-placed outline has taken
+ * out (owner, 2026-11-14: a model's freehand eyeball came out lumpy). Few harmonics give a smooth blob, more keep
+ * finer features such as a stomach's notch.
+ */
+export function fourierSmooth(pts: readonly Pt[], harmonics: number, samples = 256): Pt[] {
+  const along = resample([...pts, pts[0]], samples).slice(0, -1).map((a) => a.p);
+  const n = along.length;
+  if (n < 8) return [...pts];
+  const k = Math.round(clamp(harmonics, 1, Math.floor(n / 2) - 1));
+  const coefficients: { k: number; re: number; im: number }[] = [];
+  for (let f = -k; f <= k; f++) {
+    let [re, im] = [0, 0];
+    for (let i = 0; i < n; i++) {
+      const a = (-TAU * f * i) / n;
+      const [x, y] = along[i];
+      re += x * Math.cos(a) - y * Math.sin(a);
+      im += x * Math.sin(a) + y * Math.cos(a);
+    }
+    coefficients.push({ k: f, re: re / n, im: im / n });
+  }
+  return Array.from({ length: n }, (_, i): Pt => {
+    let [x, y] = [0, 0];
+    for (const c of coefficients) {
+      const a = (TAU * c.k * i) / n;
+      x += c.re * Math.cos(a) - c.im * Math.sin(a);
+      y += c.re * Math.sin(a) + c.im * Math.cos(a);
+    }
+    return [x, y];
+  });
+}
+
+/**
+ * The exact ellipse a closed line nearly is, or null when it is not one (no point more than `tolerance` of the way
+ * off it). An eyeball, a cell, a nucleus or a planet traced by hand comes out as the true oval it was meant to be.
+ */
+export function nearEllipse(pts: readonly Pt[], tolerance = 0.12): Pt[] | null {
+  const along = resample([...pts, pts[0]], 180).slice(0, -1).map((a) => a.p);
+  const n = along.length;
+  if (n < 12) return null;
+  const [cx, cy] = [along.reduce((s, p) => s + p[0], 0) / n, along.reduce((s, p) => s + p[1], 0) / n];
+  let [sxx, syy, sxy] = [0, 0, 0];
+  for (const [x, y] of along) [sxx, syy, sxy] = [sxx + (x - cx) ** 2, syy + (y - cy) ** 2, sxy + (x - cx) * (y - cy)];
+  const angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const [u, v]: Pt[] = [[Math.cos(angle), Math.sin(angle)], [-Math.sin(angle), Math.cos(angle)]];
+  const local = along.map(([x, y]): Pt => [(x - cx) * u[0] + (y - cy) * u[1], (x - cx) * v[0] + (y - cy) * v[1]]);
+  const a = Math.max(...local.map((p) => Math.abs(p[0])));
+  const b = Math.max(...local.map((p) => Math.abs(p[1])));
+  if (a < 1 || b < 1) return null;
+  const off = Math.max(...local.map(([x, y]) => Math.abs(Math.sqrt((x / a) ** 2 + (y / b) ** 2) - 1)));
+  if (off > tolerance) return null;
+  return Array.from({ length: 160 }, (_, i): Pt => {
+    const t = (i / 160) * TAU;
+    const [x, y] = [a * Math.cos(t), b * Math.sin(t)];
+    return [cx + x * u[0] + y * v[0], cy + x * u[1] + y * v[1]];
+  });
+}
+
+/**
+ * An open line that runs alongside a closed outline at a steady distance (a layer drawn freehand: the retina inside
+ * an eyeball, a membrane inside a cell wall), redrawn as the exactly parallel stretch of that outline at that
+ * distance, from where it starts to where it ends. Null when it does not run alongside any of `outlines`.
+ */
+export function asLayer(line: readonly Pt[], outlines: readonly Pt[][]): Pt[] | null {
+  const samples = resample([...line], 40).map((a) => a.p);
+  if (samples.length < 3) return null;
+  for (const outline of outlines) {
+    const ring = smoothNormals(resample([...outline, outline[0]], 240)).slice(0, -1);
+    if (ring.length < 12) continue;
+    const inward = area2(outline) > 0 ? 1 : -1;
+    const size = Math.sqrt(Math.abs(area2(outline)) / 2);
+    const nearest = (p: Pt) => {
+      let best = 0;
+      let bestD = Infinity;
+      for (let i = 0; i < ring.length; i++) {
+        const d = Math.hypot(ring[i].p[0] - p[0], ring[i].p[1] - p[1]);
+        if (d < bestD) [best, bestD] = [i, d];
+      }
+      const r = ring[best];
+      return { i: best, d: ((p[0] - r.p[0]) * r.n[0] + (p[1] - r.p[1]) * r.n[1]) * inward };
+    };
+    const hits = samples.map(nearest);
+    const depths = hits.map((h) => h.d).sort((a, b) => a - b);
+    const depth = depths[Math.floor(depths.length / 2)];
+    const spread = Math.max(...hits.map((h) => Math.abs(h.d - depth)));
+    if (Math.abs(depth) > size * 0.3 || spread > Math.max(3, Math.abs(depth) * 0.45)) continue;
+    // The stretch of the parallel layer from the line's start to its end, going the way its middle goes.
+    const layer = Math.abs(depth) < 0.5 ? ring.map((r) => r.p) : inset(ring.map((r) => r.p), depth);
+    const at = (p: Pt) => layer.reduce((best, q, i) => (Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(layer[best][0] - p[0], layer[best][1] - p[1]) ? i : best), 0);
+    const [from, to, mid] = [at(samples[0]), at(samples[samples.length - 1]), at(samples[Math.floor(samples.length / 2)])];
+    const n = layer.length;
+    const forward = (b: number) => (b - from + n) % n;
+    const way = forward(mid) <= forward(to) ? 1 : -1;
+    const out: Pt[] = [];
+    for (let i = from; ; i = (i + way + n) % n) {
+      out.push(layer[i]);
+      if (i === to || out.length > n) break;
+    }
+    return out.length > 2 ? out : null;
+  }
+  return null;
+}
+
+/**
+ * The line `depth` inside a closed outline (outside for a negative depth), exactly parallel to it, over the angles
+ * `from` to `to` round its centre (degrees, 0 to the right, 90 up, anticlockwise): the retina lining the back of an
+ * eyeball, the enamel over a tooth, a wall of the heart, the Earth's crust. A whole ring when from and to meet.
+ */
+export function layerOf(outline: readonly Pt[], depth: number, from = 0, to = 360): Pt[] {
+  const ring = Math.abs(depth) < 0.5 ? resample([...outline, outline[0]], 240).slice(0, -1).map((a) => a.p) : inset([...outline], depth);
+  const [cx, cy] = [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
+  const angle = (p: Pt) => ((Math.atan2(-(p[1] - cy), p[0] - cx) * 180) / Math.PI + 360) % 360;
+  const start = ((from % 360) + 360) % 360;
+  const sweep = (((to - from) % 360) + 360) % 360 || 360;
+  const inside = (p: Pt) => ((angle(p) - start + 360) % 360) <= sweep;
+  // Walk the ring anticlockwise (on the page) from the point nearest `from`, keeping what lies within the sweep.
+  const ccw = area2(ring) < 0;
+  const ordered = ccw ? ring : [...ring].reverse();
+  const first = ordered.reduce((best, p, i) => (((angle(p) - start + 360) % 360) < ((angle(ordered[best]) - start + 360) % 360) ? i : best), 0);
+  const out: Pt[] = [];
+  for (let k = 0; k < ordered.length; k++) {
+    const p = ordered[(first + k) % ordered.length];
+    if (!inside(p)) break;
+    out.push(p);
+  }
+  return out;
+}
+
+/** Whether `p` lies inside the closed outline (even-odd rule). */
+export function insideOf(p: Pt, outline: readonly Pt[]): boolean {
+  let inside = false;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const [[xi, yi], [xj, yj]] = [outline[i], outline[j]];
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** The point of a closed outline's edge nearest to `p`, and how far away it is. */
+export function nearestOnEdge(p: Pt, outline: readonly Pt[]): { p: Pt; d: number } {
+  let best: { p: Pt; d: number } = { p: outline[0], d: Infinity };
+  for (let i = 0; i < outline.length; i++) {
+    const [a, b] = [outline[i], outline[(i + 1) % outline.length]];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const len2 = dx * dx + dy * dy;
+    const u = len2 ? clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2, 0, 1) : 0;
+    const q: Pt = [a[0] + u * dx, a[1] + u * dy];
+    const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    if (d < best.d) best = { p: q, d };
+  }
+  return best;
+}
+
+const lengthOf = (pts: readonly Pt[]) => pts.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+const areaOf = (outline: readonly Pt[]) => Math.abs(area2(outline)) / 2;
+/** Where the step a -> b crosses the outline's edge (b itself if no crossing is found). */
+function edgeCrossing(a: Pt, b: Pt, outline: readonly Pt[]): Pt {
+  for (let i = 0; i < outline.length; i++) {
+    const hit = crossing(a, b, outline[i], outline[(i + 1) % outline.length]);
+    if (hit) return hit;
+  }
+  return b;
+}
+
+/** The smallest of the outlines holding more than half of `pts`: the part these points are drawn in. */
+export function containerOf(pts: readonly Pt[], outlines: readonly (readonly Pt[])[]): readonly Pt[] | null {
+  let best: readonly Pt[] | null = null;
+  for (const outline of outlines) {
+    if (outline.length < 3 || pts.filter((p) => insideOf(p, outline)).length * 2 <= pts.length) continue;
+    if (!best || areaOf(outline) < areaOf(best)) best = outline;
+  }
+  return best;
+}
+
+/** The stretches of an (evenly sampled) line that lie inside the outline, each ending exactly on its edge. */
+function runsInside(pts: readonly Pt[], outline: readonly Pt[]): Pt[][] {
+  const runs: Pt[][] = [];
+  let run: Pt[] = [];
+  pts.forEach((p, i) => {
+    const now = insideOf(p, outline);
+    if (i && now !== insideOf(pts[i - 1], outline)) {
+      const edge = edgeCrossing(pts[i - 1], p, outline);
+      if (now) run = [edge];
+      else {
+        run.push(edge);
+        if (run.length > 1) runs.push(run);
+        run = [];
+      }
+    }
+    if (now) run.push(p);
+  });
+  if (run.length > 1) runs.push(run);
+  return runs;
+}
+
+/**
+ * How a stroke meets what was drawn before it (other parts' closed outlines), the way parts meet in a textbook
+ * figure, whatever small slips a model made in its arithmetic (2026-11-14, gemini-3.6-flash: folds of a stomach's
+ * lining ran out over its edge, an iris stuck out of the eyeball, a cornea floated off it, an optic nerve began in
+ * the middle of the eye):
+ *   detail  a stroke drawn mostly inside a part (folds, a flap, a fibre) keeps only what lies inside it;
+ *   cap     a dome or bulge drawn just off a part, bulging away from it (a cornea), is moved until its ends sit on
+ *           the part's edge; one drawn mostly inside is detail;
+ *   tube    a vessel, duct or nerve that leaves a part starts (or ends) at its edge, not inside it.
+ * The stroke's pieces come back, never less than 40% of it; null when no rule applies (the stroke stays as drawn).
+ */
+export function fitStroke(line: readonly Pt[], outlines: readonly (readonly Pt[])[], fit: 'detail' | 'cap' | 'tube'): Pt[][] | null {
+  const length = lengthOf(line);
+  if (line.length < 2 || length < 2 || !outlines.length) return null;
+  const pts = resample(line, Math.max(24, Math.ceil(length / 2))).map((a) => a.p);
+  const [first, last] = [pts[0], pts[pts.length - 1]];
+
+  if (fit === 'tube') {
+    let out = pts;
+    for (const end of [0, 1]) {
+      const from = end ? [...out].reverse() : out;
+      const holder = outlines.filter((o) => o.length > 2 && insideOf(from[0], o)).sort((a, b) => areaOf(a) - areaOf(b))[0];
+      if (!holder || from.filter((p) => insideOf(p, holder)).length * 2 >= from.length) continue;
+      const exit = from.findIndex((p) => !insideOf(p, holder));
+      const cut = [edgeCrossing(from[exit - 1], from[exit], holder), ...from.slice(exit)];
+      out = end ? cut.reverse() : cut;
+    }
+    return out !== pts && lengthOf(out) >= length * 0.4 ? [out] : null;
+  }
+
+  const outside = outlines.filter((o) => o.length > 2);
+  if (fit === 'cap' && !outside.some((o) => insideOf(first, o) || insideOf(last, o))) {
+    const mid: Pt = [(first[0] + last[0]) / 2, (first[1] + last[1]) / 2];
+    const gap = (o: readonly Pt[]) => Math.max(nearestOnEdge(first, o).d, nearestOnEdge(last, o).d);
+    const near = outside.filter((o) => gap(o) > 1 && gap(o) <= Math.sqrt(areaOf(o) / Math.PI) * 0.6).sort((a, b) => gap(a) - gap(b))[0];
+    if (near) {
+      const target = nearestOnEdge(mid, near).p;
+      const reach = Math.hypot(target[0] - mid[0], target[1] - mid[1]);
+      const dir: Pt = reach ? [(target[0] - mid[0]) / reach, (target[1] - mid[1]) / reach] : [0, 0];
+      // A cap bulges away from what it sits on: its farthest point from its chord lies on the far side.
+      const chord = Math.hypot(last[0] - first[0], last[1] - first[1]) || 1;
+      const offChord = (p: Pt) => Math.abs((p[0] - first[0]) * (last[1] - first[1]) - (p[1] - first[1]) * (last[0] - first[0])) / chord;
+      const apex = pts.reduce((best, p) => (offChord(p) > offChord(best) ? p : best));
+      if (reach && (apex[0] - mid[0]) * dir[0] + (apex[1] - mid[1]) * dir[1] < 0) {
+        const on = (p: Pt) => insideOf(p, near) || nearestOnEdge(p, near).d <= 1;
+        for (let t = 0.5; t <= gap(near) * 1.5 + 2; t += 0.5) {
+          const move = (p: Pt): Pt => [p[0] + dir[0] * t, p[1] + dir[1] * t];
+          if (on(move(first)) && on(move(last))) return [line.map((p) => move([p[0], p[1]]))];
+        }
+      }
+    }
+    return null;
+  }
+
+  const holder = containerOf(pts, outside);
+  if (!holder || pts.every((p) => insideOf(p, holder))) return null;
+  const runs = runsInside(pts, holder);
+  return runs.reduce((sum, run) => sum + lengthOf(run), 0) >= length * 0.4 ? runs : null;
+}

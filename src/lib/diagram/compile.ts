@@ -172,6 +172,8 @@ interface CardState {
   view?: DrawingView;
   /** A drawing's named points (its joints), which its parts may use instead of numbers. */
   points?: Map<string, Pt>;
+  /** Each part's closed outline drawn so far, by its id: layers line them, and a line running alongside one becomes one. */
+  outlines?: Map<string, Pt[]>;
 }
 
 /**
@@ -297,7 +299,7 @@ export class DiagramCompiler {
       this.onIssue({ line: source, error: `part: ${issue?.path.join('.')} ${issue?.message}` });
       return;
     }
-    const shapes = drawPart(parsed.data, card.laid.sketch.parts.length, card.labels, card.view);
+    const shapes = drawPart(parsed.data, card.laid.sketch.parts.length, card.labels, card.view, (card.outlines ??= new Map()));
     if (!shapes.length) {
       this.onIssue({ line: source, error: `part ${parsed.data.id}: none of its shapes could be drawn` });
       return;

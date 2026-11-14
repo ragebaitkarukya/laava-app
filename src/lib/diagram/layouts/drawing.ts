@@ -30,7 +30,7 @@ import type { Role } from '../../drawing-engine/protocol';
 import { seeded, handEllipse } from '../../drawing-engine/hand';
 import { ROLE, INK, CONTENT_AREA, polyline, type Pt, type Seg, type Shape } from '../sketch';
 import { formatScience, wrap, lineHeight, textWidth } from '../text';
-import { arc, band, helix, inset, meander, param, polar, simplify, simplifyClosed, spiral, squircle, star, superformula, turn, wave, WAVE_FORMS, wavy, type WaveForm } from '../curves';
+import { arc, asLayer, band, containerOf, fitStroke, fourierSmooth, insideOf, layerOf, helix, inset, meander, nearEllipse, param, polar, simplify, simplifyClosed, spiral, squircle, star, superformula, turn, wave, WAVE_FORMS, wavy, type WaveForm } from '../curves';
 
 const num = z.number().finite();
 /** A point the model gave: [x, y], or [x, y, 0] for a corner where an outline turns sharply (a heart's apex, a leaf's tip). */
@@ -88,6 +88,9 @@ const DrawnShape = z.object({
   /** Gielis' superformula round a centre, "size" across: "m" lobes, "n" [n1, n2, n3] how round or pinched. */
   superformula: centre.optional(),
   n3: z.tuple([num, num, num]).optional(),
+  /** A line lining another part (its id): "depth" inside its outline, exactly parallel, over the angles "from" to "to". */
+  layer: z.string().max(48).optional(),
+  depth: num.optional(),
   /** Layers: the closed shape again this far inside it, for each distance (an eye's sclera, choroid and retina). */
   inset: z.array(num).min(1).max(6).optional(),
   d: z.string().max(2400).optional(),
@@ -366,8 +369,8 @@ function turned(shape: Shape, c: Pt, angle: number): Shape {
 }
 
 /** What the model drew as the engine's shapes, with its mirror image and its copies round a centre when it asked for them. */
-function shapesOf(drawn: DrawnShape, partRole: Role, view: DrawingView, key: string): Shape[] {
-  let shapes = drawnShapes(drawn, partRole, view, key);
+function shapesOf(drawn: DrawnShape, partRole: Role, view: DrawingView, key: string, outlines: Map<string, Pt[]>, partId: string): Shape[] {
+  let shapes = drawnShapes(drawn, partRole, view, key, outlines, partId);
   if (drawn.mirror !== undefined) shapes = [...shapes, ...shapes.map((shape) => mirrored(shape, drawn.mirror!))];
   if (drawn.around) {
     const [n, cx, cy] = drawn.around;
@@ -410,14 +413,23 @@ function curveOf(drawn: DrawnShape): { pts: Pt[]; closed: boolean } | null {
   }
   if (drawn.polar && drawn.c) return turns(polar(drawn.c, drawn.polar, drawn.t?.[0], drawn.t?.[1]));
   if (drawn.param && drawn.c) return turns(param(drawn.c, drawn.param[0], drawn.param[1], drawn.t?.[0], drawn.t?.[1]));
-  // An outline or a curve with a wave on its edge, or layers inside it, is worked out as points too.
-  if ((drawn.wavy || drawn.inset) && drawn.outline) return { pts: flatten(through(drawn.outline, true, drawn.sharp ?? false), 20), closed: true };
-  if (drawn.wavy && drawn.curve) return { pts: smoothLine(drawn.curve), closed: false };
+  // A freehand outline is made geometrically clean: an exact ellipse if it nearly is one, else its Fourier series cut
+  // to the detail its points can carry (no wobble between them). Corners the model marked keep it as drawn.
+  if (drawn.outline) {
+    // A real outline has a corner or two at most (a heart's apex, a leaf's tip): more are a model's habit of writing
+    // [x, y, 0] (an eyeball came with five, each a kink), and are smoothed like the rest.
+    const corners = drawn.outline.filter((p) => p[2] === 0).length;
+    const freehand = !drawn.sharp && (corners === 0 || corners > 2);
+    const traced = flatten(through(freehand ? drawn.outline.map((p) => [p[0], p[1]]) : drawn.outline, true, drawn.sharp ?? false), 20);
+    return { pts: freehand ? (nearEllipse(traced) ?? fourierSmooth(traced, Math.max(3, Math.floor(drawn.outline.length / 2) - 1))) : traced, closed: true };
+  }
+  if (drawn.curve) return { pts: flatten(through(drawn.curve, false, drawn.sharp ?? false), 20), closed: false };
   return null;
 }
 
 /** What the model drew as the engine's shapes. A shape that cannot be read gives nothing (the rest of the part is kept). */
-function drawnShapes(drawn: DrawnShape, partRole: Role, view: DrawingView, key: string): Shape[] {
+/** `outlines`: each part's closed outline drawn so far in this drawing, by the part's id (for layers lining it). */
+function drawnShapes(drawn: DrawnShape, partRole: Role, view: DrawingView, key: string, outlines: Map<string, Pt[]>, partId: string): Shape[] {
   const role = drawn.ink ? INK : partRole;
   const width = drawn.thick ? PEN.thick : PEN.line;
   const dash = drawn.dashed ? 'dashed' : 'solid';
@@ -440,48 +452,79 @@ function drawnShapes(drawn: DrawnShape, partRole: Role, view: DrawingView, key: 
   };
   const open = (pts: Pt[], w: number = width): Shape => ({ kind: 'path', segs: cornered ? polyline(budget(pts, false)) : through(budget(pts, false), false, false), role, width: w, arrow, dash, fill: false, hand: false });
   const closed = (pts: Pt[]): Seg[] => (cornered ? [...polyline(budget(pts, true)), { c: 'Z' }] : through(budget(pts, true), true, false));
+  // Other parts' outlines, which this stroke meets (../curves.ts fitStroke). A flow arrow or a dashed line crosses them freely.
+  const others = () => [...outlines].filter(([id]) => id !== partId).map(([, o]) => o);
+  const fits = !drawn.arrow && !drawn.dashed;
   if (drawn.helix) {
     const [first, second, ...rungs] = helix(smoothLine(drawn.helix), clamp(drawn.amp ?? 12, 1, 120), clamp(drawn.turns ?? 4, 0.5, 40), drawn.strands ?? 2, clamp(drawn.rungs ?? 0, 0, 6));
     return [...rungs.map((r) => ({ ...open(r, PEN.twig), role: INK })), open(first, PEN.thick), ...(second ? [open(second, PEN.thick)] : [])];
+  }
+  if (drawn.layer) {
+    const base = outlines.get(drawn.layer);
+    const pts = base ? layerOf(base, clamp(drawn.depth ?? 6, -200, 200), drawn.from ?? 0, drawn.to ?? 360) : [];
+    return pts.length > 2 ? [open(pts)] : [];
   }
   const curve = curveOf(drawn);
   if (curve) {
     const pts = drawn.wavy ? wavy(curve.pts, clamp(drawn.wavy[0], 0, 60), clamp(drawn.wavy[1], 1, 120), curve.closed, formOf(drawn)) : curve.pts;
     if (pts.length < 2) return [];
-    if (!curve.closed) return [open(pts)];
+    if (!curve.closed) {
+      // A wall or membrane drawn freehand alongside an outline is made its exactly parallel layer.
+      const layer = (drawn.curve || drawn.arc) && !drawn.wavy && !drawn.sharp ? asLayer(pts, [...outlines.values()]) : null;
+      if (layer) return [open(layer)];
+      const fit = !fits ? null : drawn.wave ? 'detail' : drawn.arc || drawn.curve ? 'cap' : null;
+      return ((fit && fitStroke(pts, others(), fit)) || [pts]).map((piece) => open(piece));
+    }
+    if (!outlines.has(partId)) outlines.set(partId, pts);
     // Layers inside it, each exactly parallel to the one outside (drawn as outlines, the outer one keeps the tint).
     const layers = (drawn.inset ?? []).map((by) => inset(pts, clamp(by, -200, 200))).filter((l) => l.length > 2);
     return [path(closed(pts)), ...layers.map((l): Shape => ({ kind: 'path', segs: closed(l), role, width, arrow: 'none', dash, fill: false, hand: false }))];
   }
-  if (drawn.outline) return [path(through(drawn.outline, true, drawn.sharp ?? false))];
-  if (drawn.curve) return [{ kind: 'path', segs: through(drawn.curve, false, drawn.sharp ?? false), role, width, arrow, dash, fill: false, hand: false }];
   if (drawn.d) {
     const segs = parsePath(drawn.d);
     return segs.length > 1 ? [path(segs)] : [];
   }
   if (drawn.tube) {
     // A vessel is one thick stroke of solid colour along its centre line, as wide on the card as the model drew it.
-    const segs = typeof drawn.tube === 'string' ? parsePath(drawn.tube) : through(drawn.tube, false, false);
+    let segs = typeof drawn.tube === 'string' ? parsePath(drawn.tube) : through(drawn.tube, false, false);
     if (flatten(segs).length < 2) return [];
+    const met = fits && typeof drawn.tube !== 'string' ? fitStroke(flatten(segs, 20), others(), 'tube') : null;
+    if (met) segs = through(simplify(met[0], 0.3), false, false);
     return [{ kind: 'path', segs, role, width: clamp(clamp(drawn.w ?? 14, 3, 80) / view.unit, 2.4, 60), arrow, dash, fill: false, hand: false }];
   }
   if (drawn.branches) return branchShapes(drawn, role, key);
   if (drawn.beads) return beadShapes(drawn, role);
+  // A circle or ellipse is remembered as its part's outline too (an eyeball, then the layers lining it).
+  const remember = (cx: number, cy: number, rx: number, ry: number, deg: number) => {
+    const a = (deg * Math.PI) / 180;
+    if (!outlines.has(partId))
+      outlines.set(partId, Array.from({ length: 96 }, (_, i): Pt => {
+        const t = (i / 96) * Math.PI * 2;
+        const [x, y] = [rx * Math.cos(t), ry * Math.sin(t)];
+        return [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)];
+      }));
+  };
   if (drawn.circle) {
     const [cx, cy, r] = drawn.circle;
+    if (r > 0) remember(cx, cy, r, r, 0);
     return r > 0 ? [ring(cx, cy, r, r, 0, path, key)] : [];
   }
   if (drawn.ellipse) {
     const [cx, cy, rx, ry, deg = 0] = drawn.ellipse;
+    if (rx > 0 && ry > 0) remember(cx, cy, rx, ry, deg);
     return rx > 0 && ry > 0 ? [ring(cx, cy, rx, ry, deg, path, key)] : [];
   }
   if (drawn.line) {
     const [x1, y1, x2, y2] = drawn.line;
-    return [{ kind: 'path', segs: polyline([[x1, y1], [x2, y2]]), role, width, arrow, dash, fill: false }];
+    const pieces = (fits && fitStroke([[x1, y1], [x2, y2]], others(), 'detail')) || [[[x1, y1], [x2, y2]] as Pt[]];
+    return pieces.map((p): Shape => ({ kind: 'path', segs: polyline([p[0], p[p.length - 1]]), role, width, arrow, dash, fill: false }));
   }
   if (drawn.dots?.length) {
+    // Dots drawn mostly inside a part (granules in a cell) all stay inside it.
+    const holder = containerOf(drawn.dots, others());
+    const dots = holder ? drawn.dots.filter((p) => insideOf(p, holder)) : drawn.dots;
     // Each dot is a stroke of no length with round ends: one path for all of them.
-    const segs = drawn.dots.flatMap((p): Seg[] => [{ c: 'M', p }, { c: 'L', p }]);
+    const segs = dots.flatMap((p): Seg[] => [{ c: 'M', p }, { c: 'L', p }]);
     return [{ kind: 'path', segs, role, width: clamp(drawn.r ?? 2.5, 1, 8) * 2, arrow: 'none', dash: 'solid', fill: false, hand: false }];
   }
   return [];
@@ -583,12 +626,12 @@ function freeSpot(spans: [number, number][], at: number, size: number, lo: numbe
  * One part as the engine's shapes: what the model drew, then its label and
  * the leader to it. Empty when none of its shapes could be read.
  */
-export function drawPart(part: DrawingPart, index: number, labels: DrawingLabels, view: DrawingView): Shape[] {
+export function drawPart(part: DrawingPart, index: number, labels: DrawingLabels, view: DrawingView, outlines = new Map<string, Pt[]>()): Shape[] {
   // A part with no colour of its own takes the drawing's main one: a picture in one or two colours reads as one thing.
   const role = ROLE[part.tone ?? 'alt'];
   const shapes = part.shapes.flatMap((raw, i) => {
     const drawn = DrawnShape.safeParse(raw);
-    return drawn.success ? shapesOf(drawn.data, role, view, `${part.id}:${index}:${i}`) : [];
+    return drawn.success ? shapesOf(drawn.data, role, view, `${part.id}:${index}:${i}`, outlines, part.id) : [];
   });
   // A region of something already drawn has no shapes of its own: its label points at the spot it names.
   const points = shapes.length ? outlinePoints(shapes) : part.at ? [part.at] : [];

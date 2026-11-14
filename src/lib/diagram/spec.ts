@@ -174,7 +174,8 @@ export const DrawingPartSchema = z.object({
   at: point.optional(),
   /** One spoken sentence for the moment this part is drawn. */
   say: label(240).optional(),
-  shapes: z.array(z.unknown()).min(1).max(16),
+  /** None at all for a region of something already drawn (the fundus of a stomach): its label alone, pointing at "at". */
+  shapes: z.array(z.unknown()).max(16).default([]),
 });
 export type DrawingPart = z.infer<typeof DrawingPartSchema>;
 

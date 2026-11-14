@@ -95,18 +95,50 @@ export function splitObjects(line: string): string[] {
 
 /**
  * JSON.parse, then (only if that fails) retried after fixing slips models
- * make: curly quotes, trailing commas, and a stray quote after an array
- * (`"D":[0,-2]"}` was emitted the same way by two different models).
+ * make: curly quotes, trailing commas, a stray quote after an array
+ * (`"D":[0,-2]"}` was emitted the same way by two different models), and a
+ * named point left unquoted in a list (`[[310,65],greater_curve_mid]`: a
+ * stomach's whole outline was lost to it, gemini-3.6-flash, 2026-11-14).
  */
 export function parseLenient(line: string): unknown {
   try {
     return JSON.parse(line);
   } catch (err) {
-    const repaired = line
-      .replace(/[“”]/g, '"')
-      .replace(/,\s*([}\]])/g, '$1')
-      .replace(/\]"(?=\s*[,}\]])/g, ']');
+    const repaired = quoteBareNames(
+      line
+        .replace(/[“”]/g, '"')
+        .replace(/,\s*([}\]])/g, '$1')
+        .replace(/\]"(?=\s*[,}\]])/g, ']')
+    );
     if (repaired === line) throw err;
     return JSON.parse(repaired);
   }
+}
+
+/** A bare word in a list or after a key (not true, false or null, and outside strings) quoted, as the name it was meant to be. */
+export function quoteBareNames(line: string): string {
+  let out = '';
+  let inString = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inString) {
+      out += ch;
+      if (ch === '\\') out += line[++i] ?? '';
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+    const word = /^[A-Za-z_][A-Za-z0-9_]*/.exec(line.slice(i))?.[0];
+    if (word && /[[,:]\s*$/.test(out) && !['true', 'false', 'null'].includes(word)) {
+      out += `"${word}"`;
+      i += word.length - 1;
+      continue;
+    }
+    out += ch;
+  }
+  return out;
 }

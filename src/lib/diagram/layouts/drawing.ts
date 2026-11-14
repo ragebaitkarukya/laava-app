@@ -590,8 +590,9 @@ export function drawPart(part: DrawingPart, index: number, labels: DrawingLabels
     const drawn = DrawnShape.safeParse(raw);
     return drawn.success ? shapesOf(drawn.data, role, view, `${part.id}:${index}:${i}`) : [];
   });
-  const points = outlinePoints(shapes);
-  if (!shapes.length || !part.text || !points.length) return shapes;
+  // A region of something already drawn has no shapes of its own: its label points at the spot it names.
+  const points = shapes.length ? outlinePoints(shapes) : part.at ? [part.at] : [];
+  if (!part.text || !points.length) return shapes;
 
   // The leader ends on the part itself. The model's "at" is a hint: it is often a little off the line it drew.
   const hint: Pt = part.at ?? [points.reduce((sum, p) => sum + p[0], 0) / points.length, points.reduce((sum, p) => sum + p[1], 0) / points.length];
@@ -658,6 +659,8 @@ export function withPoints(raw: unknown, points: ReadonlyMap<string, Pt>, unknow
   if (!raw || typeof raw !== 'object') return raw;
   const part = { ...(raw as Record<string, unknown>) };
   const pt = (v: unknown): unknown => {
+    // A named point written with numbers after it (["pancreas_c", 185]) is that point.
+    if (Array.isArray(v) && typeof v[0] === 'string') v = v[0];
     if (typeof v !== 'string') return v;
     const p = points.get(v);
     if (!p) unknown.add(v);

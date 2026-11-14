@@ -172,3 +172,24 @@ describe('what the AI wrote that the engine refused, 2026-11-14 (live trials)', 
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(60);
   });
 });
+
+describe('what gemini-3.6-flash wrote that the engine dropped, 2026-11-14', () => {
+  const card = '{"t":"title","text":"Stomach"}\n{"t":"card","kind":"drawing","box":[180,60,420,320]}\n{"t":"points","p":{"a":[250,100],"b":[330,200],"c":[260,280],"fundus_top":[300,90]}}\n';
+
+  it('reads a point name left unquoted in a list', () => {
+    const { issues, objects } = compile(card + '{"t":"part","id":"wall","text":"Wall","shapes":[{"band":[a,[310,65],b,c],"widths":[16,60,30]}]}');
+    expect(issues).toEqual([]);
+    expect(objects.some((o) => o.type === 'path')).toBe(true);
+  });
+
+  it('reads a named point written with numbers after it', () => {
+    const { issues } = compile(card + '{"t":"part","id":"pancreas","text":"Pancreas","shapes":[{"band":[[275,180],["b",185],[335,185]],"widths":[4,16,6],"fill":true}]}');
+    expect(issues).toEqual([]);
+  });
+
+  it('labels a region with no shapes of its own, pointing at its spot', () => {
+    const { issues, objects } = compile(card + '{"t":"part","id":"wall","text":"Wall","shapes":[{"outline":[a,b,c]}]}\n{"t":"part","id":"fundus","text":"Fundus","at":"fundus_top","shapes":[]}');
+    expect(issues).toEqual([]);
+    expect(objects.filter((o) => o.type === 'text').map((o) => (o as unknown as { text: string }).text)).toContain('Fundus');
+  });
+});

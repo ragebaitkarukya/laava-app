@@ -113,13 +113,15 @@ describe('live drawings', () => {
       const drawn = await draw(subject);
       const name = path.basename(subject).replace(/\.ndjson$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const attempt = drawn.result.attempts[drawn.result.attempts.length - 1];
+      // The model that really drew it: DRAW_MODEL overrides every route's, a replayed file had none.
+      const drewWith = FILES.length ? 'replayed file' : process.env.DRAW_MODEL ?? attempt?.model ?? '?';
       const labels = drawn.objects.filter((o) => o.type === 'text').length - 1;
       lines.push(
-        `${subject.padEnd(28)} ${drawn.result.drew ? 'drew' : 'NOTHING'} with ${attempt?.model ?? '?'}: first word ${Math.round(drawn.firstTextMs ?? -1)} ms, first stroke ${Math.round(drawn.result.timings.firstCommitMs ?? -1)} ms, done ${Math.round(drawn.result.timings.totalMs)} ms; ${drawn.objects.length} objects, ${labels} labels` +
+        `${subject.padEnd(28)} ${drawn.result.drew ? 'drew' : 'NOTHING'} with ${drewWith}: first word ${Math.round(drawn.firstTextMs ?? -1)} ms, first stroke ${Math.round(drawn.result.timings.firstCommitMs ?? -1)} ms, done ${Math.round(drawn.result.timings.totalMs)} ms; ${drawn.objects.length} objects, ${labels} labels` +
           (drawn.result.attempts.length > 1 ? `; tried first: ${drawn.result.attempts.slice(0, -1).map((a) => `${a.model} (${a.outcome})`).join(', ')}` : '') +
           (drawn.result.issues.length ? `; ${drawn.result.issues.length} lines dropped: ${drawn.result.issues[0].errors[0]?.slice(0, 80)}` : '')
       );
-      svgs.push([name, toSvg(`${subject} · ${attempt?.model}`, drawn.objects)]);
+      svgs.push([name, toSvg(`${subject} · ${drewWith}`, drawn.objects)]);
       mkdirSync(OUT, { recursive: true });
       writeFileSync(path.join(OUT, `${name}.txt`), drawn.written);
       expect(drawn.result.drew, 'something should have been drawn').toBe(true);

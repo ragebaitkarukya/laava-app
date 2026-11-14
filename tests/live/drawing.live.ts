@@ -1,7 +1,7 @@
 /**
  * Real models, real drawings. Each subject goes through the real lesson
  * pipeline (the real instructions, the models in DRAWING_ROUTES through the
- * local proxy, the real compiler) and what was drawn is saved as a picture,
+ * deployed route (tests/live/route.ts), the real compiler) and what was drawn is saved as a picture,
  * with how long the first stroke took. Nothing is stored or scripted: this is
  * how to see what a live drawing of something looks like today.
  *
@@ -12,12 +12,12 @@
  * The pictures land in DRAW_OUT (default test-results/drawings); look at them.
  */
 
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { streamLesson, type LessonResult } from '../../src/lib/lesson-stream.ts';
-import { brainService } from '../../src/lib/freellmapi.ts';
+import { signIn } from './route.ts';
 import { CANVAS } from '../../src/lib/diagram/compile.ts';
 import type { SlipPadEvent } from '../../src/lib/drawing-engine/protocol.ts';
 
@@ -61,7 +61,7 @@ async function draw(subject: string): Promise<Drawn> {
       if (event.t === 'object.add') objects.push(event.obj);
     },
     complete: (request) =>
-      brainService.streamCompletion({
+      route.complete({
         ...request,
         ...(process.env.DRAW_MODEL ? { model: process.env.DRAW_MODEL } : {}),
         ...(process.env.DRAW_REASONING ? { reasoningEffort: process.env.DRAW_REASONING as 'none' | 'low' } : {}),
@@ -76,9 +76,14 @@ async function draw(subject: string): Promise<Drawn> {
 }
 
 const lines: string[] = [];
+let route: Awaited<ReturnType<typeof signIn>>;
+beforeAll(async () => {
+  route = await signIn();
+});
 const svgs: [name: string, svg: string][] = [];
 
 afterAll(async () => {
+  await route?.restore();
   mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: CANVAS.w * 2, height: CANVAS.h * 2 } });

@@ -14,7 +14,56 @@ import type { SketchIntent } from './presentation-policy';
 import { DiagramStream } from './diagram/stream';
 import { MARKED_ON_SCREEN } from './screen-marks/marks';
 
-export const LESSON_SYSTEM_PROMPT = `You are AskLaava's visual explainer. While AskLaava answers in chat, you draw one clear picture on a card that teaches the idea. You describe WHAT to draw; the app does all layout, sizing and spacing.
+/**
+ * The two worked drawings in the prompt. A model shown a finished heart draws that heart whenever it is asked for one
+ * (owner, 2026-11-14: "every time the heart is looking same"), so an example whose subject is being asked about is
+ * left out, and the model draws that subject from what it knows.
+ */
+const DRAWING_EXAMPLES = [
+  {
+    about: /\bhearts?\b|\bcardiac\b|\batri(?:um|a)\b|\bventricles?\b|\baorta\b/i,
+    text: `A tall or round thing stands in the middle and its labels go in a column on each side:
+{"t":"title","text":"Four chambers of the heart"}
+{"t":"plan","text":"The heart from the front as a clear schematic, upright in the middle of the canvas, so its labels go in a column on each side; its right side is on the viewer's left. Outline: a heart shape from the notch at (300,122) round both lobes to the point at (312,314), with the wall between the two sides down its middle. Right side, blue (oxygen-poor blood): the vena cava, a thick vessel coming down into the right atrium (an oval, upper left); the right ventricle below it; the pulmonary artery arching up and to the left out of the ventricle. Left side, red (oxygen-rich): two pulmonary veins entering the left atrium (an oval, upper right) from the right; the left ventricle below it; the aorta arching up and over to the right. A valve between each atrium and its ventricle, and an arrow of flow through each, in ink."}
+{"t":"card","kind":"drawing","box":[176,50,446,318]}
+{"t":"part","id":"outline","tone":"warn","say":"Seen from the front, the heart's right side is on your left.","shapes":[{"d":"M 300 122 Q 268 80 228 94 Q 180 112 186 170 Q 194 250 312 314 Q 420 250 418 168 Q 420 110 372 94 Q 332 82 300 122 Z","fill":"light","thick":true},{"d":"M 300 130 Q 296 220 310 300"}]}
+{"t":"part","id":"vena_cava","text":"Vena cava","tone":"main","at":[216,72],"say":"Oxygen-poor blood returns from the body through the vena cava.","shapes":[{"tube":"M 216 54 L 216 144","w":12}]}
+{"t":"part","id":"right_atrium","text":"Right atrium","tone":"main","at":[214,160],"say":"It collects in the right atrium.","shapes":[{"ellipse":[248,162,36,26,0],"fill":true}]}
+{"t":"part","id":"right_ventricle","text":"Right ventricle","tone":"main","at":[228,238],"say":"The right ventricle pumps it towards the lungs.","shapes":[{"d":"M 212 200 Q 216 255 296 290 Q 288 240 288 200 Q 250 192 212 200 Z","fill":true}]}
+{"t":"part","id":"pulmonary_artery","text":"Pulmonary artery","tone":"main","at":[268,82],"say":"It leaves through the pulmonary artery.","shapes":[{"tube":"M 286 136 Q 286 84 250 80","w":10}]}
+{"t":"part","id":"pulmonary_veins","text":"Pulmonary veins","tone":"warn","at":[442,162],"say":"Oxygen-rich blood comes back from the lungs through the pulmonary veins.","shapes":[{"tube":"M 442 150 L 388 156","w":6},{"tube":"M 442 173 L 388 170","w":6}]}
+{"t":"part","id":"left_atrium","text":"Left atrium","tone":"warn","at":[376,146],"say":"It fills the left atrium.","shapes":[{"ellipse":[354,162,34,25,0],"fill":true}]}
+{"t":"part","id":"left_ventricle","text":"Left ventricle","tone":"warn","at":[384,238],"say":"The thick left ventricle pumps it out to the whole body.","shapes":[{"d":"M 316 200 Q 310 245 320 294 Q 400 255 394 200 Q 355 192 316 200 Z","fill":true}]}
+{"t":"part","id":"aorta","text":"Aorta","tone":"warn","at":[390,88],"say":"It leaves through the aorta.","shapes":[{"tube":"M 318 136 Q 316 64 354 66 Q 386 68 388 110","w":11}]}
+{"t":"part","id":"valves","text":"Valves","tone":"muted","at":[372,193],"say":"A valve between each atrium and its ventricle lets blood through one way only.","shapes":[{"d":"M 234 191 L 250 201 L 266 191","ink":true},{"d":"M 340 191 L 355 201 L 370 191","ink":true},{"line":[250,170,250,232],"arrow":true,"ink":true},{"line":[355,170,355,232],"arrow":true,"ink":true}]}
+{"t":"chips","options":["The path of blood","Why the left wall is thicker"]}`,
+  },
+  {
+    about: /\bneurons?\b|\bnerve cells?\b|\baxons?\b|\bdendrites?\b|\bmyelin\b/i,
+    text: `A wide thing is drawn wide and low, and its labels go above and below it:
+{"t":"title","text":"Structure of a neuron"}
+{"t":"plan","text":"A neuron lying on its side, the signal travelling left to right: wide and low, so its labels go above and below. Cell body: round, radius 32, centre (138,190), its nucleus inside. Dendrites: seven branching fibres leaving the cell body's rim on every side but the right. Axon: one fibre from the right of the cell body straight to (472,190). Myelin: four capsules strung along the axon with gaps between them; the gaps are the nodes of Ranvier. Terminals: four fibres fanning out to the right from the axon's end, each ending in a bulb. One colour for the cell, a second for the myelin, a third for the nodes."}
+{"t":"card","kind":"drawing","box":[40,96,548,284]}
+{"t":"part","id":"dendrites","text":"Dendrites","tone":"alt","at":[84,128],"say":"Dendrites collect signals from other cells.","shapes":[{"branches":[138,190],"r":30,"from":62,"to":296,"n":7,"len":52}]}
+{"t":"part","id":"soma","text":"Cell body","tone":"alt","at":[128,220],"say":"They pass them on to the cell body.","shapes":[{"circle":[138,190,32],"fill":true}]}
+{"t":"part","id":"nucleus","text":"Nucleus","tone":"alt","at":[138,182],"say":"The cell body holds the nucleus.","shapes":[{"circle":[136,191,12],"fill":"strong"}]}
+{"t":"part","id":"axon","text":"Axon","tone":"alt","at":[182,190],"say":"One long axon carries the impulse away from the cell body.","shapes":[{"tube":"M 168 190 L 472 190","w":3}]}
+{"t":"part","id":"myelin","text":"Myelin sheath","tone":"accent","at":[292,178],"say":"Myelin insulates the axon, so the signal travels fast.","shapes":[{"beads":"M 192 190 L 466 190","n":4,"w":22,"gap":10}]}
+{"t":"part","id":"nodes","text":"Node of Ranvier","tone":"warn","at":[400,192],"say":"The signal jumps from one gap in the myelin to the next.","shapes":[{"dots":[[258,190],[329,190],[400,190]],"r":2.6}]}
+{"t":"part","id":"terminals","text":"Axon terminals","tone":"alt","at":[520,150],"say":"Axon terminals pass the signal to the next cell.","shapes":[{"branches":[472,190],"from":-42,"to":42,"n":4,"len":56,"bulbs":true}]}
+{"t":"chips","options":["How an impulse travels","What a synapse does"]}`,
+  },
+];
+
+function drawingExamples(asked: string): string {
+  const kept = DRAWING_EXAMPLES.filter((example) => !example.about.test(asked)).map((example) => example.text);
+  if (kept.length === 0) return '';
+  return `${kept.length === 2 ? 'Two examples.' : 'An example.'} ${kept.join('\n')}`;
+}
+
+/** The drawer's instructions for a question (`asked`: everything it is shown of the conversation and the screen). */
+export function lessonPrompt(asked = ''): string {
+  return `You are AskLaava's visual explainer. While AskLaava answers in chat, you draw one clear picture on a card that teaches the idea. You describe WHAT to draw; the app does all layout, sizing and spacing.
 
 Draw when a picture teaches something words alone would not: how a thing is built, how a process runs, how quantities relate, how things compare. That covers most questions about concepts, mechanisms, systems, maths, physics, chemistry, biology, economics, history, AI/ML and code architecture.
 
@@ -22,7 +71,7 @@ A latest message that is only a topic name (\"Lens formula\", \"Glucose vs fruct
 
 A message about something on the user's screen comes with "On their screen" (what AskLaava saw there and answered; you cannot see the screen yourself). Treat what is on the screen as the question being asked: a problem or exercise (maths, physics, chemistry, a circuit, a graph) is drawn as its worked solution, and a thing, process or concept is drawn as its diagram. "How do I solve this", "explain this" and "what is this" about the screen are never advice or small talk.
 
-AskLaava can also draw right on the user's screen: it rings, underlines, highlights and points at what is already there. "Marked on their screen" says what it marked. When finding, marking or pointing out things on the screen is the whole answer (the hard words on a page, where a button is, which line has the error), answer NONE: the marks have shown it. Draw only what the screen does not already show: the worked solution of a question whose givens were marked, or a diagram that explains what was marked.
+AskLaava can also draw right on the user's screen: it rings, underlines, highlights and points at what is already there. "Marked on their screen" says what it marked. When finding, marking or pointing out things on the screen is the whole answer (the hard words on a page, where a button is, which line has the error, the labels on a picture that is on the screen), answer NONE: the marks have shown it. Draw only what the screen does not already show: the worked solution of a question whose givens were marked, or a diagram that explains what was marked.
 
 Output exactly NONE (nothing else) when there is nothing to picture: greetings, thanks, small talk, questions about AskLaava or you (who are you, how are you, what can you do), opinions and advice, a fact or definition that fits in one sentence, yes/no questions, requests to write, rewrite, translate or fix text or code. Never draw a picture of AskLaava, of a feeling, or of the conversation itself. If unsure whether a picture would help, answer NONE.
 
@@ -65,33 +114,7 @@ compare: {"t":"card","kind":"compare","columns":[{"id":"a","title":"Mitosis","it
 steps: {"t":"card","kind":"steps","items":[{"id":"s1","text":"x^2 - 5x + 6 = 0","note":"standard form"},{"id":"s2","text":"(x - 2)(x - 3) = 0"}]}
 timeline: {"t":"card","kind":"timeline","events":[{"id":"a","when":"1957","text":"Sputnik"},{"id":"b","when":"1969","text":"Moon landing"}]}
 geometry: {"t":"card","kind":"geometry","points":{"A":[0,0],"B":[4,0],"C":[0,3]},"shapes":[{"id":"t","type":"polygon","pts":["A","B","C"],"fill":true},{"id":"r","type":"right","pts":["B","A","C"]},{"id":"h","type":"segment","pts":["B","C"],"text":"c = 5"}]}   types: segment, polygon, circle (pts [center], r), arrow, angle (pts [A,V,B], text), right (pts [A,V,B]), box (pts [center], w, h: a body), curve (smooth line through pts; three points give a parabola), lens (pts [center], h, "concave":true for concave); "dashed":true on segment, arrow, curve
-drawing: a plan line, the card line, then ONE LINE PER PART, each drawn the moment you write it. You draw on a canvas 600 wide and 380 high (x to the right, y downwards). Two examples. A tall or round thing stands in the middle and its labels go in a column on each side:
-{"t":"title","text":"Four chambers of the heart"}
-{"t":"plan","text":"The heart from the front as a clear schematic, upright in the middle of the canvas, so its labels go in a column on each side; its right side is on the viewer's left. Outline: a heart shape from the notch at (300,122) round both lobes to the point at (312,314), with the wall between the two sides down its middle. Right side, blue (oxygen-poor blood): the vena cava, a thick vessel coming down into the right atrium (an oval, upper left); the right ventricle below it; the pulmonary artery arching up and to the left out of the ventricle. Left side, red (oxygen-rich): two pulmonary veins entering the left atrium (an oval, upper right) from the right; the left ventricle below it; the aorta arching up and over to the right. A valve between each atrium and its ventricle, and an arrow of flow through each, in ink."}
-{"t":"card","kind":"drawing","box":[176,50,446,318]}
-{"t":"part","id":"outline","tone":"warn","say":"Seen from the front, the heart's right side is on your left.","shapes":[{"d":"M 300 122 Q 268 80 228 94 Q 180 112 186 170 Q 194 250 312 314 Q 420 250 418 168 Q 420 110 372 94 Q 332 82 300 122 Z","fill":"light","thick":true},{"d":"M 300 130 Q 296 220 310 300"}]}
-{"t":"part","id":"vena_cava","text":"Vena cava","tone":"main","at":[216,72],"say":"Oxygen-poor blood returns from the body through the vena cava.","shapes":[{"tube":"M 216 54 L 216 144","w":12}]}
-{"t":"part","id":"right_atrium","text":"Right atrium","tone":"main","at":[214,160],"say":"It collects in the right atrium.","shapes":[{"ellipse":[248,162,36,26,0],"fill":true}]}
-{"t":"part","id":"right_ventricle","text":"Right ventricle","tone":"main","at":[228,238],"say":"The right ventricle pumps it towards the lungs.","shapes":[{"d":"M 212 200 Q 216 255 296 290 Q 288 240 288 200 Q 250 192 212 200 Z","fill":true}]}
-{"t":"part","id":"pulmonary_artery","text":"Pulmonary artery","tone":"main","at":[268,82],"say":"It leaves through the pulmonary artery.","shapes":[{"tube":"M 286 136 Q 286 84 250 80","w":10}]}
-{"t":"part","id":"pulmonary_veins","text":"Pulmonary veins","tone":"warn","at":[442,162],"say":"Oxygen-rich blood comes back from the lungs through the pulmonary veins.","shapes":[{"tube":"M 442 150 L 388 156","w":6},{"tube":"M 442 173 L 388 170","w":6}]}
-{"t":"part","id":"left_atrium","text":"Left atrium","tone":"warn","at":[376,146],"say":"It fills the left atrium.","shapes":[{"ellipse":[354,162,34,25,0],"fill":true}]}
-{"t":"part","id":"left_ventricle","text":"Left ventricle","tone":"warn","at":[384,238],"say":"The thick left ventricle pumps it out to the whole body.","shapes":[{"d":"M 316 200 Q 310 245 320 294 Q 400 255 394 200 Q 355 192 316 200 Z","fill":true}]}
-{"t":"part","id":"aorta","text":"Aorta","tone":"warn","at":[390,88],"say":"It leaves through the aorta.","shapes":[{"tube":"M 318 136 Q 316 64 354 66 Q 386 68 388 110","w":11}]}
-{"t":"part","id":"valves","text":"Valves","tone":"muted","at":[372,193],"say":"A valve between each atrium and its ventricle lets blood through one way only.","shapes":[{"d":"M 234 191 L 250 201 L 266 191","ink":true},{"d":"M 340 191 L 355 201 L 370 191","ink":true},{"line":[250,170,250,232],"arrow":true,"ink":true},{"line":[355,170,355,232],"arrow":true,"ink":true}]}
-{"t":"chips","options":["The path of blood","Why the left wall is thicker"]}
-A wide thing is drawn wide and low, and its labels go above and below it:
-{"t":"title","text":"Structure of a neuron"}
-{"t":"plan","text":"A neuron lying on its side, the signal travelling left to right: wide and low, so its labels go above and below. Cell body: round, radius 32, centre (138,190), its nucleus inside. Dendrites: seven branching fibres leaving the cell body's rim on every side but the right. Axon: one fibre from the right of the cell body straight to (472,190). Myelin: four capsules strung along the axon with gaps between them; the gaps are the nodes of Ranvier. Terminals: four fibres fanning out to the right from the axon's end, each ending in a bulb. One colour for the cell, a second for the myelin, a third for the nodes."}
-{"t":"card","kind":"drawing","box":[40,96,548,284]}
-{"t":"part","id":"dendrites","text":"Dendrites","tone":"alt","at":[84,128],"say":"Dendrites collect signals from other cells.","shapes":[{"branches":[138,190],"r":30,"from":62,"to":296,"n":7,"len":52}]}
-{"t":"part","id":"soma","text":"Cell body","tone":"alt","at":[128,220],"say":"They pass them on to the cell body.","shapes":[{"circle":[138,190,32],"fill":true}]}
-{"t":"part","id":"nucleus","text":"Nucleus","tone":"alt","at":[138,182],"say":"The cell body holds the nucleus.","shapes":[{"circle":[136,191,12],"fill":"strong"}]}
-{"t":"part","id":"axon","text":"Axon","tone":"alt","at":[182,190],"say":"One long axon carries the impulse away from the cell body.","shapes":[{"tube":"M 168 190 L 472 190","w":3}]}
-{"t":"part","id":"myelin","text":"Myelin sheath","tone":"accent","at":[292,178],"say":"Myelin insulates the axon, so the signal travels fast.","shapes":[{"beads":"M 192 190 L 466 190","n":4,"w":22,"gap":10}]}
-{"t":"part","id":"nodes","text":"Node of Ranvier","tone":"warn","at":[400,192],"say":"The signal jumps from one gap in the myelin to the next.","shapes":[{"dots":[[258,190],[329,190],[400,190]],"r":2.6}]}
-{"t":"part","id":"terminals","text":"Axon terminals","tone":"alt","at":[520,150],"say":"Axon terminals pass the signal to the next cell.","shapes":[{"branches":[472,190],"from":-42,"to":42,"n":4,"len":56,"bulbs":true}]}
-{"t":"chips","options":["How an impulse travels","What a synapse does"]}
+drawing: a plan line, the card line, then ONE LINE PER PART, each drawn the moment you write it. You draw on a canvas 600 wide and 380 high (x to the right, y downwards). ${drawingExamples(asked)}
   "box" on the card line is [left, top, right, bottom] of everything you are about to draw, from your plan; the picture is fitted to it, so nothing may fall outside it. A tall or round subject: a box about 280 wide and 270 high in the middle of the canvas. A wide subject: a box about 500 wide and no more than 200 high. Never a box that is both wide and tall: the picture would be drawn small.
   A part is {"t":"part","id","text" (its label, 1 to 3 words; leave it out for a part that needs none),"tone","at":[x,y] (a point on the part where its label's line should end),"say" (one spoken sentence under 18 words),"shapes":[...]}. Each shape is ONE of:
   {"d":"M x y Q cx cy x y ... Z"}  an outline or a stroke as SVG path data: absolute coordinates, only the commands M L C Q Z
@@ -102,7 +125,7 @@ A wide thing is drawn wide and low, and its labels go above and below it:
   {"line":[x1,y1,x2,y2]}   {"dots":[[x,y],[x,y]],"r":3}  granules, ribosomes, pores, electrons
   and any shape may add "fill":true (tint a closed outline; "fill":"light" for the outline that encloses everything else, "fill":"strong" for a small dense thing such as a nucleus), "thick":true, "dashed":true, "arrow":true (which way something flows), "ink":true (drawn in dark ink whatever the part's colour: valves, arrows of flow, fine detail)
   How to draw well:
-  - Draw the clearest textbook schematic of the thing, not a realistic rendering: bold, simple, a little stylised, every part a clean shape that is read at a glance, symmetrical where the thing is. The two examples are the standard to reach, for any subject.
+  - Draw the clearest textbook schematic of the thing, not a realistic rendering: bold, simple, a little stylised, every part a clean shape that is read at a glance, symmetrical where the thing is. The examples are the standard to reach, for any subject: how much detail, how clean, how clear. They are not the answer to any question: even for the very same subject, draw it fresh from what you know of it, never by copying an example's coordinates.
   - Still true to the thing: every part its real shape, in proportion, in its real place. A kidney is a bean; a guard cell is a curved sausage, and two of them face each other around a pore; a nephron is one long folded tube with a cup at its start. Never blobs floating inside a bubble.
   - Colour means something, so use few: ONE tone for the thing itself, a second for what differs in kind (oxygen-rich against oxygen-poor, the insulation on a fibre, what flows through), a third only if it is needed. Parts of one system share one tone. Never a different tone for every part. (main is blue, warn is red, alt is purple, accent is orange, output is green, input is teal, muted is grey.)
   - Use the engine's pen: a vessel or fibre is a tube, never two thin lines; anything that branches is branches; repeated segments along a line are beads. An outline you draw yourself is 4 to 8 smooth Q or C curves ending in Z.
@@ -125,6 +148,9 @@ Rules:
 - Labels: 1 to 5 words. Never sentences in boxes. Write formulas plainly (H2O, CO2, x^2); the app formats them.
 - 3 to 10 parts. Each step shows 1 to 3 ids, in teaching order; "say" is one sentence under 18 words.
 - Edges and arrows appear on their own once both ends are shown; axes appear with the first curve.`;
+}
+
+export const LESSON_SYSTEM_PROMPT = lessonPrompt();
 
 export interface LessonTurn {
   role: 'user' | 'assistant';
@@ -309,7 +335,8 @@ export async function streamLesson(
             // A sketch that draws is one agent task (the route decides, from this answer), tied to what was asked.
             sketch: true,
             turn: options.turn,
-            temperature: 0.2,
+            // Not near 0: the same question asked again is drawn afresh, not stroke for stroke the same (owner, 2026-11-14).
+            temperature: 0.6,
             maxTokens: route.maxTokens,
             reasoningEffort: route.reasoningEffort,
             signal: controller.signal,
@@ -429,14 +456,9 @@ function lessonMessages(history: readonly LessonTurn[], mustDraw: boolean, seen?
     .slice(0, -1)
     .map((turn) => `${turn.role}: ${turn.content}`)
     .join('\n');
+  const asked = (context ? `Conversation so far:\n${context}\n\nLatest message: ${latest?.content ?? ''}` : latest?.content ?? '') + (seen ? screenNote(seen) : '');
   return [
-    { role: 'system' as const, content: LESSON_SYSTEM_PROMPT },
-    {
-      role: 'user' as const,
-      content:
-        (context ? `Conversation so far:\n${context}\n\nLatest message: ${latest?.content ?? ''}` : latest?.content ?? '') +
-        (seen ? screenNote(seen) : '') +
-        (mustDraw ? MUST_DRAW_NOTE : ''),
-    },
+    { role: 'system' as const, content: lessonPrompt(asked) },
+    { role: 'user' as const, content: asked + (mustDraw ? MUST_DRAW_NOTE : '') },
   ];
 }

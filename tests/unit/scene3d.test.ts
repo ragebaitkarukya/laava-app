@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { SceneBuilder } from '../../src/lib/scene3d/build';
 import { parseSceneLine, SceneStream, type SceneLine } from '../../src/lib/scene3d/protocol';
 import { asksFor3D, hideOffer, NO_TO_OFFER, takeOffer, YES_TO_OFFER } from '../../src/lib/scene3d/offer';
 import { scene3dPrompt } from '../../src/lib/scene3d/prompt';
@@ -31,6 +33,113 @@ describe('the 3D parts language', () => {
     stream.push('tion","text":"Spins"}');
     stream.end();
     expect(got.map((l) => l.t)).toEqual(['scene', 'caption']);
+  });
+});
+
+describe('putting a model together (owner, 2026-11-14: "the bicycle frame didn\'t quite meet its wheels")', () => {
+  const build = (...lines: string[]) => {
+    const builder = new SceneBuilder();
+    for (const raw of lines) {
+      const { line, issue } = parseSceneLine(raw);
+      if (issue) throw new Error(`${issue.why}: ${raw}`);
+      builder.add(line!);
+    }
+    builder.root.updateMatrixWorld(true);
+    return builder;
+  };
+  const ends = (mesh: THREE.Object3D) => new THREE.Box3().setFromObject(mesh);
+
+  it('builds a two-point tube as a bar from one named point exactly to the other', () => {
+    const b = build('{"t":"points","p":{"bb":[0,0.3,0],"head":[0.5,0.8,0]}}', '{"t":"part","id":"down_tube","shape":"tube","points":["bb","head"],"r":0.02}');
+    const box = ends(b.objects.get('down_tube')!);
+    expect(box.min.x).toBeCloseTo(-0.014, 2);
+    expect(box.max.x).toBeCloseTo(0.514, 2);
+    expect(box.min.y).toBeCloseTo(0.286, 2);
+    expect(box.max.y).toBeCloseTo(0.814, 2);
+  });
+
+  it('puts a part in a group on the named point itself, not relative to the group', () => {
+    const b = build('{"t":"points","p":{"axle":[1,0.5,0]}}', '{"t":"group","id":"wheel","at":[1,0.5,0],"rot":[0,0,30]}', '{"t":"part","id":"hub","shape":"sphere","r":0.05,"at":"axle","group":"wheel"}');
+    expect(b.objects.get('hub')!.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(6))).toEqual([1, 0.5, 0]);
+  });
+
+  it('skips a line that names a point never given, and says which', () => {
+    const b = build('{"t":"part","id":"stem","shape":"tube","points":["base","neck"],"r":0.01}');
+    expect(b.objects.has('stem')).toBe(false);
+    expect(b.unknownPoints).toEqual(['base', 'neck']);
+  });
+
+  it('finds parts that touch nothing, and a bar with an end in mid-air', () => {
+    const b = build(
+      '{"t":"points","p":{"axle":[0,0.3,0],"seat":[0.3,0.8,0],"nowhere":[2,2,0]}}',
+      '{"t":"part","id":"wheel","shape":"torus","R":0.3,"r":0.02,"at":"axle"}',
+      '{"t":"part","id":"hub","shape":"cylinder","r":0.02,"h":0.1,"axis":"z","at":"axle"}',
+      '{"t":"part","id":"stay","shape":"tube","points":["axle","seat"],"r":0.01}',
+      '{"t":"part","id":"strut","shape":"tube","points":["seat","nowhere"],"r":0.01}',
+      '{"t":"part","id":"lamp","shape":"sphere","r":0.03,"at":[1,1,1]}'
+    );
+    expect(b.looseParts()).toEqual(['strut (second end)', 'lamp']);
+  });
+
+  it('names a ring on the ring, not in its hole (an asteroid belt\'s name landed on the Sun)', () => {
+    const b = build('{"t":"part","id":"sun","shape":"sphere","r":1,"at":[0,1,0]}', '{"t":"part","id":"belt","shape":"torus","R":6,"r":0.2,"axis":"y","at":[0,1,0],"label":"Asteroid belt"}');
+    const label = b.labels.find((l) => l.text === 'Asteroid belt')!;
+    const at = label.offset.clone().applyMatrix4(label.object.matrixWorld);
+    expect(at.distanceTo(new THREE.Vector3(0, 1, 0))).toBeCloseTo(6);
+  });
+
+  it('keeps a force arrow thin for the model, however long it is', () => {
+    const b = build('{"t":"scene","title":"Bike","size":[1.8,1.1,0.6]}', '{"t":"arrow","from":[-0.5,0.05,0],"to":[0.7,0.05,0],"label":"Forward"}');
+    const arrow = b.root.children[0];
+    const box = new THREE.Box3().setFromObject(arrow).getSize(new THREE.Vector3());
+    expect(box.x).toBeCloseTo(1.2, 2);
+    expect(Math.max(box.y, box.z)).toBeLessThan(0.05);
+  });
+
+  it('holds a label still on what spins or beats, and carries it on what orbits', () => {
+    const b = build(
+      '{"t":"group","id":"wheel","at":[0,0.3,0]}',
+      '{"t":"part","id":"tyre","shape":"torus","R":0.3,"r":0.02,"group":"wheel","label":"Wheel"}',
+      '{"t":"motion","target":"wheel","kind":"spin","axis":"z","speed":1}',
+      '{"t":"part","id":"heart","shape":"sphere","r":0.1,"at":[1,0.3,0]}',
+      '{"t":"motion","target":"heart","kind":"pulse","amount":0.1,"period":1}',
+      '{"t":"label","text":"Heart","on":"heart"}',
+      '{"t":"part","id":"moon","shape":"sphere","r":0.05,"at":[3,0.3,0],"label":"Moon"}',
+      '{"t":"motion","target":"moon","kind":"orbit","center":[2,0.3,0],"axis":"y","period":4}'
+    );
+    const where = () => b.labels.map((l) => l.offset.clone().applyMatrix4(l.object.matrixWorld));
+    const before = where();
+    b.tick(0.3);
+    b.root.updateMatrixWorld(true);
+    const after = where();
+    expect(after[0].distanceTo(before[0])).toBeCloseTo(0);
+    expect(after[1].distanceTo(before[1])).toBeCloseTo(0);
+    expect(after[2].distanceTo(before[2])).toBeGreaterThan(0.3);
+  });
+
+  it('takes a part written again as the new one', () => {
+    const b = build('{"t":"part","id":"a","shape":"sphere","r":0.1,"label":"Ball"}', '{"t":"part","id":"a","shape":"sphere","r":0.2,"label":"Ball"}');
+    expect(b.root.children).toHaveLength(1);
+    expect(b.labels).toHaveLength(1);
+  });
+
+  it('never loses a part to a surface it does not know, or a half-quoted key', () => {
+    expect(parseSceneLine('{"t":"part","id":"saddle","shape":"box","size":[0.2,0.04,0.1],"mat":"leather"}').line).toMatchObject({ mat: 'fabric' });
+    expect(parseSceneLine('{"t":"part","id":"x","shape":"box","size":[1,1,1],"mat":"unobtainium"}').line).toMatchObject({ mat: 'matte' });
+    expect(parseSceneLine('{"t":"part","id":"pilot","shape":"capsule","r":0.2,len":0.4,"axis":"y"}').line).toMatchObject({ len: 0.4 });
+  });
+
+  it('moves pistons apart in time: a phase, or a distance the other way', () => {
+    const b = build(
+      '{"t":"part","id":"p1","shape":"cylinder","r":0.04,"h":0.05,"at":[0,0,0]}',
+      '{"t":"part","id":"p2","shape":"cylinder","r":0.04,"h":0.05,"at":[0.1,0,0]}',
+      '{"t":"motion","target":"p1","kind":"slide","axis":"y","distance":0.04,"period":1}',
+      '{"t":"motion","target":"p2","kind":"slide","axis":"y","distance":0.04,"period":1,"phase":180}'
+    );
+    b.tick(0.25);
+    expect(b.objects.get('p1')!.position.y).toBeCloseTo(0.04);
+    expect(b.objects.get('p2')!.position.y).toBeCloseTo(-0.04);
+    expect(parseSceneLine('{"t":"motion","target":"p","kind":"slide","distance":-0.04}').issue).toBeNull();
   });
 });
 

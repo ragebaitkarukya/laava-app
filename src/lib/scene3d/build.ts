@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { MaterialName, Part, SceneLine } from './protocol';
+import type { MaterialName, Part, Place, SceneLine } from './protocol';
 
 const DEG = Math.PI / 180;
 
@@ -59,7 +59,10 @@ function alongAxis(geometry: THREE.BufferGeometry, axis: 'x' | 'y' | 'z' | undef
   return geometry;
 }
 
-export function geometryFor(part: Part): THREE.BufferGeometry {
+type XYZ = [number, number, number];
+
+/** A part's shape. A tube's points are given already found (named points looked up): `points`. */
+export function geometryFor(part: Part, points: XYZ[] = []): THREE.BufferGeometry {
   switch (part.shape) {
     case 'box':
       return part.round && part.round > 0
@@ -81,8 +84,17 @@ export function geometryFor(part: Part): THREE.BufferGeometry {
       return torus;
     }
     case 'tube': {
-      const curve = new THREE.CatmullRomCurve3(part.points.map((p) => new THREE.Vector3(...p)), part.closed ?? false, 'centripetal');
-      return new THREE.TubeGeometry(curve, Math.max(24, part.points.length * 12), part.r, 16, part.closed ?? false);
+      const ends = points.map((p) => new THREE.Vector3(...p));
+      if (ends.length === 2) {
+        // A straight bar from one point to the other (a frame tube, a strut, an axle), closed at both ends.
+        const length = Math.max(ends[0].distanceTo(ends[1]), 1e-4);
+        const bar = new THREE.CylinderGeometry(part.r, part.r, length, 32, 1);
+        bar.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), ends[1].clone().sub(ends[0]).normalize()));
+        const middle = ends[0].clone().add(ends[1]).multiplyScalar(0.5);
+        return bar.translate(middle.x, middle.y, middle.z);
+      }
+      const curve = new THREE.CatmullRomCurve3(ends, part.closed ?? false, 'centripetal');
+      return new THREE.TubeGeometry(curve, Math.max(24, ends.length * 12), part.r, 16, part.closed ?? false);
     }
     case 'lathe': {
       // [radius, position along the axis]: three turns a profile round y.
@@ -110,7 +122,7 @@ export function geometryFor(part: Part): THREE.BufferGeometry {
   }
 }
 
-function place(object: THREE.Object3D, at?: [number, number, number], rot?: [number, number, number], scale?: number | [number, number, number]) {
+function place(object: THREE.Object3D, at?: XYZ, rot?: XYZ, scale?: number | XYZ) {
   if (at) object.position.set(...at);
   if (rot) object.rotation.set(rot[0] * DEG, rot[1] * DEG, rot[2] * DEG);
   if (scale !== undefined) typeof scale === 'number' ? object.scale.setScalar(scale) : object.scale.set(...scale);
@@ -119,6 +131,8 @@ function place(object: THREE.Object3D, at?: [number, number, number], rot?: [num
 interface Motion {
   object: THREE.Object3D;
   line: Extract<SceneLine, { t: 'motion' }>;
+  /** What an orbit goes round, in the space of the object's parent. */
+  center: THREE.Vector3;
   position: THREE.Vector3;
   rotation: THREE.Euler;
   scale: THREE.Vector3;
@@ -139,7 +153,7 @@ export interface Label {
 }
 
 /** More labels than this crowd the model: the first ones written (the model is told to give at most ten) are kept. */
-const MAX_LABELS = 12;
+const MAX_LABELS = 10;
 
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 
@@ -155,8 +169,39 @@ export class SceneBuilder {
   done = false;
   /** Meshes added since the view last looked, for it to fade them in. */
   readonly fresh: THREE.Mesh[] = [];
+  /** Names of points asked for but never given: the lines that used them were skipped. */
+  readonly unknownPoints: string[] = [];
   private motions: Motion[] = [];
   private flows: Flow[] = [];
+  /** The model's named points (joints), in the scene's own space. */
+  private readonly points = new Map<string, THREE.Vector3>();
+  /** Each straight bar's two ends, in its parent's space (looseParts checks that both meet something). */
+  private readonly barEnds = new WeakMap<THREE.Object3D, THREE.Vector3[]>();
+  /** Each ring (torus): its box is a whole disc, so how near a point is to it is measured from the ring itself. */
+  private readonly rings = new WeakMap<THREE.Object3D, { R: number; r: number; axis: 'x' | 'y' | 'z' }>();
+
+  /**
+   * Where a place is, in the space of `parent`: as given, or a named point looked up (named points are in the
+   * scene's space, so a part in a group still lands on the very point). Undefined when none was given; null when
+   * the name is not known.
+   */
+  private where(place: Place | undefined, parent: THREE.Object3D): XYZ | undefined | null {
+    if (place === undefined || typeof place !== 'string') return place;
+    const point = this.points.get(place);
+    if (!point) {
+      if (!this.unknownPoints.includes(place)) this.unknownPoints.push(place);
+      return null;
+    }
+    this.root.updateWorldMatrix(false, false);
+    parent.updateWorldMatrix(true, false);
+    return parent.worldToLocal(this.root.localToWorld(point.clone())).toArray() as XYZ;
+  }
+
+  /** Every place in a list, or null if any is not known. */
+  private allWhere(places: readonly Place[], parent: THREE.Object3D): XYZ[] | null {
+    const found = places.map((p) => this.where(p, parent));
+    return found.every((p): p is XYZ => Array.isArray(p)) ? found : null;
+  }
 
   /** The group named `id`, made where it is first needed (at the origin) if it has not been given. */
   private parentOf(id: string | undefined): THREE.Object3D {
@@ -179,23 +224,36 @@ export class SceneBuilder {
         return;
       case 'plan':
         return;
+      case 'points':
+        for (const [name, at] of Object.entries(line.p)) this.points.set(name, new THREE.Vector3(...at));
+        return;
       case 'group': {
         const existing = this.objects.get(line.id);
         const group = existing ?? new THREE.Group();
         group.name = line.id;
-        place(group, line.at, line.rot, line.scale);
-        if (!existing) this.objects.set(line.id, group);
         const parent = this.parentOf(line.group === line.id ? undefined : line.group);
+        const at = this.where(line.at, parent);
+        if (at === null) return;
+        place(group, at, line.rot, line.scale);
+        if (!existing) this.objects.set(line.id, group);
         if (group.parent !== parent) parent.add(group);
         return;
       }
       case 'part': {
-        const mesh = new THREE.Mesh(geometryFor(line), materialFor(line.mat, line.color, line.opacity));
+        const parent = this.parentOf(line.group);
+        const at = this.where(line.at, parent);
+        const points = line.shape === 'tube' ? this.allWhere(line.points, parent) : [];
+        if (at === null || points === null) return;
+        const mesh = new THREE.Mesh(geometryFor(line, points), materialFor(line.mat, line.color, line.opacity));
         mesh.name = line.id;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        place(mesh, line.at, line.rot, line.scale);
-        this.parentOf(line.group).add(mesh);
+        place(mesh, at, line.rot, line.scale);
+        if (points.length === 2 && !at && !line.rot && line.scale === undefined) this.barEnds.set(mesh, points.map((p) => new THREE.Vector3(...p)));
+        if (line.shape === 'torus') this.rings.set(mesh, { R: line.R, r: line.r, axis: line.axis ?? 'z' });
+        // The same id again is the part written anew: the new one takes its place.
+        this.remove(line.id);
+        parent.add(mesh);
         this.objects.set(line.id, mesh);
         this.fresh.push(mesh);
         if (line.label) this.labelOn(mesh, line.label);
@@ -204,31 +262,45 @@ export class SceneBuilder {
       case 'label': {
         const target = line.on ? this.objects.get(line.on) : undefined;
         if (target) this.labelOn(target, line.text);
-        else if (line.at) {
+        else {
+          const at = this.where(line.at, this.root);
+          if (!at) return;
           const anchor = new THREE.Object3D();
-          anchor.position.set(...line.at);
+          anchor.position.set(...at);
           this.root.add(anchor);
           if (this.labels.length < MAX_LABELS) this.labels.push({ object: anchor, offset: new THREE.Vector3(), text: line.text });
         }
         return;
       }
       case 'arrow': {
-        const arrow = makeArrow(new THREE.Vector3(...line.from), new THREE.Vector3(...line.to), line.color ?? '#2563eb');
-        this.parentOf(line.group).add(arrow);
+        const parent = this.parentOf(line.group);
+        const ends = this.allWhere([line.from, line.to], parent);
+        if (!ends) return;
+        const [from, to] = ends.map((p) => new THREE.Vector3(...p));
+        const arrow = makeArrow(from, to, line.color ?? '#2563eb', (this.size ? Math.max(...this.size) : from.distanceTo(to) * 2.5) / 200);
+        parent.add(arrow);
         if (line.id) this.objects.set(line.id, arrow);
         arrow.traverse((o) => o instanceof THREE.Mesh && this.fresh.push(o));
         // The arrow is made along its own y: its label is at the tip.
-        if (line.label && this.labels.length < MAX_LABELS) this.labels.push({ object: arrow, offset: new THREE.Vector3(0, new THREE.Vector3(...line.from).distanceTo(new THREE.Vector3(...line.to)) * 1.02, 0), text: line.label });
+        if (line.label && this.labels.length < MAX_LABELS) this.labels.push({ object: arrow, offset: new THREE.Vector3(0, from.distanceTo(to) * 1.02, 0), text: line.label });
         return;
       }
       case 'motion': {
         const object = this.objects.get(line.target);
         if (!object) return;
-        this.motions.push({ object, line, position: object.position.clone(), rotation: object.rotation.clone(), scale: object.scale.clone() });
+        const center = this.where(line.center, object.parent ?? this.root);
+        if (center === null) return;
+        // A label on something that spins, swings, slides or beats stays where it is (on a wheel it went round with the
+        // wheel, and a piston's kept shoving its neighbours); only on something that travels (an orbit) it goes along.
+        if (line.kind !== 'orbit') this.holdLabels(object);
+        this.motions.push({ object, line, center: new THREE.Vector3(...(center ?? [0, 0, 0])), position: object.position.clone(), rotation: object.rotation.clone(), scale: object.scale.clone() });
         return;
       }
       case 'flow': {
-        const curve = new THREE.CatmullRomCurve3(line.path.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+        const parent = this.parentOf(line.group);
+        const path = this.allWhere(line.path, parent);
+        if (!path) return;
+        const curve = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
         const length = curve.getLength();
         const count = line.count ?? Math.min(40, Math.max(8, Math.round(length * 6)));
         // Streaks, not balls: small for the model's size, stretched along the way they go.
@@ -236,7 +308,7 @@ export class SceneBuilder {
         const dot = new THREE.SphereGeometry(Math.max(0.004, across / 260), 10, 6);
         const material = new THREE.MeshBasicMaterial({ color: line.color ?? '#60a5fa', transparent: true, opacity: 0.75, depthWrite: false });
         const mesh = new THREE.InstancedMesh(dot, material, count);
-        this.parentOf(line.group).add(mesh);
+        parent.add(mesh);
         this.flows.push({ curve, mesh, speed: line.speed ?? 1, length });
         return;
       }
@@ -253,14 +325,97 @@ export class SceneBuilder {
     }
   }
 
+  /** Labels on `object` or anything in it are moved onto fixed points where they are now. */
+  private holdLabels(object: THREE.Object3D) {
+    const inside = (o: THREE.Object3D | null): boolean => !!o && (o === object || inside(o.parent));
+    this.root.updateMatrixWorld(true);
+    for (const label of this.labels) {
+      if (!inside(label.object)) continue;
+      const anchor = new THREE.Object3D();
+      anchor.position.copy(this.root.worldToLocal(label.offset.clone().applyMatrix4(label.object.matrixWorld)));
+      this.root.add(anchor);
+      label.object = anchor;
+      label.offset = new THREE.Vector3();
+    }
+  }
+
+  /** Takes a part out (when it is written again), with its label and motions. */
+  private remove(id: string) {
+    const old = this.objects.get(id);
+    if (!(old instanceof THREE.Mesh)) return;
+    old.removeFromParent();
+    old.geometry.dispose();
+    (old.material as THREE.Material).dispose();
+    this.objects.delete(id);
+    const label = this.labels.findIndex((l) => l.object === old);
+    if (label >= 0) this.labels.splice(label, 1);
+    this.motions = this.motions.filter((m) => m.object !== old);
+    const fresh = this.fresh.indexOf(old);
+    if (fresh >= 0) this.fresh.splice(fresh, 1);
+  }
+
+  /**
+   * Parts that touch no other part: how a scene that is not put together shows (a frame tube that misses its wheel,
+   * a fork in mid-air). Things that orbit are free by nature and are not counted. Boxes are compared, grown by
+   * `margin` of the model's size, so a part that only nearly meets another still counts as meeting it.
+   */
+  looseParts(margin = 0.01): string[] {
+    const orbiting = new Set(this.motions.filter((m) => m.line.kind === 'orbit').map((m) => m.object));
+    const free = (o: THREE.Object3D | null): boolean => !!o && (orbiting.has(o) || free(o.parent));
+    this.root.updateMatrixWorld(true);
+    // Each part as its own box, turned with it (a tilted bar's box is the bar, not the space around it), and a few
+    // hundred points of its surface.
+    const parts = [...this.objects]
+      .filter((e): e is [string, THREE.Mesh] => e[1] instanceof THREE.Mesh && !free(e[1]))
+      .map(([id, mesh]) => {
+        mesh.geometry.computeBoundingBox();
+        const position = mesh.geometry.getAttribute('position');
+        const step = Math.max(1, Math.floor(position.count / 300));
+        const surface: THREE.Vector3[] = [];
+        for (let i = 0; i < position.count; i += step) surface.push(new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
+        return { id, mesh, box: mesh.geometry.boundingBox!, inverse: mesh.matrixWorld.clone().invert(), scale: mesh.matrixWorld.getMaxScaleOnAxis(), surface };
+      });
+    const size = parts.reduce((b, p) => b.union(new THREE.Box3().setFromObject(p.mesh)), new THREE.Box3()).getSize(new THREE.Vector3()).length();
+    const reach = size * margin;
+    const near = (point: THREE.Vector3, part: (typeof parts)[number]) => {
+      const local = point.clone().applyMatrix4(part.inverse);
+      const ring = this.rings.get(part.mesh);
+      if (!ring) return part.box.distanceToPoint(local) * part.scale <= reach;
+      // In the ring's own space: how far round from its axis, and how far along it.
+      const along = local[ring.axis];
+      const round = Math.hypot(...(['x', 'y', 'z'] as const).filter((k) => k !== ring.axis).map((k) => local[k]));
+      return (Math.hypot(round - ring.R, along) - ring.r) * part.scale <= reach;
+    };
+    const touch = (a: (typeof parts)[number], b: (typeof parts)[number]) => a.surface.some((p) => near(p, b)) || b.surface.some((p) => near(p, a));
+    const loose: string[] = [];
+    for (const a of parts) {
+      if (!parts.some((b) => b !== a && touch(a, b))) loose.push(a.id);
+      else
+        // A bar must meet something at each end, not only somewhere along it.
+        for (const [n, end] of (this.barEnds.get(a.mesh) ?? []).entries()) {
+          const world = end.clone().applyMatrix4(a.mesh.parent!.matrixWorld);
+          if (!parts.some((b) => b !== a && near(world, b))) loose.push(`${a.id} (${n ? 'second' : 'first'} end)`);
+        }
+    }
+    return loose;
+  }
+
   /** A label hanging just above an object's top, in the object's own space, so it moves with it. */
   private labelOn(object: THREE.Object3D, text: string) {
     if (this.labels.length >= MAX_LABELS) return;
-    const box = new THREE.Box3().setFromObject(object);
-    const top = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2);
-    object.updateWorldMatrix(true, false);
-    const local = object.worldToLocal(top.clone());
-    this.labels.push({ object, offset: local, text });
+    // A ring is named on the ring itself (at the top of a standing one, the front of a lying one), not in its hole,
+    // where an asteroid belt's name landed on the Sun.
+    const ring = this.rings.get(object);
+    let offset: THREE.Vector3;
+    if (ring) offset = new THREE.Vector3(...({ x: [0, ring.R, 0], y: [0, 0, ring.R], z: [0, ring.R, 0] }[ring.axis] as XYZ));
+    else {
+      const box = new THREE.Box3().setFromObject(object);
+      object.updateWorldMatrix(true, false);
+      offset = object.worldToLocal(new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2));
+    }
+    this.labels.push({ object, offset, text });
+    // Named after its motion was given (a label line at the end): held still all the same.
+    for (const m of this.motions) if (m.line.kind !== 'orbit') this.holdLabels(m.object);
   }
 
   /** The motions and flows at `seconds` after the scene began. */
@@ -269,7 +424,9 @@ export class SceneBuilder {
       const { line, object } = m;
       const axis = AXES[line.axis ?? 'y'];
       const period = line.period ?? 2;
-      const wave = Math.sin((seconds / period) * Math.PI * 2);
+      // Where in its cycle it is: parts given different phases move apart (an engine's pistons, a walker's legs).
+      const cycle = (seconds / period) * Math.PI * 2 + (line.phase ?? 0) * DEG;
+      const wave = Math.sin(cycle);
       object.position.copy(m.position);
       object.rotation.copy(m.rotation);
       object.scale.copy(m.scale);
@@ -284,14 +441,13 @@ export class SceneBuilder {
           object.position.addScaledVector(axis, wave * (line.distance ?? 0.1));
           break;
         case 'pulse': {
-          const beat = Math.max(0, Math.sin((seconds / period) * Math.PI * 2)) ** 3;
+          const beat = Math.max(0, wave) ** 3;
           object.scale.multiplyScalar(1 + beat * (line.amount ?? 0.05));
           break;
         }
         case 'orbit': {
-          const center = new THREE.Vector3(...(line.center ?? [0, 0, 0]));
-          const offset = m.position.clone().sub(center).applyAxisAngle(axis, (seconds / period) * Math.PI * 2);
-          object.position.copy(center).add(offset);
+          const offset = m.position.clone().sub(m.center).applyAxisAngle(axis, (seconds / period) * Math.PI * 2);
+          object.position.copy(m.center).add(offset);
           break;
         }
       }
@@ -321,12 +477,13 @@ export class SceneBuilder {
 }
 
 /** An arrow from `from` to `to`: a shaft and a head, in one colour, slightly glowing so it reads as a force, not a part. */
-function makeArrow(from: THREE.Vector3, to: THREE.Vector3, color: string): THREE.Group {
+function makeArrow(from: THREE.Vector3, to: THREE.Vector3, color: string, thickest: number): THREE.Group {
   const group = new THREE.Group();
   const dir = to.clone().sub(from);
   const length = Math.max(dir.length(), 1e-4);
-  const head = Math.min(length * 0.28, length * 0.5);
-  const radius = Math.max(length * 0.025, 0.01);
+  // Thin for the model's size, however long: a long arrow on a bicycle was as thick as its frame (2026-11-14).
+  const radius = Math.min(length * 0.025, thickest);
+  const head = Math.min(length * 0.3, radius * 9);
   const material = new THREE.MeshStandardMaterial({ color, emissive: new THREE.Color(color), emissiveIntensity: 0.35, roughness: 0.4 });
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length - head, 16), material);
   shaft.position.y = (length - head) / 2;

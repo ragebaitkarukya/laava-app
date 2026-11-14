@@ -207,6 +207,10 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
 
     // Labels: paper chips set out from the model, each with a thin line back to its part.
     const chips = new Map<object, Chip>();
+    // A chip measured before the handwriting font arrived is narrower than it is drawn: measure again once it has.
+    const remeasure = () => chips.forEach((chip) => (chip.w = 0));
+    document.fonts?.addEventListener('loadingdone', remeasure);
+    void document.fonts?.ready.then(remeasure);
     const leaders = new Map<object, SVGLineElement>();
     const dots = new Map<object, SVGCircleElement>();
     const svgNS = 'http://www.w3.org/2000/svg';
@@ -255,7 +259,8 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
         const vis = anchor.z < 1 && Math.abs(anchor.x) < 1.15 && Math.abs(anchor.y) < 1.15 && label.object.visible;
         wanted.push({ label, chip, ax, ay, x: ax + ux * (CALLOUT + chip.w / 2), y: ay + uy * (CALLOUT + chip.h / 2), vis });
       }
-      // No label on another: each, top to bottom, moves off any it would cover, up or down, whichever is nearer.
+      // No label on another: each, top to bottom, slides down past any it would cover (one way only: pushed both
+      // ways it bounced between two neighbours and stayed on one, 2026-11-14); if that runs off the card, it slides up.
       wanted.sort((a, b) => a.y - b.y);
       const placed: { x: number; y: number; w: number; h: number }[] = [];
       const pad = 4;
@@ -263,12 +268,18 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
         if (!want.vis) continue;
         const { w: cw, h: ch } = want.chip;
         want.x = Math.min(w - cw / 2 - 6, Math.max(cw / 2 + 6, want.x));
-        for (let tries = 0; tries < 12; tries++) {
-          const hit = placed.find((p) => Math.abs(p.x - want.x) < (p.w + cw) / 2 + pad && Math.abs(p.y - want.y) < (p.h + ch) / 2 + pad);
-          if (!hit) break;
-          want.y = hit.y + (want.y >= hit.y ? 1 : -1) * ((hit.h + ch) / 2 + pad);
-        }
-        want.y = Math.min(h - ch / 2 - 6, Math.max(ch / 2 + 6, want.y));
+        const slide = (from: number, way: 1 | -1) => {
+          let y = from;
+          for (let n = 0; n <= placed.length; n++) {
+            const hit = placed.find((p) => Math.abs(p.x - want.x) < (p.w + cw) / 2 + pad && Math.abs(p.y - y) < (p.h + ch) / 2 + pad);
+            if (!hit) break;
+            y = hit.y + way * ((hit.h + ch) / 2 + pad);
+          }
+          return y;
+        };
+        const start = Math.min(h - ch / 2 - 6, Math.max(ch / 2 + 6, want.y));
+        want.y = slide(start, 1);
+        if (want.y + ch / 2 > h - 6) want.y = Math.max(ch / 2 + 6, slide(start, -1));
         placed.push({ x: want.x, y: want.y, w: cw, h: ch });
       }
       for (const want of wanted) {
@@ -381,6 +392,7 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
       renderer,
       box,
       centre,
+      chips: () => [...chips.values()].map((c) => ({ text: c.el.textContent, w: c.w, h: c.h, x: Math.round(c.x), y: Math.round(c.y) })),
       /** The camera framed as it would be, turned `angle` radians round the model, and held there. */
       turnTo: (angle: number) => {
         userTook = true;
@@ -392,6 +404,7 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
 
     return () => {
       cancelAnimationFrame(frame);
+      document.fonts?.removeEventListener('loadingdone', remeasure);
       observer.disconnect();
       controls.dispose();
       builder.dispose();

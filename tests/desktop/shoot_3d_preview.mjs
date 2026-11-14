@@ -29,12 +29,27 @@ for (const job of jobs) {
     const s = window.__scene3d;
     return { parts: s.builder.objects.size, labels: s.builder.labels.length, captions: s.builder.captions.length, quality: { ratio: s.renderer.getPixelRatio(), shadows: s.renderer.shadowMap.enabled } };
   });
+  const covered = [];
   for (const [i, turn] of [0, 2.1, 4.2].entries()) {
     await page.evaluate((a) => window.__scene3d.turnTo(a), turn);
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(2000);
     await card.screenshot({ path: `measurements/3d/${job.name}-${i}.png` });
+    // Labels lying on one another, as the picture shows them.
+    covered.push(
+      await page.evaluate(() => {
+        const chips = [...document.querySelectorAll('.laava-3d-label')].filter((c) => getComputedStyle(c).opacity !== '0').map((c) => ({ text: c.textContent, r: c.getBoundingClientRect() }));
+        const out = [];
+        for (let a = 0; a < chips.length; a++)
+          for (let b = a + 1; b < chips.length; b++) {
+            const [p, q] = [chips[a].r, chips[b].r];
+            if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) out.push(`${chips[a].text} / ${chips[b].text}`);
+          }
+        return out;
+      })
+    );
   }
-  console.log(job.name, JSON.stringify(stats));
+  console.log(job.name, JSON.stringify({ ...stats, labelsOnLabels: covered }));
+  if (process.env.SHOW_CHIPS) console.log(JSON.stringify(await page.evaluate(() => window.__scene3d.chips())));
 }
 if (problems.length) console.log('page errors:\n' + [...new Set(problems)].join('\n'));
 await browser.close();

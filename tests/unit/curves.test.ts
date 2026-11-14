@@ -86,7 +86,7 @@ describe('outlines through points, and named points', () => {
 /** Draws a drawing's lines through the real compiler; what was drawn, and every complaint. */
 function compile(text: string) {
   const issues: string[] = [];
-  const objects: { type: string }[] = [];
+  const objects: { type: string; d?: string }[] = [];
   const stream = new DiagramStream(
     (line) => {
       const event = JSON.parse(line) as { t: string; obj?: { type: string } };
@@ -153,5 +153,22 @@ describe('the new curves (owner, 2026-11-14: the intestine "is just a wave", the
     stream.end();
     expect(issues).toEqual([]);
     expect(Math.max(...sizes)).toBeLessThan(8192);
+  });
+});
+
+describe('what the AI wrote that the engine refused, 2026-11-14 (live trials)', () => {
+  it('takes an arc written like a circle: a point\'s name and its radius', () => {
+    const { issues, objects } = compile('{"t":"title","text":"Eye"}\n{"t":"card","kind":"drawing","box":[180,60,420,320]}\n{"t":"points","p":{"center":[300,190]}}\n{"t":"part","id":"retina","text":"Retina","shapes":[{"arc":["center",112],"from":-20,"to":200,"thick":true}]}');
+    expect(issues).toEqual([]);
+    expect(objects.some((o) => o.type === 'path')).toBe(true);
+  });
+
+  it('keeps a meander\'s tube narrower than its rows, so no run is cut away', async () => {
+    const { issues, objects } = compile('{"t":"title","text":"Gut"}\n{"t":"card","kind":"drawing","box":[200,180,400,320]}\n{"t":"part","id":"si","text":"Small intestine","shapes":[{"meander":[245,210,110,80],"rows":8,"w":10}]}');
+    expect(issues).toEqual([]);
+    const path = objects.find((o) => o.type === 'path') as { d: string };
+    const ys = (path.d.match(/-?\d+\.?\d*/g) ?? []).map(Number).filter((_, i) => i % 2 === 1);
+    // All eight runs are there: the tube reaches from the top row to the bottom one.
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(60);
   });
 });

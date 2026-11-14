@@ -217,7 +217,7 @@ describe('streamLesson model fallback', () => {
  */
 describe('a drawing that is cut off', () => {
   const part = (id: string) => `{"t":"part","id":"${id}","text":"${id}","shapes":[{"circle":[300,190,40]}]}`;
-  const START = `{"t":"title","text":"Thing"}\n{"t":"plan","text":"p"}\n{"t":"card","kind":"drawing"}\n${part('one')}\n{"t":"part","id":"two","text":"tw`;
+  const START = `{"t":"title","text":"Box"}\n{"t":"plan","text":"p"}\n{"t":"card","kind":"drawing"}\n${part('one')}\n{"t":"part","id":"two","text":"tw`;
   const REST = `${part('two')}\n${part('three')}\n{"t":"chips","options":["a","b"]}\n`;
   const labels = (events: SlipPadEvent[]) => events.flatMap((e) => (e.t === 'object.add' && e.obj.type === 'text' ? [e.obj.text] : []));
 
@@ -232,7 +232,7 @@ describe('a drawing that is cut off', () => {
     const { result, events, calls } = await run({ [FIRST]: script });
     expect(calls).toEqual([FIRST, FIRST]);
     expect(result.drew).toBe(true);
-    expect(labels(events)).toEqual(['Thing', 'one', 'two', 'three']);
+    expect(labels(events)).toEqual(['Box', 'one', 'two', 'three']);
     // The second request carries what was written (whole lines only) and says to go on without repeating.
     const [, second] = asked;
     expect(second.at(-2)).toMatchObject({ role: 'assistant' });
@@ -254,7 +254,7 @@ describe('a drawing that is cut off', () => {
     };
     const { events, calls } = await run({ [FIRST]: script });
     expect(calls).toEqual([FIRST, FIRST]);
-    expect(labels(events)).toEqual(['Thing', 'one', 'two', 'three']);
+    expect(labels(events)).toEqual(['Box', 'one', 'two', 'three']);
   });
 
   it('gives up after two tries and keeps what was drawn', async () => {

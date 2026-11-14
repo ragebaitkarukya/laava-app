@@ -46,6 +46,8 @@ export interface SceneResult {
   attempts: { model: string; outcome: 'built' | 'silent' | 'empty' | 'failed' | 'off-subject'; ms: number; error?: string }[];
 }
 
+const BUILD_NOTE = '\n\n(Build it in 3D.)';
+
 export function sceneMessages(history: readonly SceneTurn[], seen?: string) {
   const recent = history.slice(-CONTEXT_TURNS);
   const latest = recent[recent.length - 1]?.content ?? '';
@@ -56,7 +58,7 @@ export function sceneMessages(history: readonly SceneTurn[], seen?: string) {
   const asked = (context ? `Conversation so far:\n${context}\n\nLatest message: ${latest}` : latest) + (seen ? screenNote(seen) : '');
   return [
     { role: 'system' as const, content: scene3dPrompt(asked) },
-    { role: 'user' as const, content: `${asked}\n\n(Build it in 3D.)` },
+    { role: 'user' as const, content: asked + BUILD_NOTE },
   ];
 }
 
@@ -66,8 +68,9 @@ export async function streamScene(
 ): Promise<SceneResult> {
   const complete: Complete = options.complete ?? ((request) => brainService.streamCompletion(request));
   let messages = sceneMessages(history, options.seen);
-  // What the model must be of (on-subject.ts): a scene titled otherwise is stopped and asked for again once.
-  const asked = messages[1].content;
+  // What the model must be of (on-subject.ts), in the user's words only: a scene titled otherwise is stopped and asked
+  // for again once.
+  const asked = messages[1].content.replace(BUILD_NOTE, '');
   let corrected = false;
   const result: SceneResult = { built: false, model: null, issues: [], attempts: [] };
 

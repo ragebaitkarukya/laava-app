@@ -153,6 +153,10 @@ drawing: a plan line, the card line, a points line, then ONE LINE PER PART, each
   - Outside in: the outer body, wall or cross-section is the first part, an outline through its edge. Everything inside it lies wholly inside it: every point of an inner part within that outline. Layers (a cell wall around its membrane; the sclera around the choroid around the retina) are outlines inside one another, each a little smaller, never crossing.
   - Joined means touching: a tube starts and ends at named points, and a tube that enters an organ ends at a point on that organ's edge; parts that meet share a point. Nothing that is attached in the real thing floats apart in the drawing.
   - Pairs match: draw one of a pair and add "mirror" with the x of the middle line.
+  - A region of an organ (the fundus or the body of the stomach, the apex of the heart, the cortex of a kidney) is not a shape of its own: it is labelled on the organ's outline, with "at" on that stretch of it. Only what really is a separate thing gets its own shape.
+  - Separate organs do not overlap unless one really lies in front of the other: leave a small gap between them.
+  - What lies along a path is drawn in the order of that path: the cornea, the pupil, then the lens behind the iris, then the retina, along the path of light; the mouth, the oesophagus, the stomach, the small then the large intestine, along the path of food.
+  - An organ's outline has 8 to 16 points, with corners only where the real organ has them: never a box with rounded corners for a liver, a lung or a kidney.
   - Colour means something, so use few: ONE tone for the thing itself, a second for what differs in kind (oxygen-rich against oxygen-poor, the insulation on a fibre, what flows through), a third only if it is needed. Parts of one system share one tone. Never a different tone for every part. (main is blue, warn is red, alt is purple, accent is orange, output is green, input is teal, muted is grey.)
   - Use the engine's pen: a vessel or fibre is a tube, never two thin lines; anything that branches is branches; repeated segments along a line are beads; a curved organ that swells and narrows is a band along its centre line; folds and coils are waves or "wavy"; anything set round a centre is "around"; anything round and regular (a gear, a spiral, a cardioid, a spring) is its curve or its formula; any other shape is an outline through points, never hand-made curve controls.
   - Write the plan line first: the view (from the front, from the side, a cross-section), whether it is wide or tall, then every part: its real shape, its size against the whole, where it sits (coordinates), what it joins, and which tone means what. Then the points line, then draw exactly that plan.
@@ -308,7 +312,7 @@ export async function streamLesson(
   const mustDraw = options.intent === 'must-draw';
   let messages = lessonMessages(history, mustDraw, options.seen);
   // What the drawing must be about: everything the drawer is shown of the conversation and the screen.
-  const asked = messages[messages.length - 1].content;
+  const asked = messages[messages.length - 1].content.replace(MUST_DRAW_NOTE, '');
   // A drawing of the wrong subject is stopped and asked for again once, the model told what was asked.
   let corrected = false;
 

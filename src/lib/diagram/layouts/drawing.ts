@@ -35,6 +35,8 @@ import { arc, band, helix, inset, meander, param, polar, simplify, simplifyClose
 const num = z.number().finite();
 /** A point the model gave: [x, y], or [x, y, 0] for a corner where an outline turns sharply (a heart's apex, a leaf's tip). */
 const point = z.union([z.tuple([num, num]), z.tuple([num, num, num])]);
+/** A shape's centre. */
+const centre = z.tuple([num, num]);
 /** One thing the model drew. One of outline / curve / wave / band / spiral / arc / star / squircle / polar / param / d / tube / circle / ellipse / line / dots / branches / beads says what it is. */
 const DrawnShape = z.object({
   /** A closed shape through points round its edge, joined smoothly by the engine: organs, cells, leaves, petals, bones. */
@@ -54,10 +56,11 @@ const DrawnShape = z.object({
   band: z.array(point).min(2).max(48).optional(),
   widths: z.array(num).min(1).max(24).optional(),
   /** Centres of a spiral, an arc, a star (or gear) and a squircle. */
-  spiral: z.tuple([num, num]).optional(),
-  arc: z.tuple([num, num]).optional(),
-  star: z.tuple([num, num]).optional(),
-  squircle: z.tuple([num, num]).optional(),
+  spiral: centre.optional(),
+  /** An arc's centre, and its radius as a third number or as "r" (written like a circle: [cx, cy, r]). */
+  arc: z.union([centre, z.tuple([num, num, num])]).optional(),
+  star: centre.optional(),
+  squircle: centre.optional(),
   /** spiral: [start, end] radius; star: [outer, inner] radius. */
   radii: z.tuple([num, num]).optional(),
   turns: num.optional(),
@@ -67,7 +70,7 @@ const DrawnShape = z.object({
   /** r = f(t) round "c", or [x = f(t), y = g(t)] from "c"; t runs over "t" (radians, default a whole turn); y up as in maths. */
   polar: z.string().max(200).optional(),
   param: z.tuple([z.string().max(200), z.string().max(200)]).optional(),
-  c: z.tuple([num, num]).optional(),
+  c: centre.optional(),
   t: z.tuple([num, num]).optional(),
   /** [amplitude, count]: a wave on the edge of an outline or any curve above (cristae, a brain's folds, a frill). */
   wavy: z.tuple([num, num]).optional(),
@@ -83,7 +86,7 @@ const DrawnShape = z.object({
   strands: num.optional(),
   rungs: num.optional(),
   /** Gielis' superformula round a centre, "size" across: "m" lobes, "n" [n1, n2, n3] how round or pinched. */
-  superformula: z.tuple([num, num]).optional(),
+  superformula: centre.optional(),
   n3: z.tuple([num, num, num]).optional(),
   /** Layers: the closed shape again this far inside it, for each distance (an eye's sclera, choroid and retina). */
   inset: z.array(num).min(1).max(6).optional(),
@@ -384,11 +387,18 @@ const smoothLine = (points: readonly (readonly number[])[]) => flatten(through(p
 function curveOf(drawn: DrawnShape): { pts: Pt[]; closed: boolean } | null {
   const turns = (pts: Pt[] | null) => pts && { pts, closed: Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1 };
   if (drawn.wave) return { pts: wave(smoothLine(drawn.wave), clamp(drawn.amp ?? 6, 0, 120), clamp(drawn.n ?? 6, 0.5, 80), formOf(drawn), clamp(drawn.decay ?? 1, 0, 5), drawn.phase ?? 0), closed: false };
-  if (drawn.meander) return { pts: band(meander(drawn.meander, drawn.rows ?? 5), [clamp(drawn.w ?? 12, 2, 80)]), closed: true };
+  if (drawn.meander) {
+    // A tube no wider than three quarters of the gap between its runs: wider, neighbouring runs met and the walls'
+    // folds were cut out with whole stretches of tube (a small intestine came out as two combs, 2026-11-14).
+    const rows = Math.round(clamp(drawn.rows ?? 5, 2, 16));
+    const gap = Math.abs(drawn.meander[3]) / rows;
+    return { pts: band(meander(drawn.meander, rows), [clamp(drawn.w ?? 12, 2, gap * 0.75)]), closed: true };
+  }
   if (drawn.superformula) return { pts: superformula(drawn.superformula, clamp((typeof drawn.size === 'number' ? drawn.size : drawn.size?.[0]) ?? drawn.r ?? 80, 4, 600), drawn.n ?? 5, drawn.n3 ?? [1, 1, 1], drawn.from ?? 90), closed: true };
   if (drawn.band) return { pts: band(smoothLine(drawn.band), (drawn.widths ?? [20]).map((w) => clamp(w, 0, 400))), closed: true };
   if (drawn.spiral && drawn.radii) return { pts: spiral(drawn.spiral, drawn.radii[0], drawn.radii[1], drawn.turns ?? 3, drawn.from ?? 0), closed: false };
-  if (drawn.arc && drawn.r) return { pts: arc(drawn.arc, drawn.r, drawn.from ?? 0, drawn.to ?? 180), closed: false };
+  const arcR = drawn.arc?.[2] ?? drawn.r;
+  if (drawn.arc && arcR) return { pts: arc([drawn.arc[0], drawn.arc[1]], arcR, drawn.from ?? 0, drawn.to ?? 180), closed: false };
   if (drawn.star && drawn.radii) {
     const pts = star(drawn.star, drawn.n ?? 5, drawn.radii[0], drawn.radii[1], drawn.from ?? 90);
     // Pointed by default; "sharp":false rounds it (a flower's ring of petals, a cog drawn softly).
@@ -663,7 +673,15 @@ export function withPoints(raw: unknown, points: ReadonlyMap<string, Pt>, unknow
         if (!shape || typeof shape !== 'object') return shape;
         const out = { ...(shape as Record<string, unknown>) };
         for (const key of ['outline', 'curve', 'dots', 'tube', 'beads', 'wave', 'band', 'helix'] as const) if (Array.isArray(out[key])) out[key] = list(out[key]);
-        for (const key of ['branches', 'spiral', 'arc', 'star', 'squircle', 'superformula', 'c'] as const) if (typeof out[key] === 'string') out[key] = pt(out[key]);
+        // A centre may be a point's name, alone or leading the shape's numbers (["lens", 30], like a circle).
+        for (const key of ['branches', 'spiral', 'arc', 'star', 'squircle', 'superformula', 'c'] as const) {
+          const v = out[key];
+          if (typeof v === 'string') out[key] = pt(v);
+          else if (Array.isArray(v) && typeof v[0] === 'string') {
+            const c = pt(v[0]);
+            out[key] = Array.isArray(c) ? [c[0], c[1], ...v.slice(1)] : undefined;
+          }
+        }
         if (Array.isArray(out.around) && typeof out.around[1] === 'string') {
           const c = pt(out.around[1]);
           out.around = Array.isArray(c) ? [out.around[0], c[0], c[1]] : undefined;

@@ -15,12 +15,14 @@ const STOP = new Set(
     'each explain explained from give have here how image into its just like look made make many model more most much must need next only other over part parts picture ' +
     'please same see shape shapes should show showing sketch some such than that the their them then there these they thing things this those through very want was ' +
     'what when where which while will with work works would your diagram labelled labeled label labels structure inside view simple basic full detailed real render ' +
-    'three dimensional human'
+    'three dimensional human build user explicitly answer none ' +
+    // Short words that say nothing of a subject; any other word of three letters does (eye, ear, DNA, gut, rib).
+    'the and for are was not how why its you can did has had but all any one two our out who may use get got let see now new way her his him she'
   ).split(' ')
 );
 
 /**
- * The words of a text that say what it is about: words of four letters or more, each cut to its first five, and codes
+ * The words of a text that say what it is about: words of three letters or more, each cut to its first five, and codes
  * with a digit in them kept whole (F-16, V8, CO2, A380).
  */
 export function subjectWords(text: string): Set<string> {
@@ -28,7 +30,7 @@ export function subjectWords(text: string): Set<string> {
   const words = new Set<string>();
   for (const token of tokens) {
     if (/\d/.test(token) && /[a-z]/.test(token)) words.add(token);
-    for (const w of token.split('-')) if (/^[a-z]{4,}$/.test(w) && !STOP.has(w)) words.add(w.slice(0, 5));
+    for (const w of token.split('-')) if (/^[a-z]{3,}$/.test(w) && !STOP.has(w)) words.add(w.slice(0, 5));
   }
   return words;
 }

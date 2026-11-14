@@ -105,7 +105,8 @@ export function geometryFor(part: Part, points: XYZ[] = [], to?: XYZ): THREE.Buf
     case 'spiral':
       return tubeAlong(pathThrough(spiral(part.axis ?? 'y', part.R[0], part.R[1], part.turns, part.rise ?? 0)), part.r);
     case 'meander':
-      return tubeAlong(pathThrough(meander(part.size[0], part.size[1], part.rows, part.plane)), part.r);
+      // Its tube no thicker than its runs allow, so neighbouring runs never pass through each other.
+      return tubeAlong(pathThrough(meander(part.size[0], part.size[1], part.rows, part.plane)), Math.min(part.r, (part.size[1] / Math.round(part.rows)) * 0.38));
     case 'curve': {
       const path = formula(part.x, part.y, part.z, part.range?.[0], part.range?.[1]);
       return path ? tubeAlong(pathThrough(path), part.r) : null;

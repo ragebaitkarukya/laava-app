@@ -12,6 +12,7 @@ describe('a picture is of what was asked (owner, 2026-11-14: "I asked it to draw
     ['F-16 in flight', 'a fighter jet, the F-16'],
     ['Anything', 'draw it'], // nothing to compare with: not checked
     ['Human heart', 'दिल का चित्र बनाओ'], // another script: not checked
+    ['Anatomy of the human eye', 'draw the human eye'], // three letters are a subject too
   ])('"%s" is a picture of "%s"', (title, asked) => {
     expect(onSubject(title, asked)).toBe(true);
   });

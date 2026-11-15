@@ -158,12 +158,12 @@ export const AGENT_ROUTES: readonly ModelRoute[] = [
 /**
  * Research (lib/research): planning, notes from each page and the written answer. Only models that drawing and
  * 3D do not lean on (owner, 2026-11-16: the Gemini keys are scarce, and drawing and 3D come first). Gemini's free
- * allowance is counted per model, so Flash-Lite's is its own; gpt-oss runs on Groq; robotics-er is a Gemini model
- * drawing reaches only after three others.
+ * allowance is counted per model, so Flash-Lite's is its own; gpt-oss runs on Groq (9 keys since 2026-11-16, so it
+ * goes first); robotics-er is a Gemini model drawing reaches only after three others.
  */
 export const RESEARCH_ROUTES: readonly ModelRoute[] = [
-  { model: 'gemini-3.1-flash-lite', maxTokens: 1600 },
   { model: 'gpt-oss-120b', maxTokens: 1600 },
+  { model: 'gemini-3.1-flash-lite', maxTokens: 1600 },
   { model: 'gemini-robotics-er-2-preview', maxTokens: 1600, reasoningEffort: 'none' },
 ];
 

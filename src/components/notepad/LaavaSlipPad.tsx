@@ -66,6 +66,9 @@ export function defaultCardPosition(index: number, count: number, dock: { x: num
   return { x: 24 + index * 40, y: Math.max(16, y - index * 32) };
 }
 
+/** The stacking of SlipPads: each click puts the clicked one above every other. */
+let frontMost = 0;
+
 export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
   visible,
   dockPosition = { x: 800, y: 400 },
@@ -79,6 +82,10 @@ export const LaavaSlipPad: React.FC<LaavaSlipPadProps> = ({
   onClose,
 }) => {
   const lessonCard = useLesson(lesson).cards[cardIndex];
+  // The SlipPad clicked last is in front of the others (owner, 2026-11-16).
+  const [front, setFront] = useState(0);
+  /** A lesson's notes are written by the lesson, not drawn by a sketch: there is nothing to redraw. */
+  const notes = lessonCard?.scene.startsWith('notes-') ?? false;
   const events = lessonCard?.events;
   const [content, setContent] = useState<SlipPadContent | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -179,8 +186,10 @@ ${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
         top: `${drag.position.y}px`,
         width: `${padWidth}px`,
         height: `${padHeight}px`,
+        ...(front ? { zIndex: 50 + front } : {}),
       }}
       onClick={(e) => e.stopPropagation()}
+      onPointerDownCapture={() => setFront(++frontMost)}
     >
       {/* Paper card: title bar (drag handle) + drawing */}
       <div className="laava-surface relative flex h-full w-full flex-col overflow-hidden rounded-[var(--laava-radius-paper)] border border-[var(--laava-paper-border)] bg-[var(--laava-paper)] text-[var(--laava-ink)] shadow-[var(--laava-shadow-paper)]">
@@ -196,7 +205,7 @@ ${content.handwrittenNotes.map((n) => `- ${n}`).join('\n')}
           <span className="pointer-events-none absolute inset-x-24 truncate text-center text-[12px] text-[var(--laava-ink-muted)]">{displayTitle}</span>
 
           <div className="ml-auto flex items-center gap-0.5 text-[var(--laava-ink-muted)]">
-            {(events || content) && (
+            {(events || content) && !notes && (
               <button
                 type="button"
                 onClick={events ? () => lesson.retry() : handleRegenerate}

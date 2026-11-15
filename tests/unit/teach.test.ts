@@ -111,3 +111,12 @@ describe("the lesson's SlipPad", () => {
     expect(wrapNote('The light-dependent reactions happen in the thylakoid membranes of the chloroplast')).toEqual(['The light-dependent reactions happen in the thylakoid', 'membranes of the chloroplast']);
   });
 });
+
+it('removes the SlipPads for good when they are closed from the chat', () => {
+  const lesson = new LessonController();
+  const pad = lesson.notes('Osmosis', 'teach me');
+  pad.write('Water moves to higher solute', 2000);
+  pad.end();
+  lesson.clear();
+  expect(lesson.getSnapshot()).toMatchObject({ status: 'idle', cards: [], title: null });
+});

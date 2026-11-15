@@ -215,6 +215,13 @@ export class LessonController {
     };
   }
 
+  /** Removes the SlipPads for good (closed from the chat): stopped if running, and gone from the screen and the chat. */
+  clear(): void {
+    this.abort?.abort();
+    this.abort = null;
+    this.update({ status: 'idle', title: null, cards: [], error: null });
+  }
+
   /** Stops the running lesson; whatever was already drawn stays on the card. */
   cancel(): void {
     if (!this.abort) return;

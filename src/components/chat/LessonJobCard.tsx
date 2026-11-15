@@ -7,7 +7,7 @@
  */
 
 import React, { useState } from 'react';
-import { Check, AlertCircle, PenLine, Square, X, RotateCcw, PanelTopOpen } from 'lucide-react';
+import { Check, AlertCircle, PenLine, Square, X, RotateCcw, PanelTopOpen, Trash2 } from 'lucide-react';
 import type { LessonController } from '../../lib/lesson-controller';
 import { useLesson } from '../notepad/useLesson';
 import { actionButton } from './jobCardStyles';
@@ -18,7 +18,8 @@ import { actionButton } from './jobCardStyles';
 const VISIBLE = new Set(['sketching', 'drawing', 'done', 'failed', 'cancelled']);
 
 export const LessonJobCard: React.FC<{ lesson: LessonController; onShowCard: () => void }> = ({ lesson, onShowCard }) => {
-  const { id, status, title, question, error } = useLesson(lesson);
+  const { id, status, title, question, error, cards } = useLesson(lesson);
+  const notes = cards[0]?.scene.startsWith('notes-') ?? false;
   const [dismissedId, setDismissedId] = useState(0);
   if (!VISIBLE.has(status) || dismissedId === id) return null;
 
@@ -40,7 +41,7 @@ export const LessonJobCard: React.FC<{ lesson: LessonController; onShowCard: () 
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium">Sketch · {label}</p>
+          <p className="truncate text-[13px] font-medium">{notes ? 'Lesson notes' : 'Sketch'} · {label}</p>
           <p className={`mt-0.5 flex items-center gap-1.5 text-[12px] ${state.tone}`}>
             {state.icon}
             <span>{state.text}</span>
@@ -66,6 +67,12 @@ export const LessonJobCard: React.FC<{ lesson: LessonController; onShowCard: () 
         {(status === 'drawing' || status === 'done' || status === 'cancelled') && (
           <button type="button" className={actionButton} onClick={onShowCard}>
             <PanelTopOpen className="size-3.5" /> Show card
+          </button>
+        )}
+        {(status === 'done' || status === 'cancelled') && (
+          // Closed here, a SlipPad is gone for good (closing it on the screen only hides it: it opens again from here).
+          <button type="button" className={actionButton} onClick={() => lesson.clear()}>
+            <Trash2 className="size-3.5" /> Remove
           </button>
         )}
         {status === 'failed' && (

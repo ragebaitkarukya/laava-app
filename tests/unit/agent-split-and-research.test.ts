@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { AgentHub, splitTasks } from '../../src/lib/agents/agent-hub.ts';
 import type { AgentMessage, CompleteTurn, ModelTurn } from '../../src/lib/agents/agent-model.ts';
 import type { AgentTool } from '../../src/lib/agents/tools.ts';
-import { parseBraveResults, parseResults, readableText, realAddress, webTools } from '../../src/lib/agents/integrations/web.ts';
+import { bingAddress, parseBingResults, parseBraveResults, parseResults, readableText, realAddress, searchWeb, wakeEngines, webTools } from '../../src/lib/agents/integrations/web.ts';
 
 const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
@@ -105,6 +105,30 @@ describe('research on the web', () => {
     ]);
   });
 
+  it('reads the results on a Bing page, through its redirect links', () => {
+    const real = 'https://www.vedantu.com/contact-us';
+    const href = `https://www.bing.com/ck/a?!&&p=abc&u=a1${btoa(real).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')}&ntb=1`;
+    expect(bingAddress(href)).toBe(real);
+    expect(bingAddress('https://www.bing.com/images/search?q=x')).toBeNull();
+    const html = `<ol id="b_results"><li class="b_algo"><h2><a href="${href}">Contact Vedantu</a></h2><div class="b_caption"><p>Oct 26, 2026 · Reach us any time.</p></div></li><li class="b_ad"><h2><a href="https://ads.example">Ad</a></h2></li></ol>`;
+    expect(parseBingResults(html)).toEqual([{ title: 'Contact Vedantu', url: real, snippet: 'Oct 26, 2026 · Reach us any time.' }]);
+  });
+
+  it('leaves an engine that refused alone for a while, and asks the next one first', async () => {
+    wakeEngines();
+    const asked: string[] = [];
+    const bing = '<li class="b_algo"><h2><a href="https://example.org/a">A page</a></h2><p>About it.</p></li>';
+    const fetchPage = async (url: string) => {
+      asked.push(new URL(url).hostname);
+      if (url.includes('brave')) throw new Error('HTTP 429');
+      return bing;
+    };
+    expect(await searchWeb('page one', fetchPage)).toHaveLength(1);
+    expect(await searchWeb('page two', fetchPage)).toHaveLength(1);
+    expect(asked).toEqual(['search.brave.com', 'www.bing.com', 'www.bing.com']);
+    wakeEngines();
+  });
+
   it("keeps a page's words and leaves out its menus, scripts and footer", () => {
     const page = readableText(ARTICLE);
     expect(page.title).toBe('Evidence | Climate Change: Vital Signs of the Planet');
@@ -118,7 +142,8 @@ describe('research on the web', () => {
     const fetched: string[] = [];
     const fetchPage = async (url: string) => {
       fetched.push(url);
-      if (url.startsWith('https://search.brave.com/')) return '<html><body>a bot check</body></html>'; // nothing: DuckDuckGo is asked next
+      if (url.startsWith('https://search.brave.com/')) return '<html><body>a bot check</body></html>'; // nothing: Bing is asked next
+      if (url.startsWith('https://www.bing.com/')) throw new Error('HTTP 429'); // refused: DuckDuckGo is asked next
       if (url.startsWith('https://html.duckduckgo.com/')) return SEARCH_PAGE;
       if (pages[url]) return pages[url];
       throw new Error('HTTP 404');
@@ -130,6 +155,7 @@ describe('research on the web', () => {
         says('Global warming in brief\n- Earth is about 1.1 °C warmer than in the late 1800s.\n- CO2 is at its highest in 800,000 years.'),
       ][done === 0 ? 0 : done === 1 ? 1 : 2]
     );
+    wakeEngines();
     const hub = new AgentHub(complete, webTools(fetchPage));
     hub.start('search and give me a report on global warming');
     await settle();
@@ -140,7 +166,8 @@ describe('research on the web', () => {
       { title: 'Evidence | Climate Change: Vital Signs of the Planet', url: 'https://climate.nasa.gov/evidence/' },
       { title: 'AR6 | Climate Change: Vital Signs of the Planet', url: 'https://www.ipcc.ch/report/ar6/' },
     ]);
-    expect(fetched.slice(0, 2)).toEqual(['https://search.brave.com/search?q=global%20warming%20evidence', 'https://html.duckduckgo.com/html/?q=global%20warming%20evidence']);
+    expect(fetched.slice(0, 3)).toEqual(['https://search.brave.com/search?q=global%20warming%20evidence', 'https://www.bing.com/search?q=global%20warming%20evidence&setlang=en', 'https://html.duckduckgo.com/html/?q=global%20warming%20evidence']);
+    wakeEngines();
     expect(job.steps.map((s) => s.label)).toEqual(['Found 2 results for “global warming evidence”', 'Read climate.nasa.gov', 'Read ipcc.ch']);
   });
 

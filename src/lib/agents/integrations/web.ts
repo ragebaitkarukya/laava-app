@@ -14,7 +14,7 @@
 import { callShell } from '../../desktop-shell';
 import { brainService } from '../../freellmapi';
 import { RESEARCH_ROUTES } from '../../model-routes';
-import { research, type ResearchDeps } from '../../research/research';
+import { relevance, research, type ResearchDeps } from '../../research/research';
 import { requireString, type AgentTool, type Integration, type Source } from '../tools';
 
 const APP = 'Web';
@@ -80,12 +80,99 @@ const host = (url: string) => {
 export type FetchPage = (url: string, signal?: AbortSignal) => Promise<string>;
 const shellFetchPage: FetchPage = (url) => callShell<string>('web_get', { url });
 
-/** One search: Brave Search's page, or DuckDuckGo's plain page when Brave gives nothing. */
+/** The address a Bing result link stands for: its links go through a redirect that carries the real address in `u`, base64. */
+export function bingAddress(href: string): string | null {
+  try {
+    const url = new URL(href, 'https://www.bing.com');
+    const u = url.searchParams.get('u');
+    const real = new URL(u?.startsWith('a1') ? atob(u.slice(2).replace(/-/g, '+').replace(/_/g, '/')) : url.href);
+    if (!/^https?:$/.test(real.protocol) || /(^|\.)bing\.com$|(^|\.)microsoft\.com$/.test(real.hostname)) return null;
+    return real.href;
+  } catch {
+    return null;
+  }
+}
+
+/** The web results on a Bing page: title, address and the snippet under it. */
+export function parseBingResults(html: string): { title: string; url: string; snippet: string }[] {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const out: { title: string; url: string; snippet: string }[] = [];
+  for (const result of doc.querySelectorAll('li.b_algo')) {
+    const link = result.querySelector<HTMLAnchorElement>('h2 a');
+    const url = link ? bingAddress(link.getAttribute('href') ?? '') : null;
+    if (!link || !url || out.some((r) => r.url === url)) continue;
+    out.push({ title: link.textContent?.trim() || url, url, snippet: result.querySelector('.b_caption p, p')?.textContent?.replace(/\s+/g, ' ').trim() ?? '' });
+    if (out.length >= RESULTS) break;
+  }
+  return out;
+}
+
+/** Wikipedia's own search (its API answers readers without a bot check): articles, as results. */
+export function parseWikipediaResults(json: string): { title: string; url: string; snippet: string }[] {
+  try {
+    const found = (JSON.parse(json) as { query?: { search?: { title?: string; snippet?: string }[] } }).query?.search ?? [];
+    return found
+      // Articles only: not Wikipedia's own pages ("Wikipedia:Contact us", "Help:...").
+      .filter((r): r is { title: string; snippet?: string } => typeof r.title === 'string' && !/^(?:Wikipedia|Help|Template|Category|Portal|File|Special|Talk|User):|^Main Page$/.test(r.title))
+      .slice(0, RESULTS)
+      .map((r) => ({ title: `${r.title} - Wikipedia`, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(r.title.replace(/ /g, '_'))}`, snippet: (r.snippet ?? '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&') }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The search engines, in the order they are asked. One that refuses or gives nothing (Brave answers a burst of
+ * searches with HTTP 429; DuckDuckGo with a bot check, measured 2026-11-16) is left alone for a while, so a
+ * research run of fifteen searches moves on to the next engine instead of asking a refusing one each time.
+ * Wikipedia is last: it only has encyclopedia articles, but it always answers.
+ */
+const ENGINES: { name: string; url: (q: string) => string; parse: (html: string) => { title: string; url: string; snippet: string }[] }[] = [
+  { name: 'brave', url: (q) => `https://search.brave.com/search?q=${q}`, parse: parseBraveResults },
+  { name: 'bing', url: (q) => `https://www.bing.com/search?q=${q}&setlang=en`, parse: parseBingResults },
+  { name: 'duckduckgo', url: (q) => `https://html.duckduckgo.com/html/?q=${q}`, parse: parseResults },
+  { name: 'wikipedia', url: (q) => `https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=${RESULTS}&srsearch=${q}`, parse: parseWikipediaResults },
+];
+const ENGINE_REST_MS = 3 * 60_000;
+/** The least time between two searches on one engine: a burst is what gets a reader refused. */
+const ENGINE_GAP_MS = 1100;
+const resting = new Map<string, number>();
+const nextAt = new Map<string, number>();
+
+/**
+ * Whether results are about the search at all. Bing answers some searches from this app with pages on anything
+ * but the question (Chinese Q&A threads and dress-up games for "top edtech companies in India", 2026-11-16): such
+ * an answer is passed over for the next engine, as if it had given nothing.
+ */
+export function onTopic(results: readonly { title: string; snippet: string }[], query: string): boolean {
+  if (!results.length) return false;
+  const about = results.filter((r) => relevance(`${r.title} ${r.snippet}`, query) >= 0.25).length;
+  return about / results.length >= 0.3;
+}
+
+/** One search, on the first engine that is not resting and gives results about it. */
 export async function searchWeb(query: string, fetchPage: FetchPage, signal?: AbortSignal) {
   const q = encodeURIComponent(query);
-  let results = parseBraveResults(await fetchPage(`https://search.brave.com/search?q=${q}`, signal).catch(() => ''));
-  if (!results.length) results = parseResults(await fetchPage(`https://html.duckduckgo.com/html/?q=${q}`, signal).catch(() => ''));
-  return results;
+  for (const engine of ENGINES) {
+    if ((resting.get(engine.name) ?? 0) > Date.now()) continue;
+    const wait = (nextAt.get(engine.name) ?? 0) - Date.now();
+    nextAt.set(engine.name, Math.max(Date.now(), nextAt.get(engine.name) ?? 0) + ENGINE_GAP_MS);
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    if (signal?.aborted) return [];
+    let refused = false;
+    const results = engine.parse(await fetchPage(engine.url(q), signal).catch(() => ((refused = true), '')));
+    if (onTopic(results, query)) return results;
+    if (signal?.aborted) return [];
+    // Refused, or a page with no results (a bot check): rest it. Results about something else: just try the next.
+    if (refused || !results.length) resting.set(engine.name, Date.now() + ENGINE_REST_MS);
+  }
+  return [];
+}
+
+/** Every engine asked again, at once (tests). */
+export function wakeEngines(): void {
+  resting.clear();
+  nextAt.clear();
 }
 
 /** A research step's model call gives up after this long and the next route is asked (a call that hangs once stalled a whole run). */

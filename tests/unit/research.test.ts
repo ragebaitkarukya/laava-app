@@ -99,9 +99,9 @@ function fakeModel(log: string[]): ResearchDeps['ask'] {
     }
     if (system.startsWith('You take research notes')) {
       log.push('notes');
-      if (user.includes('rose by 15 to 25 cm')) return '{"facts":[{"about":0,"fact":"Sea level rose 15–25 cm between 1901 and 2018."},{"about":1,"fact":"Thermal expansion and melting glaciers cause it."}]}';
-      if (user.includes('10 centimetres')) return '{"facts":[{"about":0,"fact":"Sea level rose about 10 cm since 1993."},{"about":1,"fact":"Melting ice sheets and warming water are the main causes."}]}';
-      if (user.includes('400 billion tonnes')) return '{"facts":[{"about":2,"fact":"Greenland and Antarctica lose about 400 billion tonnes of ice a year."}]}';
+      if (user.includes('rose by 15 to 25 cm')) return '{"facts":[{"about":0,"fact":"Sea level rose 15–25 cm between 1901 and 2018.","quote":"Between 1901 and 2018 the average sea level rose by 15 to 25 cm"},{"about":1,"fact":"Thermal expansion and melting glaciers cause it.","quote":"Thermal expansion and melting glaciers cause it."}]}';
+      if (user.includes('10 centimetres')) return '{"facts":[{"about":0,"fact":"Sea level rose about 10 cm since 1993.","quote":"Global sea level has risen about 10 centimetres since 1993, measured by satellites."},{"about":1,"fact":"Melting ice sheets and warming water are the main causes.","quote":"Melting ice sheets and warming water are the two main causes."}]}';
+      if (user.includes('400 billion tonnes')) return '{"facts":[{"about":2,"fact":"Greenland and Antarctica lose about 400 billion tonnes of ice a year.","quote":"Greenland and Antarctica lose about 400 billion tonnes of ice a year."}]}';
       return '{"facts":[]}';
     }
     if (system.startsWith('You check research for gaps')) {
@@ -138,7 +138,7 @@ describe('research', () => {
     expect(result.report).not.toContain('[9]');
     expect(result.report).not.toContain('made-up.example');
     expect(result.report.startsWith('Sea level is rising')).toBe(true);
-    expect(stages).toContain('Reading climate.nasa.gov');
+    expect(stages).toContain('Reading climate.nasa.gov/sea');
     expect(stages.at(-1)).toBe('Writing the answer');
   });
 

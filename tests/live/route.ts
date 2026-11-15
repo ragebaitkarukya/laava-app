@@ -9,7 +9,8 @@ import { createClient } from '@supabase/supabase-js';
 import { readSseDeltas } from '../../src/lib/freellmapi';
 
 const env = Object.fromEntries(
-  readFileSync(new URL('../../.env.server.local', import.meta.url), 'utf8')
+  // LAAVA_ENV_FILE: where the file is when running from a git worktree, which has no copy of it.
+  readFileSync(process.env.LAAVA_ENV_FILE ?? new URL('../../.env.server.local', import.meta.url), 'utf8')
     .split(/\r?\n/)
     .filter((l) => /^[A-Z_]+=/.test(l))
     .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()])

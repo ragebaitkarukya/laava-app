@@ -50,7 +50,7 @@ When you ask AskLaava to do something on your PC (open an app, find or move a fi
 
 Your account and usage counts are kept while you have an account.
 
-You can delete your account yourself in Settings > Account. That removes, at once, your account and your connected apps (and the access they gave), and on your PC every conversation and setting. One thing is kept: how much of the current month's free plan your email address has used, stored under a one-way fingerprint of the address (not the address itself), so that signing up again with it continues from what was left that month. You can also ask us to delete your account by email, and we will do it within 30 days.
+You can delete your account yourself in Settings > Account. That removes, at once, your account and your connected apps (and the access they gave), and on your PC every conversation and setting. One thing is kept: the day your email address first signed up and how much of the current month's free plan it has used, stored under a one-way fingerprint of the address (not the address itself), so that signing up again with it continues the same month from what was left. You can also ask us to delete your account by email, and we will do it within 30 days.
 
 ## Your choices
 

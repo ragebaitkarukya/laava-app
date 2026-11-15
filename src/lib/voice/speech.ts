@@ -164,7 +164,8 @@ const CUE_LEAD_S = 0.15;
 
 interface Phrase {
   text: string;
-  onStart?: () => void;
+  /** When the phrase starts being heard, with how long it lasts (seconds). */
+  onStart?: (seconds: number) => void;
   cue?: Cue;
   chunks: VoiceChunk[];
   /** Resolves when another chunk arrives or the voice ends. */
@@ -230,11 +231,14 @@ export class Speaker {
     }
   }
 
-  /** One phrase to say; `onStart` runs the moment it starts being heard (teach mode marks and writes then). */
-  say(text: string, onStart?: () => void, cue?: Cue): void {
+  /**
+   * One phrase to say; `onStart` runs the moment it starts being heard, with how long it lasts, so what goes with it
+   * (teach mode's note) can take that long; `cue` runs when a given word of it is said.
+   */
+  say(text: string, onStart?: (seconds: number) => void, cue?: Cue): void {
     const said = speakable(text);
     if (!said) {
-      onStart?.();
+      onStart?.(0);
       cue?.run();
       return;
     }
@@ -339,7 +343,7 @@ export class Speaker {
         if (signal.aborted) return;
         this.hearing = index;
         this.fetchAhead(signal);
-        p.onStart?.();
+        p.onStart?.(p.text.length / 14);
         p.cue?.run();
         this.set({ speaking: true, line: { words, said: words.length } });
         await this.deps.fallback?.(p.text, signal).catch(() => {});
@@ -382,7 +386,7 @@ export class Speaker {
         if (signal.aborted) return;
         this.hearing = index;
         this.fetchAhead(signal);
-        p.onStart?.();
+        p.onStart?.(end - start);
         this.set({ speaking: true, line: { words, said: 0 } });
         const stopTicking = this.tick(start, () => wordStarts(p.text, chars, starts), words);
         if (p.cue) void this.atWord(p.cue, words, start, end, () => wordStarts(p.text, chars, starts), signal);

@@ -5,7 +5,7 @@
  * to say, a full SlipPad followed by a new one.
  */
 import { describe, expect, it } from 'vitest';
-import { asksToTeach, BeatReader, teach, type Beat } from '../../src/lib/teach/teach.ts';
+import { asksToTeach, BeatReader, teach, writingMs, type Beat } from '../../src/lib/teach/teach.ts';
 import { LessonController, NOTES_PER_PAGE, wrapNote } from '../../src/lib/lesson-controller.ts';
 
 const LESSON = `TITLE: Why leaves are green
@@ -43,16 +43,16 @@ describe('reading a lesson', () => {
 
 it('plays a lesson: each action when its line is heard, one pen at a time, everything said written for the chat', async () => {
   const log: string[] = [];
-  const queue: { text: string; onStart?: () => void; cue?: { word: string; run: () => void } }[] = [];
+  const queue: { text: string; onStart?: (seconds: number) => void; cue?: { word: string; run: () => void } }[] = [];
   const speaker = {
     begin: () => log.push('begin'),
-    say: (text: string, onStart?: () => void, cue?: { word: string; run: () => void }) => queue.push({ text, onStart, cue }),
+    say: (text: string, onStart?: (seconds: number) => void, cue?: { word: string; run: () => void }) => queue.push({ text, onStart, cue }),
     end: () => log.push('end'),
     // Lines are "heard" in order once the lesson is in.
     done: async () => {
       for (const line of queue) {
         log.push(`heard: ${line.text.slice(0, 10)}`);
-        line.onStart?.();
+        line.onStart?.(3);
         if (line.cue) log.push(`cue on ${line.cue.word}`);
         line.cue?.run();
         await new Promise((r) => setTimeout(r, 1));
@@ -82,7 +82,7 @@ it('plays a lesson: each action when its line is heard, one pen at a time, every
   expect(result.beats).toBe(5);
   expect(said).toHaveLength(4);
   const actions = log.filter((l) => /^(mark !|write |notes ")/.test(l));
-  expect(actions).toEqual(['mark !underline 4 "Chlorophyll"', 'notes "Why leaves are green"', 'write Chlorophyll: absorbs red + blue (2975 ms)', 'mark !circle 9 "reflected"', 'write Green = reflected (1400 ms)']);
+  expect(actions).toEqual(['mark !underline 4 "Chlorophyll"', 'notes "Why leaves are green"', 'write Chlorophyll: absorbs red + blue (992 ms)', 'mark !circle 9 "reflected"', 'write Green = reflected (650 ms)']);
   // A mark on words waits for those words to be said.
   expect(log).toContain('cue on Chlorophyll');
   // The first mark is made only once its line is heard.
@@ -119,4 +119,10 @@ it('removes the SlipPads for good when they are closed from the chat', () => {
   pad.end();
   lesson.clear();
   expect(lesson.getSnapshot()).toMatchObject({ status: 'idle', cards: [], title: null });
+});
+
+it('writes a note about three times faster than before, and never longer than two thirds of its line', () => {
+  expect(writingMs('Chlorophyll: absorbs red + blue', 4)).toBe(992);
+  expect(writingMs('A very long note that goes on and on about the topic', 1.5)).toBe(990);
+  expect(writingMs('Hi', 3)).toBe(650);
 });

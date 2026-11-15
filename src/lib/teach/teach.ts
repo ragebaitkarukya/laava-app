@@ -71,7 +71,7 @@ export interface TeachDeps {
   /** The tutor model's lesson, streamed. */
   ask: (onDelta: (piece: string) => void, signal: AbortSignal) => Promise<string>;
   /** The voice: each line said in turn; `onStart` when it starts being heard. */
-  speaker: { begin(): void; say(text: string, onStart?: () => void, cue?: { word: string; run: () => void }): void; end(): void; done(): Promise<void>; stop(): void };
+  speaker: { begin(): void; say(text: string, onStart?: (seconds: number) => void, cue?: { word: string; run: () => void }): void; end(): void; done(): Promise<void>; stop(): void };
   /** Marks on the screen (null when the screen could not be read: then marks are skipped). */
   marks: { push(text: string): string; end(): string } | null;
   /** The SlipPad's notes, opened at the first note. */
@@ -87,13 +87,19 @@ export interface TeachDeps {
 export const sayingMs = (text: string) => Math.round((text.length / 14) * 1000);
 /** How long a mark on the screen takes the pen. */
 const MARK_MS = 1100;
+/**
+ * How long a note takes to write: about 32 ms a letter (owner, 2026-11-16: the first lessons wrote at the pace of
+ * the whole spoken line, 'very, very slow'), and never longer than two thirds of the line it goes with, so the
+ * writing ends while that line is still being said.
+ */
+export const writingMs = (note: string, lineSeconds: number) => Math.round(Math.min(Math.max(note.length * 32, 650), Math.max(900, lineSeconds * 1000 * 0.66)));
 
 /** Plays a lesson; resolves when it has all been said, marked and written. Returns the lesson's spoken words. */
 export async function teach(deps: TeachDeps, fallbackTitle: string): Promise<{ said: string; beats: number }> {
   const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   let pen: Promise<void> = Promise.resolve();
-  /** When the latest line was heard. */
-  let lastHeard: Promise<void> = Promise.resolve();
+  /** When the latest line was heard, with how long it lasts (seconds). */
+  let lastHeard: Promise<number> = Promise.resolve(2);
   let pad: ReturnType<TeachDeps['notes']> | null = null;
   const said: string[] = [];
   let beats = 0;
@@ -105,7 +111,7 @@ export async function teach(deps: TeachDeps, fallbackTitle: string): Promise<{ s
     }
     const act = beat.action;
     // The pen is one: this beat's action waits for the last one to finish, and starts when its line is heard.
-    const run = () => {
+    const run = (lineSeconds = 2) => {
       if (!act || deps.signal.aborted) return;
       pen = pen.then(async () => {
         if (deps.signal.aborted) return;
@@ -115,29 +121,29 @@ export async function teach(deps: TeachDeps, fallbackTitle: string): Promise<{ s
           await wait(MARK_MS);
         } else {
           pad ??= deps.notes(reader.title ?? fallbackTitle);
-          const ms = Math.min(6000, Math.max(1400, Math.round(sayingMs(beat.say || act.text) * 0.85)));
+          const ms = writingMs(act.text, lineSeconds);
           pad.write(act.text, ms);
           await wait(ms);
         }
       });
     };
     if (beat.say) {
-      let heard = () => {};
-      lastHeard = new Promise<void>((resolve) => (heard = resolve));
+      let heard: (seconds: number) => void = () => {};
+      lastHeard = new Promise<number>((resolve) => (heard = resolve));
       // A mark on words is made the moment those words are said (the voice's own timing), so the pen and the voice
       // meet on the word; anything else starts with its line.
       const words = act?.kind === 'mark' ? act.line.match(/^!\w+\s+\d+\s+"([^"]+)"/)?.[1] : undefined;
       deps.speaker.say(
         beat.say,
-        () => {
-          heard();
-          if (!words) run();
+        (seconds) => {
+          heard(seconds);
+          if (!words) run(seconds);
         },
-        words ? { word: words, run } : undefined
+        words ? { word: words, run: () => run() } : undefined
       );
     }
     // An action with no line of its own goes with the line before it: after that line's own action, once it is heard.
-    else void lastHeard.then(run);
+    else void lastHeard.then((seconds) => run(seconds));
   });
   deps.speaker.begin();
   try {

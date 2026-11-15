@@ -33,7 +33,7 @@ import { playSound, tapOnPress } from '../../lib/sounds';
 import type { Area } from '../../lib/focus-area';
 import { FocusArea } from './FocusArea';
 import { SpokenSubtitles } from './SpokenSubtitles';
-import { speaker } from '../../lib/voice/app-speaker';
+import { speaker, warmVoice } from '../../lib/voice/app-speaker';
 import { useViewport } from '../ui/useViewport';
 import { ScreenInk } from './ScreenInk';
 import { lookAtScreen, type Look } from '../../lib/screen-marks/look';
@@ -273,8 +273,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
     if (v.state === 'writing') return;
     if (surfaceNow.current === 'expanded') dispatch({ type: 'toggle' });
     byKeys.current = true;
-    // Talking over AskLaava stops it, as it would a person.
+    // Talking over AskLaava stops it, as it would a person; and its voice gets ready while the user talks.
     speaker.stop();
+    warmVoice();
     void v.start('');
   }, []);
   // Hold to talk: listening lasts exactly as long as the keys are held, and ends the moment they are let go, even
@@ -312,6 +313,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
     return focusArea.subscribe(() => {
       const now = focusArea.get();
       if (now && now !== last && voiceRef.current.state !== 'listening') {
+        warmVoice();
         byKeys.current = altDown.current;
         void voiceRef.current.start('');
       }

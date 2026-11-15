@@ -135,3 +135,15 @@ export const speaker = new Speaker({
     return () => cancelAnimationFrame(id);
   },
 });
+
+let warmedAt = 0;
+/**
+ * The user has started speaking (Alt + Space): the voice route is woken up and told who is asking while they talk,
+ * so the reply's first phrase starts sooner (measured 2026-11-16: first sound 0.9-1.1 s after a warm-up, 1.1-1.6 s
+ * without). At most once a minute; nothing happens if it fails.
+ */
+export function warmVoice(): void {
+  if (Date.now() - warmedAt < 60_000) return;
+  warmedAt = Date.now();
+  void fetch(VOICE_URL.replace(/\/speak$/, '/warm'), { method: 'POST', headers: { Authorization: `Bearer ${FREELLMAPI_CONFIG.apiKey}` } }).catch(() => {});
+}

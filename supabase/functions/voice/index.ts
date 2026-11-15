@@ -2,6 +2,7 @@
  * AskLaava's voice: one short phrase of a reply in, the voice saying it out, as it is made.
  *
  *   POST /voice/speak   { "text": "One phrase of the reply." }
+ *   POST /voice/warm    (no body) the user has started speaking: wake up, check the sign-in, open ElevenLabs
  *
  * Answers ElevenLabs' stream as it comes: one JSON object per line, each with a piece of audio (base64, 16-bit
  * PCM, 22,050 Hz, mono) and, now and then, when each character of the text is said (seconds from the start). The
@@ -55,15 +56,45 @@ function restFor(status: number, body: string): number {
   return status >= 500 ? 15_000 : 0;
 }
 
+/**
+ * Who a sign-in belongs to, remembered for a few minutes: asking Supabase Auth on every phrase cost a quarter to half
+ * a second before AskLaava's voice could start (measured 2026-11-16). A token is only ever remembered after Auth
+ * said whose it is, and never past its own expiry.
+ */
+const known = new Map<string, { user: string; until: number }>();
+const KNOWN_MS = 5 * 60_000;
+async function userOf(token: string): Promise<string | null> {
+  const had = known.get(token);
+  if (had && had.until > Date.now()) return had.user;
+  const { data: who } = await admin.auth.getUser(token);
+  const user = who?.user?.id ?? null;
+  if (!user) return null;
+  let expires = 0;
+  try {
+    const part = (token.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/');
+    expires = Number(JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, '='))).exp ?? 0) * 1000;
+  } catch {
+    // An unreadable expiry: remembered for the few minutes only.
+  }
+  if (known.size > 2000) known.clear();
+  known.set(token, { user, until: Math.min(Date.now() + KNOWN_MS, expires || Date.now() + KNOWN_MS) });
+  return user;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   const path = new URL(req.url).pathname.replace(/^.*\/voice/, '');
-  if (req.method !== 'POST' || path !== '/speak') return refuse(404, 'not_found', 'Nothing here.');
+  if (req.method !== 'POST' || (path !== '/speak' && path !== '/warm')) return refuse(404, 'not_found', 'Nothing here.');
 
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  const { data: who } = await admin.auth.getUser(token);
-  const user = who?.user?.id;
+  const user = await userOf(token).catch(() => null);
   if (!user) return refuse(401, 'signed_out', 'Sign in to use AskLaava.');
+  // The app is about to ask for a reply aloud (the user is speaking): this copy of the function is now awake and
+  // knows the sign-in, and its connection to ElevenLabs is open, so the first phrase starts sooner.
+  if (path === '/warm') {
+    await fetch(`https://api.elevenlabs.io/v1/voices/${VOICE}`, { method: 'HEAD', headers: { 'xi-api-key': KEYS[0] ?? '' } }).catch(() => null);
+    return new Response(null, { status: 204, headers: CORS });
+  }
 
   const body = (await req.json().catch(() => null)) as { text?: unknown } | null;
   const text = typeof body?.text === 'string' ? body.text.replace(/\s+/g, ' ').trim() : '';

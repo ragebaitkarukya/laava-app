@@ -89,6 +89,8 @@ interface LaavaCompanionChatProps {
 }
 
 const CHAT_MAX_TOKENS = 500;
+/** A question about the screen: once this much of the answer's finished sentences is in, the sketch starts from it. */
+const SKETCH_AFTER_CHARS = 90;
 /** A reply that may mark the screen has its mark lines to write before it. */
 const MARKING_MAX_TOKENS = 1000;
 
@@ -380,6 +382,14 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       }
     }
 
+    // A question about the screen gets its sketch once, from the first of the answer that says what was there.
+    let sketchStarted = false;
+    const startSketch = (seen: string) => {
+      if (sketchStarted) return;
+      sketchStarted = true;
+      onUserMessage?.(historyPayload, seen, turn);
+    };
+
     // What Windows says is open and playing: how a video's title is known without reading it off a picture.
     const screenFacts = describeScreen(await readScreenFacts(), isVisualQuery);
     if (abortController.signal.aborted) return;
@@ -405,6 +415,12 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           if (!held) {
             if (spoken) speaker.push(delta);
             streamedTextRef.current += delta;
+            // A question about the screen: the sketch starts as soon as the reply's first sentences say what was there,
+            // not when the whole reply is in (owner, 2026-11-16: the SlipPad came 7 to 8 seconds after the voice).
+            if (isVisualQuery) {
+              const said = streamedTextRef.current.slice(0, endOfLastSentence(streamedTextRef.current));
+              if (said.length >= SKETCH_AFTER_CHARS) startSketch(said);
+            }
             // The 3D offer's mark is for the app, never shown.
             setStreamingDelta(hideOffer(streamedTextRef.current));
             return;
@@ -440,7 +456,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           // The island asks it too (it shows only while the chat is not in front): answered there, it is answered here.
           onOffer3D?.(offer3d ? (yes) => answerOffer(reply, yes, yes ? 'Yes, make it in 3D' : null, messagesRef.current) : null);
           // The sketch model hears what was said and what was marked on the screen, so it draws only what the marks do not show.
-          if (isVisualQuery && fullText.trim()) onUserMessage?.(historyPayload, [shown(fullText), marks?.summary() ?? ''].filter(Boolean).join('\n\n'), turn);
+          if (isVisualQuery && fullText.trim()) startSketch([shown(fullText), marks?.summary() ?? ''].filter(Boolean).join('\n\n'));
         },
         onError: (err) => {
           speaker.stop();

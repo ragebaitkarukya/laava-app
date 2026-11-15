@@ -13,7 +13,7 @@
  *   down to its status line so it is not in front of what the user asked for.
  */
 
-import React, { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { LaavaCompanionChat } from '../chat/LaavaCompanionChat';
 import { Scene3DController, type Scene3DSnapshot } from '../../lib/scene3d/controller';
 import { asksFor3D } from '../../lib/scene3d/offer';
@@ -32,6 +32,7 @@ import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surfa
 import { playSound, tapOnPress } from '../../lib/sounds';
 import type { Area } from '../../lib/focus-area';
 import { FocusArea } from './FocusArea';
+import { useViewport } from '../ui/useViewport';
 import { ScreenInk } from './ScreenInk';
 import { lookAtScreen, type Look } from '../../lib/screen-marks/look';
 import { pointAt } from '../../lib/screen-marks/ground';
@@ -96,8 +97,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   /** Which cards are open, by index (the lesson's cards, or the notes card at index 0). */
   const [openCards, setOpenCards] = useState<boolean[]>([]);
   const setCardOpen = useCallback((index: number, open: boolean) => setOpenCards((prev) => { const next = [...prev]; next[index] = open; return next; }), []);
-  /** Where the SlipPad cards arrange themselves around: the bottom-right of the screen. */
-  const [cardsAnchor] = useState(() => ({ x: window.innerWidth - 88, y: window.innerHeight - 128 }));
+  /** Where the SlipPad cards arrange themselves around: the bottom-right of the screen (of the monitor AskLaava is on). */
+  const viewport = useViewport();
+  const cardsAnchor = useMemo(() => ({ x: viewport.w - 88, y: viewport.h - 128 }), [viewport]);
   const screenSnapshotRef = useRef<string | null>(null);
   const slipPadRef = useRef<HTMLDivElement | null>(null);
 

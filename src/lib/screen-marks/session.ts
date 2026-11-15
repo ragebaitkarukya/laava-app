@@ -94,7 +94,7 @@ export class MarkSession {
       const ink = placeWords(id, mark.target, line.length ? boundsOf(line) : null, this.ctx);
       this.placed.push(ink);
       this.requests.push(mark);
-      screenInk.add(ink);
+      screenInk.add(ink, this.look.screenKey);
       return;
     }
     // A label names a part of a picture: always found by the pointing model, whatever the model said it was.
@@ -133,11 +133,11 @@ export class MarkSession {
         placeLabels(labels.map((l) => l.label), labelled ? boxes[batch.length] : null, this.ctx).forEach((ink, i) => {
           this.placed.push(ink);
           this.requests.push(labels[i].mark);
-          screenInk.add(ink);
+          screenInk.add(ink, this.look.screenKey);
         });
       }
       const notes = this.notes.splice(0);
-      for (const note of notes.length ? placeNotes(notes, this.ctx) : []) screenInk.add(note);
+      for (const note of notes.length ? placeNotes(notes, this.ctx) : []) screenInk.add(note, this.look.screenKey);
     });
   }
 
@@ -147,6 +147,6 @@ export class MarkSession {
     this.placed.push(ink);
     this.requests.push(mark);
     if (note) this.notes.push(note);
-    screenInk.add(ink);
+    screenInk.add(ink, this.look.screenKey);
   }
 }

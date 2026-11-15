@@ -223,6 +223,16 @@ describe('the look at the screen', () => {
     expect(look.words[1].line).toBe(2);
     expect(look.listing).toBe('1: Hello\n2: world');
     expect(look.shown).toEqual({ x: 100, y: 50, w: 400, h: 300 });
+    expect(look.screenKey).toBe('');
+  });
+
+  it('says which monitor it is a look at, by where that monitor is on the desktop', () => {
+    const raw = { image: 'data:', words: [], origin: [0, 0] as [number, number], size: [3840, 2160] as [number, number] };
+    const side = fromRaw({ ...raw, screen: { x: -3840, y: -200, width: 3840, height: 2160, scale: 1.5 } }, 1.5, { w: 2560, h: 1440 });
+    expect(side.screenKey).toBe('-3840,-200,3840x2160');
+    expect(side.shown).toEqual({ x: 0, y: 0, w: 2560, h: 1440 });
+    // The same monitor at another scale is still the same monitor.
+    expect(fromRaw({ ...raw, screen: { x: -3840, y: -200, width: 3840, height: 2160, scale: 1 } }, 1, { w: 3840, h: 2160 }).screenKey).toBe(side.screenKey);
   });
 
   it('lists a great deal of text only in part, and says so', () => {
@@ -425,6 +435,28 @@ describe('Vanish', () => {
     screenInk.vanished();
     expect(screenInk.getSnapshot().marks.map((m) => m.kind)).toEqual(['underline']);
     expect(screenInk.getSnapshot().button).not.toBeNull();
+  });
+
+  it('keeps the marks of one monitor at a time: another monitor\'s marks start a clean sheet there', () => {
+    const main = { ...look, screenKey: '0,0,1920x1080' };
+    const side = { ...look, screenKey: '-1920,0,1920x1080' };
+    new MarkSession(main, null).push('!circle 3 "Eleanor"\n');
+    new MarkSession(main, null).push('!underline 1 "rain"\n');
+    const sheet = screenInk.getSnapshot().sheet;
+    expect(screenInk.getSnapshot()).toMatchObject({ screenKey: '0,0,1920x1080', sheet });
+    expect(screenInk.getSnapshot().marks).toHaveLength(2); // the second answer's mark joins the first on the same monitor
+    new MarkSession(side, null).push('!circle 3 "Eleanor"\n');
+    expect(screenInk.getSnapshot()).toMatchObject({ screenKey: '-1920,0,1920x1080', sheet: sheet + 1 });
+    expect(screenInk.getSnapshot().marks.map((m) => m.kind)).toEqual(['circle']);
+  });
+
+  it('a mark waiting out the vanish keeps the monitor it was made on', () => {
+    new MarkSession({ ...look, screenKey: '0,0,1920x1080' }, null).push('!circle 3 "Eleanor"\n');
+    screenInk.vanish();
+    new MarkSession({ ...look, screenKey: '-1920,0,1920x1080' }, null).push('!underline 1 "rain"\n');
+    screenInk.vanished();
+    expect(screenInk.getSnapshot()).toMatchObject({ screenKey: '-1920,0,1920x1080' });
+    expect(screenInk.getSnapshot().marks.map((m) => m.kind)).toEqual(['underline']);
   });
 });
 

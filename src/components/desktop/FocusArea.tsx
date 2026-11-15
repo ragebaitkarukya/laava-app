@@ -13,10 +13,11 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { onFocusKey } from '../../lib/desktop-shell';
+import { onFocusKey, overlayScreen } from '../../lib/desktop-shell';
 import { areaOf, focusArea, type Area } from '../../lib/focus-area';
 import { playSound } from '../../lib/sounds';
 import { JOB_COLOURS } from '../agents/useAgents';
+import { useViewport } from '../ui/useViewport';
 
 interface Speck {
   x: number;
@@ -40,6 +41,18 @@ export const FocusArea: React.FC = () => {
   const specks = useRef<Speck[]>([]);
   const stroke = useRef<[number, number][] | null>(null);
   const frame = useRef(0);
+  // The canvas is as large as the window, which changes when AskLaava moves to another monitor.
+  const viewport = useViewport();
+
+  // A part marked on one monitor means nothing on another: when AskLaava moves, it looks at the whole screen again.
+  useEffect(() => {
+    let last = overlayScreen.key();
+    return overlayScreen.subscribe(() => {
+      const now = overlayScreen.key();
+      if (last && now !== last && focusArea.get()) focusArea.set(null);
+      last = now;
+    });
+  }, []);
 
   // Alt held: from the shell on the desktop (the page does not have the keyboard then), from the keyboard in a browser.
   // The two are kept apart: the page losing the keyboard (as it does when Alt + Space starts listening) must not
@@ -91,7 +104,7 @@ export const FocusArea: React.FC = () => {
     const points = stroke.current;
     stroke.current = null;
     if (!points) return;
-    const area = areaOf(points, { w: window.innerWidth, h: window.innerHeight });
+    const area = areaOf(points, viewport);
     // A brush marks; a plain click clears whatever was marked.
     focusArea.set(area);
     playSound(area ? 'start' : 'tap');
@@ -113,8 +126,8 @@ export const FocusArea: React.FC = () => {
     <>
       <canvas
         ref={canvasRef}
-        width={typeof window === 'undefined' ? 0 : window.innerWidth}
-        height={typeof window === 'undefined' ? 0 : window.innerHeight}
+        width={viewport.w}
+        height={viewport.h}
         className="pointer-events-none fixed inset-0 z-[70]"
         aria-hidden
       />

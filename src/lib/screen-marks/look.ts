@@ -5,7 +5,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core';
-import { isDesktopShell } from '../desktop-shell';
+import { isDesktopShell, screenKey, type ShellScreen } from '../desktop-shell';
 import type { ScreenWord } from './locate';
 import type { Box } from './place';
 
@@ -20,14 +20,17 @@ export interface Look {
   shown: Box;
   /** The page's size: marks stay inside it. */
   screen: { w: number; h: number };
+  /** Which monitor this is a look at (see screenKey): marks made from it belong there. */
+  screenKey?: string;
 }
 
-/** What the shell returns: boxes in the picture's pixels; origin and size in the screen's. */
+/** What the shell returns: boxes in the picture's pixels; origin and size in the screen's; and which monitor it is. */
 export interface RawLook {
   image: string;
   words: { text: string; x: number; y: number; w: number; h: number; line: number }[];
   origin: [number, number];
   size: [number, number];
+  screen?: ShellScreen | null;
 }
 
 /** More text than this is listed only in part: a long listing costs time and crowds the model's attention. */
@@ -52,6 +55,7 @@ export function fromRaw(raw: RawLook, scale: number, screen: { w: number; h: num
     listing: listScreenText(words),
     shown: { x: raw.origin[0] / scale, y: raw.origin[1] / scale, w: raw.size[0] / scale, h: raw.size[1] / scale },
     screen,
+    screenKey: screenKey(raw.screen),
   };
 }
 

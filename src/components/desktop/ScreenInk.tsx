@@ -11,6 +11,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Eraser } from 'lucide-react';
+import { overlayScreen } from '../../lib/desktop-shell';
 import { SLIPPAD_CONFIG } from '../../lib/drawing-engine/config.ts';
 import { PlaybackScheduler } from '../../lib/drawing-engine/playback-scheduler.ts';
 import { screenInk } from '../../lib/screen-marks/ink';
@@ -36,12 +37,15 @@ const SMUDGE: Keyframe[] = [
 
 export function ScreenInk() {
   const state = useSyncExternalStore(screenInk.subscribe, screenInk.getSnapshot);
+  const here = useSyncExternalStore(overlayScreen.subscribe, overlayScreen.key);
   if (!state.marks.length) return null;
+  // Marks made on another monitor than the one AskLaava is on now wait, hidden, for it to come back there.
+  const away = here !== '' && state.screenKey !== '' && here !== state.screenKey;
   // A sheet of its own each time the screen is wiped: a fresh pen and queue, nothing left over.
-  return <Sheet key={state.sheet} sheet={state.sheet} marks={state.marks} button={state.button} vanishing={state.vanishing} />;
+  return <Sheet key={state.sheet} sheet={state.sheet} marks={state.marks} button={state.button} vanishing={state.vanishing} away={away} />;
 }
 
-function Sheet({ sheet, marks, button, vanishing }: { sheet: number; marks: readonly InkMark[]; button: Box | null; vanishing: boolean }) {
+function Sheet({ sheet, marks, button, vanishing, away }: { sheet: number; marks: readonly InkMark[]; button: Box | null; vanishing: boolean; away: boolean }) {
   const layersRef = useRef<SVGGElement | null>(null);
   const penRef = useRef<HTMLDivElement | null>(null);
   /** The sheet itself: says `data-drawn` while the pen has nothing left to draw (tests and checks wait for it). */
@@ -127,7 +131,9 @@ function Sheet({ sheet, marks, button, vanishing }: { sheet: number; marks: read
   );
 
   return (
-    <div ref={sheetRef} className="pointer-events-none absolute inset-0 select-none" data-screen-ink={sheet} data-vanishing={vanishing || undefined}>
+    // Hidden rather than unmounted while away, so the marks are not drawn all over again on the way back (hidden, the
+    // Vanish button is no surface either: trackHitRegions skips it).
+    <div ref={sheetRef} className="pointer-events-none absolute inset-0 select-none" style={away ? { visibility: 'hidden' } : undefined} data-screen-ink={sheet} data-vanishing={vanishing || undefined}>
       <div ref={penRef} className="absolute left-0 top-0 z-10" style={{ opacity: 0 }} aria-hidden>
         <PenNib x={0} y={0} visible isWriting />
       </div>

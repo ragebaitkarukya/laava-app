@@ -354,19 +354,23 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   }, [surface, openPanel, setCardOpen, listenOrStop]);
 
   const cardCount = Math.max(1, lessonState.cards.length);
+  // Only whether AskLaava is speaking (not every word it says) re-renders the island.
+  const speaking = useSyncExternalStore(speaker.subscribe, () => speaker.getSnapshot().speaking);
   const update = useUpdateState();
   const installingVersion = updating ?? (update.status === 'installing' ? update.version : null);
   const status: IslandProps['status'] = installingVersion
     ? { label: `Updating to ${installingVersion}. Back in a moment.`, tone: 'working' }
     : tourListening
-      ? { label: 'Listening…', tone: 'working', voice: tourLevel }
+      ? { label: 'Listening', tone: 'working', voice: tourLevel, mood: 'listening' }
       : voice.state === 'listening'
-      ? { label: 'Listening…', tone: 'working', voice: voice.level }
+      ? { label: 'Listening', tone: 'working', voice: voice.level, mood: 'listening' }
       : voice.state === 'writing'
-        ? { label: 'Writing down what you said…', tone: 'working' }
+        ? { label: 'Thinking', tone: 'working', mood: 'thinking' }
         : voiceTrouble
           ? { label: voiceTrouble, tone: 'error' }
-          : islandStatus(conversation, agentJobs, lessonState.status, lessonState.title, scene, companionName);
+          : speaking
+            ? { label: 'Speaking', tone: 'working', mood: 'speaking' }
+            : islandStatus(conversation, agentJobs, lessonState.status, lessonState.title, scene, companionName);
 
   return (
     <div className="relative h-screen w-screen select-none overflow-hidden bg-transparent">
@@ -517,8 +521,8 @@ function islandStatus(
   scene: Scene3DSnapshot,
   name: string
 ): IslandProps['status'] {
-  if (conversation === 'listening') return { label: 'Listening…', tone: 'working' };
-  if (conversation === 'thinking') return { label: 'Thinking…', tone: 'working' };
+  if (conversation === 'listening') return { label: 'Listening', tone: 'working', mood: 'listening' };
+  if (conversation === 'thinking') return { label: 'Thinking', tone: 'working', mood: 'thinking' };
   if (conversation === 'streaming') return { label: 'Replying…', tone: 'working' };
   const working = agentJobs.filter((job) => job.status === 'running');
   // Agents at work: how many (a number on the left), and for one alone, what it is doing.

@@ -88,6 +88,25 @@ function VoiceBars({ level }: { level: number }) {
   );
 }
 
+/**
+ * What AskLaava is doing in a conversation, shown on the pill's right as one colour glowing in from its edge, with a
+ * small sign of it (owner, 2026-11-16, from his reference): listening blue, bars with the microphone; thinking purple,
+ * three dots; speaking orange, a little equaliser.
+ */
+export type Mood = 'listening' | 'thinking' | 'speaking';
+
+function MoodSign({ mood, level }: { mood: Mood; level?: number }) {
+  return (
+    <span className="laava-mood" data-mood={mood} aria-hidden>
+      {mood === 'listening'
+        ? [0.6, 1, 0.75, 0.9].map((w, i) => <i key={i} style={{ transform: `scaleY(${Math.max(0.25, Math.min(1, (level ?? 0.05) * 9 * w))})` }} />)
+        : mood === 'thinking'
+          ? [0, 1, 2].map((i) => <b key={i} />)
+          : [0, 1, 2, 3].map((i) => <i key={i} />)}
+    </span>
+  );
+}
+
 export interface IslandProps {
   surface: SurfaceMode;
   tab: IslandTab;
@@ -96,7 +115,7 @@ export interface IslandProps {
   onOpen: (byPointer: boolean) => void;
   onClose: () => void;
   /** One line for the pill: what is going on right now. `count` is how many jobs are at work; `glyph` the drawing of how the last one ended. */
-  status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; count?: number; glyph?: IconKind; voice?: number };
+  status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; count?: number; glyph?: IconKind; voice?: number; mood?: Mood };
   /** Something is at work: the bead becomes the pill even when the island was put away. */
   busy: boolean;
   /** Kept open whatever the pointer does (the introduction tour opens it and shows things in it). */
@@ -243,9 +262,9 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
 
             {layer(
               'pill',
-              <button type="button" onClick={() => onOpen(false)} aria-label={`Open AskLaava. ${status.count ? `${status.count} ` : ''}${status.label}`} className="flex size-full items-center gap-2.5 px-4 text-left">
+              <button type="button" onClick={() => onOpen(false)} aria-label={`Open AskLaava. ${status.count ? `${status.count} ` : ''}${status.label}`} className="relative flex size-full items-center gap-2.5 px-4 text-left">
                 {/* Jobs at work: how many, as a number. A job that ended: one drawing. Anything else: a dot. Never colour alone: the text says it too. */}
-                {status.voice !== undefined ? (
+                {status.mood ? null : status.voice !== undefined ? (
                   <VoiceBars level={status.voice} />
                 ) : status.count ? (
                   <span key={status.count} className="laava-pill-count">
@@ -261,7 +280,16 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
                 <span className="min-w-0 flex-1 truncate text-[13px] font-medium" aria-live="polite">
                   {status.label}
                 </span>
-                {status.tone === 'working' ? <TypingDots pastel /> : <ChevronDown className="size-4 shrink-0 text-[var(--laava-muted)]" aria-hidden />}
+                {status.mood ? (
+                  <>
+                    <MoodSign mood={status.mood} level={status.voice} />
+                    <span className="laava-mood-glow" data-mood={status.mood} aria-hidden />
+                  </>
+                ) : status.tone === 'working' ? (
+                  <TypingDots pastel />
+                ) : (
+                  <ChevronDown className="size-4 shrink-0 text-[var(--laava-muted)]" aria-hidden />
+                )}
               </button>
             )}
 

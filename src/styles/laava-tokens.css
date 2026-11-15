@@ -1945,6 +1945,76 @@ img.laava-app-avatar {
   }
 }
 
+/* The pill's mood (Island.tsx MoodSign): one colour glowing in from the right edge, and a small sign of it. */
+.laava-mood {
+  --mood: #5fdcff;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  height: 14px;
+  margin-right: 2px;
+}
+.laava-mood[data-mood='thinking'] { --mood: #d24bff; }
+.laava-mood[data-mood='speaking'] { --mood: #ffb02e; }
+.laava-mood i {
+  width: 3px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--mood);
+  transform-origin: center;
+  transition: transform 90ms linear;
+}
+.laava-mood b {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mood) 45%, #fff);
+  animation: laava-mood-dot 1.1s ease-in-out infinite;
+}
+.laava-mood b:nth-child(2) { animation-delay: 0.18s; }
+.laava-mood b:nth-child(3) { animation-delay: 0.36s; }
+@keyframes laava-mood-dot {
+  0%, 70%, 100% { opacity: 0.35; transform: translateY(0); }
+  35% { opacity: 1; transform: translateY(-2px); }
+}
+.laava-mood[data-mood='speaking'] i {
+  animation: laava-mood-eq 0.9s ease-in-out infinite;
+}
+.laava-mood[data-mood='speaking'] i:nth-child(2) { animation-delay: -0.3s; animation-duration: 0.7s; }
+.laava-mood[data-mood='speaking'] i:nth-child(3) { animation-delay: -0.55s; animation-duration: 1s; }
+.laava-mood[data-mood='speaking'] i:nth-child(4) { animation-delay: -0.15s; animation-duration: 0.8s; }
+@keyframes laava-mood-eq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+.laava-mood-glow {
+  --mood: #12b8ff;
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  bottom: -6px;
+  width: 78px;
+  background: linear-gradient(to right, transparent, color-mix(in srgb, var(--mood) 40%, transparent) 45%, var(--mood) 85%);
+  filter: blur(7px);
+  opacity: 0.95;
+  pointer-events: none;
+  animation: laava-mood-breathe 2.4s ease-in-out infinite;
+}
+.laava-mood-glow[data-mood='thinking'] { --mood: #b61cff; }
+.laava-mood-glow[data-mood='speaking'] { --mood: #ff4a1c; }
+@keyframes laava-mood-breathe {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .laava-mood b,
+  .laava-mood i,
+  .laava-mood-glow { animation: none; }
+}
+
 /* AskLaava speaking: the tour's subtitle, the words still to come dim until the voice reaches them. */
 .laava-spoken-line {
   pointer-events: none;

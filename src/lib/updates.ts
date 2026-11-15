@@ -62,7 +62,14 @@ async function lookForUpdate(): Promise<void> {
 }
 
 /** The "Check for updates" button: asks now instead of waiting for the next time. */
-export const checkForUpdate = (): Promise<void> => (isDesktopShell ? lookForUpdate() : Promise.resolve());
+/**
+ * Only an installed copy updates itself. A development build (pnpm tauri dev) carries the version it was cut at, so
+ * any newer release looks like an update to it: on 2026-11-16 one installed the release over the owner's installed
+ * AskLaava and closed itself.
+ */
+const updates = isDesktopShell && !import.meta.env.DEV;
+
+export const checkForUpdate = (): Promise<void> => (updates ? lookForUpdate() : Promise.resolve());
 
 /** The "Update" button: puts the downloaded version in place now (AskLaava closes and comes back). */
 export async function installUpdate(): Promise<void> {
@@ -88,7 +95,7 @@ async function installWhenFree(hooks: UpdateHooks): Promise<void> {
 
 /** Starts looking for updates (desktop only). Returns a function that stops it. */
 export function keepUpToDate(hooks: UpdateHooks): () => void {
-  if (!isDesktopShell) return () => {};
+  if (!updates) return () => {};
   const first = window.setTimeout(() => void lookForUpdate(), FIRST_AFTER_MS);
   const again = window.setInterval(() => void lookForUpdate(), EVERY_MS);
   const install = window.setInterval(() => void installWhenFree(hooks), RETRY_MS);

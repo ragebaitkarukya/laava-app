@@ -23,6 +23,7 @@ import { SafeMarkdown } from './SafeMarkdown';
 import { isLongAnswer, LongAnswer } from './LongAnswer';
 import { asksFor3D, hideOffer, NO_TO_OFFER, takeOffer, YES_TO_OFFER } from '../../lib/scene3d/offer';
 import { speaker } from '../../lib/voice/app-speaker';
+import { shownWhileArriving, textBlocks, typingMs } from '../../lib/chat-blocks';
 import { asksToTeach, teach } from '../../lib/teach/teach';
 import { askTutor } from '../../lib/teach/ask';
 import type { NotesPad } from '../../lib/lesson-controller';
@@ -152,6 +153,17 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const streamedTextRef = useRef('');
+  /** The newest reply's short messages, shown one by one: how many are showing so far. */
+  const [reveal, setReveal] = useState<{ id: string; shown: number } | null>(null);
+  useEffect(() => {
+    if (!reveal) return;
+    const msg = messages.find((m) => m.id === reveal.id);
+    const blocks = msg && 'role' in msg ? textBlocks(msg.content) : [];
+    if (reveal.shown >= blocks.length) return;
+    const timer = window.setTimeout(() => setReveal({ id: reveal.id, shown: reveal.shown + 1 }), typingMs(blocks[reveal.shown]));
+    return () => window.clearTimeout(timer);
+  }, [reveal, messages]);
+
   /** Jobs started by a spoken message: what each did is said aloud when it ends, in the job's own words. */
   const spokenJobs = useRef(new Set<number>());
   useEffect(
@@ -401,6 +413,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           streamedTextRef.current = '';
           const offer3d = offer && Boolean(onMake3D) && !asksFor3D(text);
           const reply: ChatMessage = { id: `assistant-${Date.now()}`, role: 'assistant', content: shown(fullText), timestamp: Date.now(), ...(offer3d ? { offer3d } : {}) };
+          // Its first message was already showing as it arrived; the rest follow one by one.
+          if (textBlocks(reply.content).length > 1) setReveal({ id: reply.id, shown: 1 });
           setMessages((prev) => [...prev, reply]);
           // A reply that had to be checked first is said only once it is whole and checked.
           if (spoken && held) speaker.push(reply.content);
@@ -572,16 +586,30 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
               <LongAnswer text={msg.content} />
               {msg.offer3d && <Offer3D onAnswer={(yes) => answerOffer(msg, yes)} />}
             </div>
+          ) : msg.role === 'assistant' ? (
+            // Conversation comes as a few short messages, each after its typing dots; a real answer is one message.
+            (() => {
+              const blocks = textBlocks(msg.content);
+              const showing = reveal?.id === msg.id ? Math.min(reveal.shown, blocks.length) : blocks.length;
+              return (
+                <div key={msg.id} className="flex flex-col items-start gap-1.5">
+                  {blocks.slice(0, showing).map((block, i) => (
+                    <div key={i} className="laava-enter laava-bubble laava-bubble-in max-w-[88%] rounded-[var(--laava-radius-card)] px-3.5 py-2.5 text-[14px] leading-[1.5]">
+                      <SafeMarkdown text={block} />
+                    </div>
+                  ))}
+                  {showing < blocks.length && (
+                    <div className="laava-bubble laava-bubble-in rounded-[var(--laava-radius-card)] px-3 py-2">
+                      <TypingDots />
+                    </div>
+                  )}
+                  {msg.offer3d && showing >= blocks.length && <Offer3D onAnswer={(yes) => answerOffer(msg, yes)} />}
+                </div>
+              );
+            })()
           ) : (
-            <div key={msg.id} className={`laava-enter flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-              <div
-                className={`max-w-[88%] rounded-[var(--laava-radius-card)] px-3.5 py-2.5 text-[14px] leading-[1.5] ${
-                  msg.role === 'user' ? 'laava-bubble laava-bubble-out whitespace-pre-wrap' : 'laava-bubble laava-bubble-in'
-                }`}
-              >
-                {msg.role === 'assistant' ? <SafeMarkdown text={msg.content} /> : msg.content}
-              </div>
-              {msg.offer3d && <Offer3D onAnswer={(yes) => answerOffer(msg, yes)} />}
+            <div key={msg.id} className="laava-enter flex flex-col items-end">
+              <div className="laava-bubble laava-bubble-out max-w-[88%] whitespace-pre-wrap rounded-[var(--laava-radius-card)] px-3.5 py-2.5 text-[14px] leading-[1.5]">{msg.content}</div>
             </div>
           )
         )}
@@ -589,7 +617,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         {isStreaming && (
           <div className="flex flex-col items-start">
             <div className={`laava-bubble laava-bubble-in max-w-[88%] rounded-[var(--laava-radius-card)] text-[14px] leading-[1.5] ${streamingDelta ? 'px-3.5 py-2.5' : 'px-3 py-2'}`}>
-              {streamingDelta ? <SafeMarkdown text={streamingDelta} /> : <TypingDots />}
+              {streamingDelta ? <SafeMarkdown text={shownWhileArriving(streamingDelta)} /> : <TypingDots />}
             </div>
           </div>
         )}

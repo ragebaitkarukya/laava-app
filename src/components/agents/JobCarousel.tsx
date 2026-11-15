@@ -47,6 +47,8 @@ export const JobCarousel: React.FC<{ hub: AgentHub; jobs: readonly AgentJob[] }>
           wheel={false}
           sway={0.5}
           stageColor={STAGE}
+          // No grey panel behind the cards (owner, 2026-11-16): they stand on the island itself.
+          stage={false}
           pageColor="transparent"
           accent="rgb(255 255 255 / 55%)"
           ariaLabel="Jobs"

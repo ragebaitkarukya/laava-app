@@ -59,6 +59,8 @@ export interface CoverFlowProps {
   loop?: boolean;
   /** Colour of the rounded stage the covers sit on, and of the floor fade. */
   stageColor?: string;
+  /** Whether the rounded stage (its colour and the blurred backdrop behind the covers) is drawn at all; false: the covers stand on whatever is behind. */
+  stage?: boolean;
   /** Page colour around the stage. */
   pageColor?: string;
   /** Focus ring colour. */
@@ -1022,6 +1024,7 @@ export function CoverFlow({
   interval = 3.5,
   loop = true,
   stageColor = "#010101",
+  stage = true,
   pageColor = "#f5f5f5",
   accent = "#7fb2ff",
   captionColor = "#ffffff",
@@ -1541,7 +1544,7 @@ export function CoverFlow({
               top: L.sy,
               width: L.sw,
               height: L.sh,
-              background: stageColor,
+              background: stage ? stageColor : "transparent",
               clipPath: `path("${squircle(L.sw, L.sh, STAGE_CORNER * L.sh, STAGE_CORNER_N)}")`,
               touchAction: "pan-y",
               userSelect: "none",
@@ -1551,7 +1554,7 @@ export function CoverFlow({
             }}
           >
             {/* blurred, dimmed copy of the centre art behind everything */}
-            <div aria-hidden style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+            <div aria-hidden style={{ position: "absolute", inset: 0, overflow: "hidden", display: stage ? undefined : "none" }}>
               {items.map((it, i) => (
                 <div
                   key={it.key ?? i}

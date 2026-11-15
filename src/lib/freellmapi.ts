@@ -31,7 +31,7 @@ export const FREELLMAPI_CONFIG = {
 /** Whether a model can read a picture: the Gemini family can; the others on the route (Qwen, gpt-oss, "auto") may not. */
 export const sees = (model: string) => model.startsWith('gemini');
 
-/** "in 3 days", "in 5 hours", "in a few minutes": when a used-up plan comes back (each person's month starts on the day they signed up). */
+/** "in 3 days", "in 5 hours", "in a few minutes": when a used-up plan comes back (each person's month starts on the day their email first signed up). */
 export function comesBack(resetsAt: string | null | undefined, now = Date.now()): string {
   const ms = resetsAt ? new Date(resetsAt).getTime() - now : NaN;
   if (!Number.isFinite(ms)) return 'when your month starts again';

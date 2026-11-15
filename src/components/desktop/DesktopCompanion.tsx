@@ -495,7 +495,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         chat={
           <LaavaCompanionChat
             companionName={companionName}
-            userProfile={{ name: settings.userName || 'GC', context: settings.userContext }}
+            userProfile={{ name: settings.userName || 'GC' }}
             onCaptureScreen={handleCaptureScreen}
             onLookAtScreen={handleLookAtScreen}
             onPointAt={handlePointAt}

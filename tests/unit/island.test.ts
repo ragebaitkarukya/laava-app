@@ -105,7 +105,10 @@ describe('saved settings', () => {
   });
 
   it('pick up the name given during onboarding', () => {
-    expect(readSettings({ companionName: 'AskLaava', keybind: 'Alt + Space', userName: 'Manas', userContext: 'designer' })).toMatchObject({ userName: 'Manas', userContext: 'designer' });
+    const settings = readSettings({ companionName: 'AskLaava', keybind: 'Alt + Space', userName: 'Manas', userContext: 'designer' });
+    expect(settings).toMatchObject({ userName: 'Manas' });
+    // "Worth knowing about you" left Settings (owner, 2026-11-16): what was typed there is dropped, not read in secret.
+    expect(settings).not.toHaveProperty('userContext');
   });
 });
 

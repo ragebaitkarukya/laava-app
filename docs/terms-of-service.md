@@ -14,7 +14,7 @@ You sign in with a Google account. You must be at least 13. Keep your Google acc
 
 ## 3. Free use and limits
 
-The free plan includes 30 messages and 10 agent messages a month, the month counted from the day you signed up. A drawing or a 3D model counts as an agent message only when one is actually made. We may change these limits, and we will say so in the app when we do.
+The free plan includes 30 messages and 10 agent messages a month, the month counted from the day you first signed up. Deleting your account and signing up again with the same email does not start a new month or a new allowance. A drawing or a 3D model counts as an agent message only when one is actually made. We may change these limits, and we will say so in the app when we do.
 
 ## 4. AI can be wrong
 

@@ -36,6 +36,8 @@ trash = "5"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 tauri-plugin-autostart = "2"
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+getrandom = "0.3"
 
 [dev-dependencies]
 # examples/ocr_probe.rs reads saved screenshots (PNG) to measure the text reader.

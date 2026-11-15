@@ -3,11 +3,15 @@
  * HeyClicky's page (2026-11-13): what works on this PC already, a search, the connected apps with their
  * accounts (Disconnect, add another), then every app on offer with its Connect button. Connecting opens the
  * app's own sign-in in the user's browser; the connection appears here by itself once it is made.
+ *
+ * Chrome has a card of its own under "On this PC": research runs in the user's own Chrome once they add the
+ * AskLaava extension (extension/chrome) and type the code shown here into it.
  */
 
 import { useEffect, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { INTEGRATIONS } from '../../lib/agents/integrations';
+import { chromeStatus, showChromeExtensionFolder, type ChromeStatus } from '../../lib/chrome';
 import { ACCESS_ABOUT, ACCESS_LABEL, type Access } from '../../lib/app-access';
 import { settingsStore, useSettings } from '../../lib/settings';
 import { cancelConnecting, connectApp, disconnectApp, refreshApps, useConnectedApps, whoIsSignedIn, type AppInfo, type ConnectedAccount } from '../../lib/connected-apps';
@@ -107,6 +111,68 @@ function ConnectButton({ app }: { app: AppInfo }) {
   );
 }
 
+/** Chrome: connected, or how to connect it (add the extension, type the code). Nothing in a browser. */
+function ChromeCard() {
+  const [status, setStatus] = useState<ChromeStatus | null>(null);
+  const [folderError, setFolderError] = useState('');
+  useEffect(() => {
+    let live = true;
+    const look = () => void chromeStatus().then((s) => live && setStatus(s));
+    look();
+    const timer = window.setInterval(look, 2000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+  if (!status) return null;
+  return (
+    <div className="laava-app-card mb-5">
+      <div className="flex items-start gap-3">
+        <AppLogo app={{ name: 'Chrome', logo: '/integrations/chrome.svg' }} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13.5px] font-semibold">Chrome</p>
+          <p className="text-[12px] leading-[1.45] text-[var(--laava-muted)]">Research runs in your own Chrome: searches and pages open in a minimized window and close once read.</p>
+        </div>
+        <span className={`shrink-0 text-[11.5px] ${status.connected ? 'text-[#7fd6a4]' : 'text-[var(--laava-muted)]'}`}>{status.connected ? '● Connected' : 'Not connected'}</span>
+      </div>
+      {!status.connected && (
+        <div className="mt-3 text-[12.5px] leading-[1.5]">
+          <p className="mb-1.5 text-[var(--laava-muted)]">{status.paired ? 'Set up before: it connects by itself while Chrome is open. To set it up again:' : 'To connect it (once):'}</p>
+          <ol className="flex list-decimal flex-col gap-1.5 pl-5">
+            <li>In Chrome, go to chrome://extensions and turn on Developer mode (top right).</li>
+            <li>
+              Click Load unpacked and choose AskLaava's extension folder.
+              {status.folder && (
+                <span className="mt-1 flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="laava-app-quiet"
+                    onClick={() => {
+                      setFolderError('');
+                      void showChromeExtensionFolder().catch((e: unknown) => setFolderError(e instanceof Error ? e.message : String(e)));
+                    }}
+                  >
+                    Show folder
+                  </button>
+                  <span className="min-w-0 truncate select-text text-[11px] text-[var(--laava-muted)]" title={status.folder}>
+                    {status.folder}
+                  </span>
+                </span>
+              )}
+              {folderError && <span className="mt-1 block text-[11.5px] text-[var(--laava-status-error)]">{folderError}</span>}
+            </li>
+            <li>
+              Click AskLaava in Chrome's extensions menu (the puzzle piece) and type this code: <b className="select-text font-semibold tracking-[0.08em]">{status.code}</b>
+            </li>
+          </ol>
+          <p className="mt-2 text-[11.5px] text-[var(--laava-muted)]">Until then, research reads the web without it.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function IntegrationsPage() {
   const { apps, accounts, loaded, error, connecting } = useConnectedApps();
   const [query, setQuery] = useState('');
@@ -135,6 +201,7 @@ export function IntegrationsPage() {
           Always ready, no sign-in: {builtIn.map((i) => i.name).join(', ')}. Agents use any app open on your PC through its window, and Chrome for the web.
         </p>
       </div>
+      <ChromeCard />
 
       <label className="laava-app-search mb-5">
         <Search className="size-3.5 shrink-0 text-[var(--laava-muted)]" aria-hidden />

@@ -4,13 +4,16 @@
  * it up and reads the pages itself, and every page it read is kept on the job
  * as a source, shown on its card.
  *
- * Both are fetched by the shell from the user's own PC (src-tauri/src/web.rs,
- * asked like a plain browser), never through a service that would see the searches. Search
- * results come from Brave Search's page, or DuckDuckGo's plain HTML page when Brave gives
- * none (DuckDuckGo answered this app with a bot check, 2026-11-13). Only reading (GET) is done:
- * nothing is posted to any site.
+ * When the user has added the AskLaava extension to their Chrome (Settings > Integrations > Chrome),
+ * both are done there: Google's results, and pages as the browser shows them (src/lib/chrome.ts).
+ * Search pages turn away a program reading them from this PC; the user's own browser is let in.
+ * Otherwise, or when Chrome fails, both are fetched by the shell from the user's own PC
+ * (src-tauri/src/web.rs, asked like a plain browser), never through a service that would see the
+ * searches: results from Brave Search's page, then Bing, DuckDuckGo and Wikipedia. Only reading
+ * is done: nothing is posted to any site.
  */
 
+import { chromeBrowser, type WebBrowser } from '../../chrome';
 import { callShell } from '../../desktop-shell';
 import { brainService } from '../../freellmapi';
 import { RESEARCH_ROUTES } from '../../model-routes';
@@ -79,6 +82,23 @@ const host = (url: string) => {
 /** A page's HTML, fetched by the shell. */
 export type FetchPage = (url: string, signal?: AbortSignal) => Promise<string>;
 const shellFetchPage: FetchPage = (url) => callShell<string>('web_get', { url });
+
+/**
+ * Pages read in the user's Chrome when it is connected (a page built by scripts is read whole there, and a site
+ * that turns away readers lets a browser in), else, or when Chrome could not, with `fetchPage`.
+ */
+export function chromeFirst(fetchPage: FetchPage, browser: WebBrowser | null = chromeBrowser): FetchPage {
+  if (!browser) return fetchPage;
+  return async (url, signal) => {
+    try {
+      const html = await browser.read(url, signal);
+      if (html.trim()) return html;
+    } catch (err) {
+      if (signal?.aborted) throw err;
+    }
+    return fetchPage(url, signal);
+  };
+}
 
 /** The address a Bing result link stands for: its links go through a redirect that carries the real address in `u`, base64. */
 export function bingAddress(href: string): string | null {
@@ -150,8 +170,16 @@ export function onTopic(results: readonly { title: string; snippet: string }[], 
   return about / results.length >= 0.3;
 }
 
-/** One search, on the first engine that is not resting and gives results about it. */
-export async function searchWeb(query: string, fetchPage: FetchPage, signal?: AbortSignal) {
+/**
+ * One search: in the user's Chrome when it is connected and its results are about the search, else on the first
+ * engine that is not resting and gives results about it.
+ */
+export async function searchWeb(query: string, fetchPage: FetchPage, signal?: AbortSignal, browser: WebBrowser | null = chromeBrowser) {
+  if (browser) {
+    const found = await browser.search(query, signal).catch(() => []);
+    if (onTopic(found, query)) return found.slice(0, RESULTS);
+    if (signal?.aborted) return [];
+  }
   const q = encodeURIComponent(query);
   for (const engine of ENGINES) {
     if ((resting.get(engine.name) ?? 0) > Date.now()) continue;
@@ -194,7 +222,9 @@ const askModel: ResearchDeps['ask'] = async (messages, { maxTokens, signal }) =>
   throw lastError instanceof Error ? lastError : new Error('No model answered.');
 };
 
-export function webTools(fetchPage: FetchPage = shellFetchPage, ask: ResearchDeps['ask'] = askModel): AgentTool[] {
+/** `fetchPage` reads pages when Chrome (`browser`) is not connected; null for no Chrome at all. */
+export function webTools(fetchPage: FetchPage = shellFetchPage, ask: ResearchDeps['ask'] = askModel, browser: WebBrowser | null = chromeBrowser): AgentTool[] {
+  const readWebPage = chromeFirst(fetchPage, browser);
   const researchTool: AgentTool<{ question?: unknown }> = {
     name: 'research',
     app: APP,
@@ -206,8 +236,8 @@ export function webTools(fetchPage: FetchPage = shellFetchPage, ask: ResearchDep
     async run(args, ctx) {
       const question = requireString(args, 'question');
       const found = await research(question, {
-        search: (q, signal) => searchWeb(q, fetchPage, signal),
-        fetchPage: (url, signal) => fetchPage(url, signal),
+        search: (q, signal) => searchWeb(q, fetchPage, signal, browser),
+        fetchPage: readWebPage,
         ask,
         signal: ctx.signal,
         progress: (label, kind) => ctx.progress?.(label, kind),
@@ -231,7 +261,7 @@ export function webTools(fetchPage: FetchPage = shellFetchPage, ask: ResearchDep
     describe: (args) => `Searching for “${typeof args.query === 'string' ? args.query : ''}”`,
     async run(args, ctx) {
       const query = requireString(args, 'query');
-      const results = await searchWeb(query, fetchPage, ctx.signal);
+      const results = await searchWeb(query, fetchPage, ctx.signal, browser);
       if (!results.length) throw new Error(`The search for "${query}" found nothing. Try other words.`);
       return { summary: `Found ${results.length} results for “${query}”`, data: { results } };
     },
@@ -242,13 +272,13 @@ export function webTools(fetchPage: FetchPage = shellFetchPage, ask: ResearchDep
     app: APP,
     kind: 'read',
     description:
-      'Opens a web page (usually one found with web_search) and reads its text, quietly, without opening a browser window. Every page read is listed to the user as a source. For a report, read three to five good pages from different sites.',
+      'Opens a web page (usually one found with web_search) and reads its text, quietly in the background. Every page read is listed to the user as a source. For a report, read three to five good pages from different sites.',
     parameters: { type: 'object', properties: { url: { type: 'string', description: 'The full address, starting with https://' } }, required: ['url'] },
     describe: (args) => `Reading ${typeof args.url === 'string' ? host(args.url) : 'a page'}`,
     async run(args, ctx) {
       const url = requireString(args, 'url');
       if (!/^https?:\/\//i.test(url)) throw new Error('That is not a web address: it must start with https://');
-      const page = readableText(await fetchPage(url, ctx.signal));
+      const page = readableText(await readWebPage(url, ctx.signal));
       if (page.text.length < 200) throw new Error(`${host(url)} gave almost no text (it may need a browser, or block reading). Try another result.`);
       const source: Source = { title: page.title || host(url), url };
       const cut = page.text.length > PAGE_CHARS;

@@ -17,10 +17,12 @@
 //!
 //! Agents reach the web through two plugins: `http` (requests the page cannot
 //! make itself because of CORS) and `opener` (a URL in the user's browser);
-//! what each may touch is listed in `capabilities/default.json`. What agents
+//! what each may touch is listed in `capabilities/default.json`. Research also runs in the user's own Chrome
+//! when they add the AskLaava extension (`chrome.rs`). What agents
 //! may do on the computer itself (apps, files, folders) is in `computer.rs`; what the shell
 //! can see and ask of other apps' windows is in `desktop.rs`, and what is playing in `media.rs`.
 
+mod chrome;
 mod computer;
 mod desktop;
 mod media;
@@ -298,6 +300,10 @@ pub fn run() {
       signin::await_sign_in,
       ui::desktop_ui,
       web::web_get,
+      chrome::chrome_status,
+      chrome::chrome_show_folder,
+      chrome::chrome_search,
+      chrome::chrome_read,
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {
@@ -324,6 +330,11 @@ pub fn run() {
         screens::cover(app.handle(), &window, screens::Screen::of(&monitor))?;
       }
       screens::keep_covering(app.handle(), &window);
+
+      // Research in the user's own Chrome, once they add the AskLaava extension (chrome.rs).
+      let chrome = chrome::ChromeBridge::new(app.path().app_data_dir().ok().map(|dir| dir.join("chrome-pairing.json")));
+      chrome.listen();
+      app.manage(chrome);
       // Not shown yet: the loop below shows it once the page reports in.
       window.set_ignore_cursor_events(true)?;
 

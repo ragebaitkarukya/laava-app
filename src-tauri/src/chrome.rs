@@ -446,7 +446,25 @@ pub fn chrome_open_extensions() -> Result<(), String> {
     }
   }
   let chrome = places.into_iter().find(|p| p.exists()).ok_or("Chrome is not installed on this PC.")?;
-  std::process::Command::new(chrome).arg("chrome://extensions/").spawn().map(|_| ()).map_err(|e| format!("Could not open Chrome: {e}"))
+  let mut command = std::process::Command::new(chrome);
+  // With several profiles, Chrome started bare shows its profile picker and then forgets the page it was asked for
+  // (owner, 2026-11-16): it is told which profile, the one open now or else the one used last, so the page opens in it.
+  if let Some(profile) = std::env::var("LOCALAPPDATA").ok().and_then(|base| {
+    let state = std::fs::read_to_string(PathBuf::from(base).join(r"Google\Chrome\User Data\Local State")).ok()?;
+    chrome_profile(&state)
+  }) {
+    command.arg(format!("--profile-directory={profile}"));
+  }
+  command.arg("chrome://extensions/").spawn().map(|_| ()).map_err(|e| format!("Could not open Chrome: {e}"))
+}
+
+/// The Chrome profile to open, from Chrome's own "Local State": the first one open right now, else the one used last.
+fn chrome_profile(local_state: &str) -> Option<String> {
+  let state: Value = serde_json::from_str(local_state).ok()?;
+  let profile = state.get("profile")?;
+  let open = profile.get("last_active_profiles").and_then(Value::as_array).and_then(|list| list.iter().find_map(Value::as_str));
+  let last = profile.get("last_used").and_then(Value::as_str);
+  open.or(last).filter(|name| !name.is_empty() && !name.contains(['"', '\\', '/'])).map(str::to_string)
 }
 
 /// A search in the user's Chrome: the results on Google's page (Bing's when Google asks for a check).
@@ -485,6 +503,15 @@ mod tests {
 
   const EXTENSION: &str = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
   const OTHER_EXTENSION: &str = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba";
+
+  #[test]
+  fn opens_chrome_in_the_profile_open_now_else_the_one_used_last() {
+    assert_eq!(chrome_profile(r#"{"profile":{"last_used":"Profile 2","last_active_profiles":["Profile 3","Default"]}}"#).as_deref(), Some("Profile 3"));
+    assert_eq!(chrome_profile(r#"{"profile":{"last_used":"Profile 2","last_active_profiles":[]}}"#).as_deref(), Some("Profile 2"));
+    assert_eq!(chrome_profile(r#"{"profile":{}}"#), None);
+    assert_eq!(chrome_profile(r#"{"profile":{"last_used":"..\\evil"}}"#), None);
+    assert_eq!(chrome_profile("not json"), None);
+  }
 
   #[test]
   fn only_a_chrome_extension_may_connect() {

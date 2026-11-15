@@ -1,10 +1,11 @@
 //! AskLaava desktop shell.
 //!
-//! One transparent, always-on-top window covers the primary monitor and hosts
-//! the companion UI (mascot, chat panel, drawing cards). Everywhere the UI is
-//! not, mouse input passes straight through to the user's desktop: the page
-//! reports the rectangles its surfaces occupy, and a small loop here turns
-//! click-through off only while the cursor is over one of them.
+//! One transparent, always-on-top window covers one monitor and hosts the
+//! companion UI (mascot, chat panel, drawing cards): the primary monitor at
+//! start, then whichever one the user last called AskLaava on (`screens.rs`).
+//! Everywhere the UI is not, mouse input passes straight through to the user's
+//! desktop: the page reports the rectangles its surfaces occupy, and a small
+//! loop here turns click-through off only while the cursor is over one of them.
 //!
 //! The window covers the whole screen and sits above everything, so it is
 //! shown only while the page keeps reporting. If the page stops (it failed to
@@ -12,7 +13,7 @@
 //! wrong with the page, it cannot cover the user's screen.
 //!
 //! Also here: the global summon shortcut (Alt+Space), a real screenshot of the
-//! primary monitor for "look at my screen" questions, and a tray icon.
+//! monitor AskLaava is on for "look at my screen" questions, and a tray icon.
 //!
 //! Agents reach the web through two plugins: `http` (requests the page cannot
 //! make itself because of CORS) and `opener` (a URL in the user's browser);
@@ -24,6 +25,7 @@ mod computer;
 mod desktop;
 mod media;
 mod screen_text;
+mod screens;
 mod signin;
 mod ui;
 mod web;
@@ -34,7 +36,7 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 const WINDOW: &str = "main";
@@ -86,8 +88,8 @@ fn set_hit_regions(regions: Vec<[f64; 4]>, state: tauri::State<HitRegions>) {
   *state.0.lock().unwrap() = PageReport { regions, at: Some(Instant::now()) };
 }
 
-/// A JPEG of the primary monitor as a data URL, or of one part of it: `region` is
-/// `[x, y, width, height]` in the screen's own pixels (the part the user marked).
+/// A JPEG of the monitor AskLaava is on as a data URL, or of one part of it: `region` is
+/// `[x, y, width, height]` in the screen's own pixels from its top-left corner (the part the user marked).
 ///
 /// AskLaava itself is never in it: when the user lets AskLaava show in captures, it is hidden from capture for the
 /// moment of the shot, so what it reads is the screen beneath it.
@@ -97,14 +99,16 @@ async fn capture_screen(region: Option<[f64; 4]>, app: AppHandle) -> Result<Stri
   to_jpeg_url(&shot.picture)
 }
 
-/// What `look_at_screen` saw: the picture for the model, every word on it with its exact box, and where the
-/// picture sits on the screen. Boxes are in the picture's pixels; `origin` and `size` in the screen's own pixels.
+/// What `look_at_screen` saw: the picture for the model, every word on it with its exact box, where the
+/// picture sits on the screen, and which monitor that is (marks made from it belong there). Boxes are in the
+/// picture's pixels; `origin` and `size` in the screen's own pixels.
 #[derive(serde::Serialize)]
 struct ScreenLook {
   image: String,
   words: Vec<screen_text::Word>,
   origin: [u32; 2],
   size: [u32; 2],
+  screen: Option<screens::Screen>,
 }
 
 /// Words are read from a picture enlarged this much first: small print (11-12 px) is read far better, and the
@@ -116,7 +120,7 @@ const READ_UPSCALE: f32 = 2.0;
 /// exactly on what they mark.
 #[tauri::command]
 async fn look_at_screen(region: Option<[f64; 4]>, app: AppHandle) -> Result<ScreenLook, String> {
-  let Shot { picture, origin } = grab_without_overlay(&app, region).await?;
+  let Shot { picture, origin, screen } = grab_without_overlay(&app, region).await?;
   let (picture, words) = tauri::async_runtime::spawn_blocking(move || {
     // A screen Windows cannot read (a language without a reader, a failure) still gets its picture looked at.
     let words = screen_text::read_words(&picture, READ_UPSCALE).unwrap_or_else(|e| {
@@ -129,13 +133,14 @@ async fn look_at_screen(region: Option<[f64; 4]>, app: AppHandle) -> Result<Scre
   .map_err(|e| e.to_string())?;
   let image = to_jpeg_url(&picture)?;
   let size = [picture.width(), picture.height()];
-  Ok(ScreenLook { image, words, origin, size })
+  Ok(ScreenLook { image, words, origin, size, screen })
 }
 
-/// A screenshot and where on the primary monitor its top-left corner is (not 0, 0 for a marked part).
+/// A screenshot, where on its monitor its top-left corner is (not 0, 0 for a marked part), and that monitor.
 struct Shot {
   picture: xcap::image::RgbaImage,
   origin: [u32; 2],
+  screen: Option<screens::Screen>,
 }
 
 /// Takes the shot with AskLaava's own window left out of it (see `capture_screen`).
@@ -148,7 +153,8 @@ async fn grab_without_overlay(app: &AppHandle, region: Option<[f64; 4]>) -> Resu
     }
     std::thread::sleep(std::time::Duration::from_millis(80)); // one frame for the window to leave the picture
   }
-  let shot = tauri::async_runtime::spawn_blocking(move || capture_primary_monitor(region))
+  let screen = app.state::<screens::OverlayScreen>().get();
+  let shot = tauri::async_runtime::spawn_blocking(move || capture_monitor(screen, region))
     .await
     .map_err(|e| e.to_string())?;
   if shown && app.state::<CaptureVisible>().0.load(std::sync::atomic::Ordering::Relaxed) {
@@ -165,10 +171,20 @@ fn primary_monitor() -> Result<xcap::Monitor, String> {
   monitors.into_iter().nth(index).ok_or_else(|| "no monitor found".into())
 }
 
-fn capture_primary_monitor(region: Option<[f64; 4]>) -> Result<Shot, String> {
+/// The monitor AskLaava's window covers (found by its middle), else the primary one.
+fn monitor_of(screen: Option<screens::Screen>) -> Result<xcap::Monitor, String> {
+  match screen.map(|s| s.centre()).and_then(|(x, y)| xcap::Monitor::from_point(x, y).ok()) {
+    Some(monitor) => Ok(monitor),
+    None => primary_monitor(),
+  }
+}
+
+/// A shot of the monitor AskLaava is on. `region` is relative to that monitor's top-left corner, which is where
+/// the window's is: the page's pixels times its pixel ratio, with no offset to add.
+fn capture_monitor(screen: Option<screens::Screen>, region: Option<[f64; 4]>) -> Result<Shot, String> {
   use xcap::image;
 
-  let mut shot = primary_monitor()?.capture_image().map_err(|e| e.to_string())?;
+  let mut shot = monitor_of(screen)?.capture_image().map_err(|e| e.to_string())?;
   let mut origin = [0, 0];
   // A marked part is cut out before any scaling, so it reaches the model as sharp as it is on screen.
   if let Some([x, y, width, height]) = region {
@@ -180,7 +196,7 @@ fn capture_primary_monitor(region: Option<[f64; 4]>) -> Result<Shot, String> {
     shot = image::imageops::crop_imm(&shot, x, y, width, height).to_image();
     origin = [x, y];
   }
-  Ok(Shot { picture: shot, origin })
+  Ok(Shot { picture: shot, origin, screen })
 }
 
 /// The picture scaled down to what a model needs, as a JPEG data URL.
@@ -213,6 +229,8 @@ fn quit_app(app: AppHandle) {
 fn summon(app: &AppHandle) {
   let mut had_focus = false;
   if let Some(window) = app.get_webview_window(WINDOW) {
+    // Called on another monitor, AskLaava goes there first.
+    screens::follow_pointer(app, &window);
     had_focus = window.is_focused().unwrap_or(false);
     let _ = window.set_focus();
   }
@@ -233,6 +251,7 @@ pub fn run() {
   tauri::Builder::default()
     .manage(HitRegions::default())
     .manage(CaptureVisible::default())
+    .manage(screens::OverlayScreen::default())
     .manage(computer::InstalledApps::default())
     .manage(desktop::LastForeground::default())
     .manage(desktop::WantsKeyboard::default())
@@ -258,6 +277,7 @@ pub fn run() {
       look_at_screen,
       quit_app,
       debug_summon,
+      screens::overlay_screen,
       computer::apps_list,
       computer::app_launch,
       computer::fs_list,
@@ -284,8 +304,8 @@ pub fn run() {
         app.handle().plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())?;
       }
 
-      // Cover the primary monitor. One pixel short of its height, so Windows does not treat
-      // the overlay as a full-screen app (which would push the taskbar behind it).
+      // Cover the primary monitor to start with (one pixel short of its height: see `Screen::overlay`); it moves to
+      // another monitor when the user calls AskLaava there (`screens::follow_pointer`).
       // The window is made here rather than from the config alone so that the page's request for the
       // microphone (dictation) is answered by the shell. The webview's own prompt would sit in a window
       // that passes clicks through, where it could never be answered.
@@ -297,11 +317,9 @@ pub fn run() {
         })
         .build()?;
       if let Some(monitor) = window.primary_monitor()? {
-        let size = monitor.size();
-        let origin = monitor.position();
-        window.set_position(PhysicalPosition::new(origin.x, origin.y))?;
-        window.set_size(PhysicalSize::new(size.width, size.height.saturating_sub(1)))?;
+        screens::cover(app.handle(), &window, screens::Screen::of(&monitor))?;
       }
+      screens::keep_covering(app.handle(), &window);
       // Not shown yet: the loop below shows it once the page reports in.
       window.set_ignore_cursor_events(true)?;
 
@@ -381,6 +399,11 @@ pub fn run() {
 
           // Alt held: the page is told (it does not have the keyboard), and the mouse is AskLaava's everywhere.
           let alt_now = desktop::alt_down();
+          // On another monitor AskLaava goes there first, so a brush over it lands on AskLaava. Not while a button is
+          // held: a brush (or a drag) is already under way where AskLaava is, and must not jump monitors half-way.
+          if alt_now && !desktop::mouse_button_down() {
+            screens::follow_pointer(&handle, &window);
+          }
           if alt_now != alt {
             alt = alt_now;
             let _ = handle.emit(FOCUS_KEY_EVENT, alt);

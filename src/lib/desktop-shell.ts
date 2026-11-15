@@ -16,8 +16,11 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 export const isDesktopShell = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 /**
- * A screenshot of the primary monitor as a JPEG data URL, or of one part of it (`area`, in the
+ * A screenshot of the monitor AskLaava is on as a JPEG data URL, or of one part of it (`area`, in the
  * page's pixels: the part the user marked). Null when not on the desktop or it failed.
+ *
+ * The window's top-left corner is that monitor's, on any monitor (src-tauri/src/screens.rs), so the
+ * page's pixels times its pixel ratio are the monitor's own pixels.
  */
 export async function captureScreen(area: { x: number; y: number; w: number; h: number } | null = null): Promise<string | null> {
   if (!isDesktopShell) return null;
@@ -29,6 +32,48 @@ export async function captureScreen(area: { x: number; y: number; w: number; h: 
     return null;
   }
 }
+
+/** A monitor, in the desktop's physical pixels (the primary's top-left corner is 0, 0), and its scale (1.5 at 150 %). */
+export interface ShellScreen {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scale: number;
+}
+
+/** A name for a monitor, from where it is on the desktop: '' for none (in a browser, or not yet known). */
+export function screenKey(screen: ShellScreen | null | undefined): string {
+  return screen ? `${screen.x},${screen.y},${screen.width}x${screen.height}` : '';
+}
+
+let screenHere = '';
+let watchingScreen = false;
+const screenListeners = new Set<() => void>();
+
+/**
+ * The monitor AskLaava's window is on, by `screenKey`. The shell moves the window to the monitor the
+ * pointer is on when AskLaava is called there (Alt + Space, the tray, holding Alt); subscribers hear
+ * of each move. Always '' in a browser.
+ */
+export const overlayScreen = {
+  key: (): string => screenHere,
+  subscribe(listener: () => void): () => void {
+    screenListeners.add(listener);
+    if (isDesktopShell && !watchingScreen) {
+      watchingScreen = true;
+      const set = (screen: ShellScreen | null) => {
+        const key = screenKey(screen);
+        if (key === screenHere) return;
+        screenHere = key;
+        for (const each of screenListeners) each();
+      };
+      void listen<ShellScreen>('laava://screen', (event) => set(event.payload));
+      void invoke<ShellScreen | null>('overlay_screen').then(set, () => {});
+    }
+    return () => void screenListeners.delete(listener);
+  },
+};
 
 /** A window on the user's screen: its title and the program it belongs to ("chrome", "spotify"). */
 export interface OpenWindow {

@@ -584,4 +584,43 @@ mod tests {
     std::thread::sleep(Duration::from_millis(100));
     assert!(bridge.connected());
   }
+
+  /// With a real Chrome (tests/live/chrome-extension.live.mjs starts one with the extension and pairs it):
+  /// listens on the real port, prints the code, and searches and reads once the extension is connected.
+  /// `cargo test --lib live_chrome -- --ignored --nocapture`
+  #[test]
+  #[ignore]
+  fn live_chrome() {
+    let bridge = ChromeBridge::new(None);
+    bridge.listen();
+    println!("CODE {}", bridge.code());
+    let started = Instant::now();
+    while !bridge.connected() {
+      assert!(started.elapsed() < Duration::from_secs(120), "the extension did not connect");
+      std::thread::sleep(Duration::from_millis(200));
+    }
+    println!("CONNECTED");
+    let answer = bridge.ask(json!({ "type": "search", "query": "global warming evidence" }), SEARCH_WAIT).unwrap();
+    let found = results_of(&answer);
+    println!("SEARCH on {} ({}): {} results: {:#?}", answer["engine"], answer["note"], found.len(), found.iter().take(3).collect::<Vec<_>>());
+    assert!(!found.is_empty());
+    let page = bridge.ask(json!({ "type": "read", "url": "https://en.wikipedia.org/wiki/Global_warming" }), READ_WAIT).unwrap();
+    let html = page["html"].as_str().unwrap_or("");
+    println!("READ {} chars from {}", html.len(), page["url"]);
+    assert!(html.len() > 10_000 && !html.contains("<script>"));
+    let three: Vec<_> = ["https://example.com/", "https://www.iana.org/help/example-domains", "https://www.w3.org/", "https://www.rfc-editor.org/"]
+      .into_iter()
+      .map(|url| {
+        let bridge = bridge.clone();
+        std::thread::spawn(move || bridge.ask(json!({ "type": "read", "url": url }), READ_WAIT).map(|p| p["url"].clone()))
+      })
+      .collect();
+    for read in three {
+      println!("READ AT ONCE {:?}", read.join().unwrap());
+    }
+    let refused = bridge.ask(json!({ "type": "read", "url": "http://127.0.0.1:47815/" }), READ_WAIT);
+    println!("LOCAL {refused:?}");
+    assert!(refused.is_err());
+    println!("DONE");
+  }
 }

@@ -435,6 +435,20 @@ pub fn chrome_show_folder(app: AppHandle) -> Result<(), String> {
   tauri_plugin_opener::reveal_item_in_dir(&folder).map_err(|e| e.to_string())
 }
 
+/// Opens Chrome's own extensions page (chrome://extensions), where the extension is added. A web page cannot link
+/// there, and the default browser may not be Chrome, so Chrome itself is started with it.
+#[tauri::command]
+pub fn chrome_open_extensions() -> Result<(), String> {
+  let mut places: Vec<PathBuf> = Vec::new();
+  for var in ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"] {
+    if let Ok(base) = std::env::var(var) {
+      places.push(PathBuf::from(base).join(r"Google\Chrome\Application\chrome.exe"));
+    }
+  }
+  let chrome = places.into_iter().find(|p| p.exists()).ok_or("Chrome is not installed on this PC.")?;
+  std::process::Command::new(chrome).arg("chrome://extensions/").spawn().map(|_| ()).map_err(|e| format!("Could not open Chrome: {e}"))
+}
+
 /// A search in the user's Chrome: the results on Google's page (Bing's when Google asks for a check).
 #[tauri::command]
 pub async fn chrome_search(query: String, bridge: tauri::State<'_, ChromeBridge>) -> Result<Vec<Found>, String> {

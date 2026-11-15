@@ -13,7 +13,7 @@
  * is done: nothing is posted to any site.
  */
 
-import { chromeBrowser, type WebBrowser } from '../../chrome';
+import { CHROME_NEEDED, chromeBrowser, researchNeedsChrome, type WebBrowser } from '../../chrome';
 import { callShell } from '../../desktop-shell';
 import { brainService } from '../../freellmapi';
 import { RESEARCH_ROUTES } from '../../model-routes';
@@ -223,7 +223,7 @@ const askModel: ResearchDeps['ask'] = async (messages, { maxTokens, signal }) =>
 };
 
 /** `fetchPage` reads pages when Chrome (`browser`) is not connected; null for no Chrome at all. */
-export function webTools(fetchPage: FetchPage = shellFetchPage, ask: ResearchDeps['ask'] = askModel, browser: WebBrowser | null = chromeBrowser): AgentTool[] {
+export function webTools(fetchPage: FetchPage = shellFetchPage, ask: ResearchDeps['ask'] = askModel, browser: WebBrowser | null = chromeBrowser, needsChrome: () => Promise<boolean> = researchNeedsChrome): AgentTool[] {
   const readWebPage = chromeFirst(fetchPage, browser);
   const researchTool: AgentTool<{ question?: unknown }> = {
     name: 'research',
@@ -235,6 +235,8 @@ export function webTools(fetchPage: FetchPage = shellFetchPage, ask: ResearchDep
     describe: (args) => `Researching “${typeof args.question === 'string' ? args.question : ''}”`,
     async run(args, ctx) {
       const question = requireString(args, 'question');
+      // Research runs in the user's own Chrome: without the extension, the user is shown how to add it instead.
+      if (await needsChrome()) return { summary: 'Needs AskLaava in Chrome first', data: { needs: 'chrome' }, final: CHROME_NEEDED, needs: 'chrome' as const };
       const found = await research(question, {
         search: (q, signal) => searchWeb(q, fetchPage, signal, browser),
         fetchPage: readWebPage,

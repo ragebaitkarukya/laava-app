@@ -302,6 +302,7 @@ pub fn run() {
       web::web_get,
       chrome::chrome_status,
       chrome::chrome_show_folder,
+      chrome::chrome_open_extensions,
       chrome::chrome_search,
       chrome::chrome_read,
     ])

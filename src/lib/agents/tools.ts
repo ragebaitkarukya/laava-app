@@ -34,6 +34,8 @@ export interface Source {
 export interface ToolOutcome {
   /** What happened, for the activity log, in plain words ("Opened it in Chrome"). */
   summary: string;
+  /** The job could not go on without something the user must add first (the AskLaava extension in Chrome, for research). */
+  needs?: 'chrome';
   /** What the model gets back to plan its next step with. */
   data: unknown;
   /** The result is now on screen in another app (a page opened in the browser), so AskLaava's panel should get out of its way. */

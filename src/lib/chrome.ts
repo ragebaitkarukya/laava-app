@@ -60,3 +60,27 @@ export async function chromeStatus(): Promise<ChromeStatus | null> {
 export function showChromeExtensionFolder(): Promise<void> {
   return callShell('chrome_show_folder');
 }
+
+/** Opens Chrome's own extensions page (chrome://extensions), where the extension is added. */
+export function openChromeExtensionsPage(): Promise<void> {
+  return callShell('chrome_open_extensions');
+}
+
+/**
+ * Research needs the extension (owner, 2026-11-16: search engines turn a program away, the user's own Chrome is let
+ * in): true when this is the desktop app and Chrome is not connected, so the user is shown how to add it first.
+ * False in a browser preview (no Chrome to connect) and when the shell cannot be asked.
+ */
+export async function researchNeedsChrome(): Promise<boolean> {
+  const status = await chromeStatus();
+  return status !== null && !status.connected;
+}
+
+/** A message that plainly asks for research on the web (a cheap first look; an agent decides the rest). */
+export function asksForResearch(text: string): boolean {
+  return /\b(?:research|search (?:the web|online|the internet|for)|look (?:it |this |that )?up|find out|google|latest news|with sources|cite sources|deep dive)\b/i.test(text);
+}
+
+/** What AskLaava says when research needs Chrome first: said aloud too when the question was spoken. */
+export const CHROME_NEEDED =
+  'To research, I use your own Chrome, so websites don\'t block me. Add the AskLaava extension to Chrome once (steps below), then I can start.';

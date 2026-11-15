@@ -24,6 +24,8 @@ import { isLongAnswer, LongAnswer } from './LongAnswer';
 import { asksFor3D, hideOffer, NO_TO_OFFER, takeOffer, YES_TO_OFFER } from '../../lib/scene3d/offer';
 import { speaker } from '../../lib/voice/app-speaker';
 import { shownWhileArriving, textBlocks, typingMs } from '../../lib/chat-blocks';
+import { asksForResearch, CHROME_NEEDED, researchNeedsChrome } from '../../lib/chrome';
+import { ChromeSetupCard } from './ChromeSetupCard';
 import { asksToTeach, teach } from '../../lib/teach/teach';
 import { askTutor } from '../../lib/teach/ask';
 import type { NotesPad } from '../../lib/lesson-controller';
@@ -35,6 +37,8 @@ export interface ChatMessage {
   timestamp: number;
   /** The reply is about a thing worth turning round: "Make it in 3D?" is asked under it, until answered. */
   offer3d?: boolean;
+  /** Research needs the AskLaava extension in Chrome first: the steps are shown under the reply; this is what to research once it is added. */
+  chromeSetup?: string;
 }
 
 /**
@@ -169,6 +173,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   useEffect(
     () =>
       agents.on('finished', (job) => {
+        // A job that stopped because research needs Chrome: the steps to add it, under its card.
+        if (job.needs === 'chrome') setMessages((prev) => [...prev, { id: `assistant-chrome-${job.id}`, role: 'assistant', content: CHROME_NEEDED, timestamp: Date.now(), chromeSetup: job.request }]);
         if (!spokenJobs.current.delete(job.id) || job.status === 'stopped' || !job.result) return;
         speaker.begin();
         speaker.push(job.result.split('\n').slice(0, 3).join(' '));
@@ -283,6 +289,18 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     // A message that sounded like a request to do something, and that no agent took: chat answers it,
     // but chat cannot act, so its reply is checked before it is shown (see action-claims.ts).
     let unhandledAsk: keyof typeof NOTHING_DONE | null = null;
+
+    // Research runs in the user's own Chrome: a plain ask for it, with the extension not added, is answered with how to
+    // add it, before any agent starts (so it costs no agent message).
+    if (settingsStore.get().agentsEnabled && asksForResearch(text) && (await researchNeedsChrome())) {
+      if (abortController.signal.aborted) return;
+      abortControllerRef.current = null;
+      setIsStreaming(false);
+      if (spoken) speaker.push(CHROME_NEEDED);
+      speaker.end();
+      setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: CHROME_NEEDED, timestamp: Date.now(), chromeSetup: text }]);
+      return;
+    }
 
     // A task goes to a background agent, which answers with its card; the chat is free again at once.
     // Drawing or writing on the screen is the screen pen's work, even when it says "write": never an agent's.
@@ -604,6 +622,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
                     </div>
                   )}
                   {msg.offer3d && showing >= blocks.length && <Offer3D onAnswer={(yes) => answerOffer(msg, yes)} />}
+                  {msg.chromeSetup !== undefined && <ChromeSetupCard request={msg.chromeSetup} onResearch={(request) => void sendMessage(request)} />}
                 </div>
               );
             })()

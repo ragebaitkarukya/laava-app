@@ -50,6 +50,8 @@ export interface AgentJob {
   durationMs: number | null;
   /** A question the job is waiting on the user for (their OK for something), with the answers to choose from; null otherwise. */
   asking?: { question: string; options: readonly [allow: string, refuse: string] } | null;
+  /** It stopped for something the user must add first (the AskLaava extension in Chrome, for research). */
+  needs?: 'chrome';
 }
 
 /**
@@ -485,6 +487,7 @@ export class AgentHub {
       if (stage !== null) this.endStep(id, stage, { status: 'done' });
       this.endStep(id, stepId, { status: 'done', label: named(outcome.summary) });
       const read = outcome.sources;
+      if (outcome.needs) this.patch(id, (j) => ({ ...j, needs: outcome.needs }));
       if (outcome.final && !member) this.patch(id, (j) => ({ ...j, sources: read ?? [] }));
       else if (read?.length) this.patch(id, (j) => ({ ...j, sources: [...j.sources, ...read.filter((s) => !j.sources.some((had) => had.url === s.url))] }));
       if (outcome.showsElsewhere) this.emit('shownElsewhere', id);

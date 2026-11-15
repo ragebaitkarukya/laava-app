@@ -311,6 +311,10 @@ pub fn run() {
       // that passes clicks through, where it could never be answered.
       let config = app.config().app.windows.iter().find(|w| w.label == WINDOW).ok_or("main window missing from the config")?.clone();
       let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+        // AskLaava answers a spoken question aloud, and the question comes through Alt + Space, which is not a click
+        // in the page: sound must not wait for one. (Replacing the browser arguments drops wry's defaults, so they
+        // are given again first.)
+        .additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required")
         .on_permission_request(|_, kind| match kind {
           tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
           _ => tauri::webview::PermissionResponse::Default,

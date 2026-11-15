@@ -1,7 +1,8 @@
+import { LaavaPointer, POINTER_TIP } from '../ui/LaavaPointer';
 import React from 'react';
 import { SLIPPAD_CONFIG } from '../../lib/drawing-engine/config.ts';
 
-export type PenStyle = 'dot' | 'arrow' | 'nib';
+export type PenStyle = 'dot' | 'arrow' | 'nib' | 'laava';
 
 interface PenNibProps {
   x: number;
@@ -23,6 +24,15 @@ export const PenNib: React.FC<PenNibProps> = ({
   angleRad = 0,
 }) => {
   if (!visible) return null;
+
+  // AskLaava's own cursor: the shiny rounded triangle, its tip on the point being drawn.
+  if (style === 'laava') {
+    return (
+      <div className="absolute pointer-events-none z-40" style={{ left: `${x}px`, top: `${y}px`, transform: `translate(${-POINTER_TIP.x}px, ${-POINTER_TIP.y}px)` }}>
+        <LaavaPointer />
+      </div>
+    );
+  }
 
   // 1. Minimal Blue Dot style (matching HeyClicky reference)
   if (style === 'dot') {

@@ -12,6 +12,7 @@
  * Writing is timed by requestAnimationFrame and performance.now, so a test that drives the clock drives it too.
  */
 
+import { LaavaPointer } from '../ui/LaavaPointer';
 import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { SLIPPAD_CONFIG } from '../../lib/drawing-engine/config.ts';
 
@@ -245,15 +246,7 @@ export const AskLaavaCursor = forwardRef<CursorHandle>(function AskLaavaCursor(_
       <div ref={root} className="laava-tour-cursor" aria-hidden style={{ opacity: 0, transform: 'translate(-100px, -100px)' }}>
         <div ref={arrow} className="laava-tour-arrow">
           {/* An equilateral triangle (sides of 18), pointing up and to the left from (3, 3), its corners rounded and its sides gently bowed. */}
-          <svg width="24" height="24" viewBox="0 0 24 24">
-            <path
-              d="M5.13 3.57 Q11.89 4.55 18.23 7.07 Q20.36 7.64 18.8 9.2 Q14.57 14.57 9.2 18.8 Q7.64 20.36 7.07 18.23 Q4.55 11.89 3.57 5.13 Q3 3 5.13 3.57 Z"
-              fill="#c6def1"
-              stroke="#1d1d1d"
-              strokeWidth="1.6"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <LaavaPointer />
         </div>
         <span className="laava-tour-tag">Laava</span>
       </div>

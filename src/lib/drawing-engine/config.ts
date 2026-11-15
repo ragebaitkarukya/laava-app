@@ -70,7 +70,7 @@ export interface SlipPadConfig {
 
   // Pen Configuration
   pen: {
-    style: 'dot' | 'arrow' | 'nib';
+    style: 'dot' | 'arrow' | 'nib' | 'laava';
     dotRadius: number;
     dotColor: string;
   };
@@ -152,7 +152,7 @@ export const SLIPPAD_CONFIG: SlipPadConfig = {
     easing: 'easeOutQuad',     // Measured best fit: RMSE 0.0417 (3.4x lower than linear)
   },
   pen: {
-    style: 'dot',
+    style: 'laava', // AskLaava's own shiny triangle (owner, 2026-11-16), the same cursor as everywhere else
     dotRadius: 3.5,
     dotColor: '#2563EB',
   },

@@ -381,6 +381,7 @@ async function runMember(m: Member, run: MemberRun): Promise<Packet> {
   const did: string[] = [];
   let said = '';
   for (let n = 0; n < run.turns; n++) {
+    if (signal.aborted) throw new Error('Stopped.');
     const last = n === run.turns - 1;
     if (last && n > 0) messages.push({ role: 'user', content: LAST_TURN });
     board.turns++;

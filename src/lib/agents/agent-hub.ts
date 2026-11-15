@@ -469,7 +469,8 @@ export class AgentHub {
   ): Promise<{ result: unknown; final?: string } | StepResult> {
     const tool = (member?.tools ?? this.tools).find((t) => t.name === name);
     const named = (label: string) => (member ? `${member.title} · ${label}` : label);
-    const stepId = this.addStep(id, named(tool ? tool.describe(args) : `Tried “${name}”, which it cannot do`), tool ? kindOf(tool, args) : null, tool?.app, name);
+    // A member reaching for a tool it was not given did nothing, so its step is not one that "changed something and failed".
+    const stepId = this.addStep(id, named(tool ? tool.describe(args) : `Tried “${name}”, which it cannot do`), tool ? kindOf(tool, args) : null, tool?.app, tool || !member ? name : undefined);
     try {
       if (!tool) throw new Error(`There is no tool named ${name}.`);
       // A long tool's stages go on the trail as steps of their own; the tool's own step is the last, when it ends.

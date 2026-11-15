@@ -1,6 +1,6 @@
 /**
  * AskLaava's cursor, wherever it appears (the introduction, the SlipPad's pen, the pen on the screen): an equilateral
- * triangle with rounded corners and gently bowed sides, pointing up and to the left, in a glossy pearl that "pops out
+ * triangle with rounded corners and gently bowed sides, pointing up and to the left, in a glossy pearl with no outline that "pops out
  * shiny" (owner, 2026-11-14 and 2026-11-16). One cursor everywhere, so a lesson moving from the screen to the SlipPad
  * is visibly the same hand.
  */
@@ -15,7 +15,7 @@ const SHAPE = 'M5.13 3.57 Q11.89 4.55 18.23 7.07 Q20.36 7.64 18.8 9.2 Q14.57 14.
 export function LaavaPointer({ size = 24 }: { size?: number }) {
   const id = useId().replace(/:/g, '');
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" style={{ overflow: 'visible', filter: 'drop-shadow(0 1.5px 2px rgb(0 0 0 / 35%))' }} aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 24 24" style={{ overflow: 'visible', filter: 'drop-shadow(0 1px 1.5px rgb(0 0 0 / 30%)) drop-shadow(0 2px 5px rgb(0 0 0 / 22%))' }} aria-hidden>
       <defs>
         {/* Pearl: white at the tip, rose, then sky at the far corners. */}
         <linearGradient id={`${id}-pearl`} x1="3" y1="3" x2="19" y2="19" gradientUnits="userSpaceOnUse">
@@ -29,7 +29,8 @@ export function LaavaPointer({ size = 24 }: { size?: number }) {
           <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d={SHAPE} fill={`url(#${id}-pearl)`} stroke="#1d1d1d" strokeWidth="1.5" strokeLinejoin="round" />
+      {/* No outline (owner, 2026-11-16: "do not add black borders around it"): the soft shadow keeps it visible on white. */}
+      <path d={SHAPE} fill={`url(#${id}-pearl)`} />
       <path d="M6.2 5.1 Q11 5.9 15.6 7.7 Q11.2 9.4 7.6 12.8 Q6.6 8.9 6.2 5.1 Z" fill={`url(#${id}-shine)`} />
       <circle cx="6.4" cy="6.2" r="0.9" fill="#ffffff" opacity="0.9" />
     </svg>

@@ -22,6 +22,7 @@ import { LaavaComposer } from './LaavaComposer';
 import { SafeMarkdown } from './SafeMarkdown';
 import { isLongAnswer, LongAnswer } from './LongAnswer';
 import { asksFor3D, hideOffer, NO_TO_OFFER, takeOffer, YES_TO_OFFER } from '../../lib/scene3d/offer';
+import { speaker } from '../../lib/voice/app-speaker';
 
 export interface ChatMessage {
   id: string;
@@ -63,8 +64,11 @@ interface LaavaCompanionChatProps {
   agents: AgentHub;
   /** Changes when the user explicitly opens the panel; the composer takes focus then (and only then). */
   focusRequest?: number;
-  /** A message to send on the user's behalf (a follow-up chip on a card); a new id sends it once. */
-  askRequest?: { id: number; text: string };
+  /**
+   * A message to send on the user's behalf (a follow-up chip on a card, or what the user said with Alt + Space); a
+   * new id sends it once. `spoken`: it was said aloud, so the reply is said aloud too (and written, as always).
+   */
+  askRequest?: { id: number; text: string; spoken?: boolean };
   /** The user said yes to "Make it in 3D?": build what the conversation (ending in their yes) is about. */
   onMake3D?: (history: { role: 'user' | 'assistant'; content: string }[], turn: string) => void;
   /**
@@ -142,6 +146,18 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const streamedTextRef = useRef('');
+  /** Jobs started by a spoken message: what each did is said aloud when it ends, in the job's own words. */
+  const spokenJobs = useRef(new Set<number>());
+  useEffect(
+    () =>
+      agents.on('finished', (job) => {
+        if (!spokenJobs.current.delete(job.id) || job.status === 'stopped' || !job.result) return;
+        speaker.begin();
+        speaker.push(job.result.split('\n').slice(0, 3).join(' '));
+        speaker.end();
+      }),
+    [agents]
+  );
 
   const mode: ConversationMode = listening
     ? 'listening'
@@ -195,8 +211,12 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     lastTopRef.current = el.scrollTop;
   };
 
-  const sendMessage = async (text: string, base: ConversationEntry[] = messages) => {
+  const sendMessage = async (text: string, base: ConversationEntry[] = messages, spoken = false) => {
     if (!text.trim()) return;
+    // A spoken question is answered aloud as well as in writing (owner, 2026-11-16); a typed one in writing only, and
+    // it quiets whatever was still being said.
+    if (spoken) speaker.begin();
+    else speaker.stop();
     setErrorNotice(null);
     setAgentsBusy(false);
     stickToBottomRef.current = true;
@@ -250,12 +270,16 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         setIsStreaming(false);
         // A message that asked for several separate things has a card for each, all working at once.
         setMessages((prev) => [...prev, ...jobIds.map((jobId) => ({ id: `agent-${jobId}`, agentJobId: jobId }))]);
+        if (spoken) for (const jobId of jobIds) spokenJobs.current.add(jobId);
+        speaker.end();
         return;
       }
       if (check.because === 'used-up') {
         abortControllerRef.current = null;
         setIsStreaming(false);
         setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: check.message, timestamp: Date.now() }]);
+        if (spoken) speaker.push(check.message);
+        speaker.end();
         return;
       }
       setAgentsBusy(check.because === 'unavailable');
@@ -336,6 +360,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           const delta = marks ? marks.push(piece) : piece;
           if (!delta) return;
           if (!held) {
+            if (spoken) speaker.push(delta);
             streamedTextRef.current += delta;
             // The 3D offer's mark is for the app, never shown.
             setStreamingDelta(hideOffer(streamedTextRef.current));
@@ -364,12 +389,16 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           const offer3d = offer && Boolean(onMake3D) && !asksFor3D(text);
           const reply: ChatMessage = { id: `assistant-${Date.now()}`, role: 'assistant', content: shown(fullText), timestamp: Date.now(), ...(offer3d ? { offer3d } : {}) };
           setMessages((prev) => [...prev, reply]);
+          // A reply that had to be checked first is said only once it is whole and checked.
+          if (spoken && held) speaker.push(reply.content);
+          speaker.end();
           // The island asks it too (it shows only while the chat is not in front): answered there, it is answered here.
           onOffer3D?.(offer3d ? (yes) => answerOffer(reply, yes, yes ? 'Yes, make it in 3D' : null, messagesRef.current) : null);
           // The sketch model hears what was said and what was marked on the screen, so it draws only what the marks do not show.
           if (isVisualQuery && fullText.trim()) onUserMessage?.(historyPayload, [shown(fullText), marks?.summary() ?? ''].filter(Boolean).join('\n\n'), turn);
         },
         onError: (err) => {
+          speaker.stop();
           setIsStreaming(false);
           setStreamingDelta('');
           setErrorNotice(err.message || 'Connection interrupted.');
@@ -403,6 +432,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   };
 
   const handleStopStream = useCallback(() => {
+    speaker.stop();
     if (!abortControllerRef.current) return;
     abortControllerRef.current.abort();
     abortControllerRef.current = null;
@@ -429,7 +459,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       const partial = streamedTextRef.current;
       if (partial) base = [...messages, { id: `assistant-${Date.now()}`, role: 'assistant', content: partial, timestamp: Date.now() }];
     }
-    void sendMessage(askRequest.text, base);
+    void sendMessage(askRequest.text, base, askRequest.spoken);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fires once per request id, with the conversation as it is then
   }, [askRequest]);
 

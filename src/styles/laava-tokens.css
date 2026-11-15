@@ -1945,6 +1945,16 @@ img.laava-app-avatar {
   }
 }
 
+/* AskLaava speaking: the tour's subtitle, the words still to come dim until the voice reaches them. */
+.laava-spoken-line {
+  pointer-events: none;
+  z-index: 60;
+}
+.laava-spoken-ahead {
+  color: rgb(255 255 255 / 42%);
+  transition: color 120ms linear;
+}
+
 /* Vanish: the one button beside what AskLaava drew on the screen. The island's black, so it reads on any page,
    and it never covers a word or a mark (screen-marks/place.ts places it in blank space). */
 .laava-vanish {

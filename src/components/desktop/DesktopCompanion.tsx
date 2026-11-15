@@ -32,6 +32,8 @@ import { surfaceReducer, type ConversationMode } from '../../lib/assistant-surfa
 import { playSound, tapOnPress } from '../../lib/sounds';
 import type { Area } from '../../lib/focus-area';
 import { FocusArea } from './FocusArea';
+import { SpokenSubtitles } from './SpokenSubtitles';
+import { speaker } from '../../lib/voice/app-speaker';
 import { useViewport } from '../ui/useViewport';
 import { ScreenInk } from './ScreenInk';
 import { lookAtScreen, type Look } from '../../lib/screen-marks/look';
@@ -225,11 +227,12 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   );
 
   // A follow-up chip on a card: bring the chat forward and ask about that topic there.
-  const [askRequest, setAskRequest] = useState<{ id: number; text: string } | undefined>();
+  const [askRequest, setAskRequest] = useState<{ id: number; text: string; spoken?: boolean } | undefined>();
+  /** `spoken`: the user said it (Alt + Space), so the answer is said aloud too. */
   const askInChat = useCallback(
-    (text: string) => {
+    (text: string, spoken = false) => {
       openPanel();
-      setAskRequest((prev) => ({ id: (prev?.id ?? 0) + 1, text }));
+      setAskRequest((prev) => ({ id: (prev?.id ?? 0) + 1, text, spoken }));
     },
     [openPanel]
   );
@@ -255,7 +258,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
 
   // Alt + Space (and marking a part of the screen with Alt) start listening right there on the island: no chat
   // opens until something has been said. What was said is then asked, and the chat opens on the answer.
-  const voice = useDictation((text) => text.trim() && askInChat(text.trim()));
+  const voice = useDictation((text) => text.trim() && askInChat(text.trim(), true));
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
   /** Alt is down: watched by the shell everywhere, and by the page while it has the keyboard. */
@@ -270,6 +273,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
     if (v.state === 'writing') return;
     if (surfaceNow.current === 'expanded') dispatch({ type: 'toggle' });
     byKeys.current = true;
+    // Talking over AskLaava stops it, as it would a person.
+    speaker.stop();
     void v.start('');
   }, []);
   // Hold to talk: listening lasts exactly as long as the keys are held, and ends the moment they are let go, even
@@ -410,6 +415,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
       )}
 
       <FocusArea />
+      {!touring && <SpokenSubtitles />}
       {touring && (
         <Tour
           onDone={() => {

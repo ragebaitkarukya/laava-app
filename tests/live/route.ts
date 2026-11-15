@@ -66,5 +66,5 @@ export async function signIn() {
   const restore = async () => {
     if (before) await admin.from('usage').update(before).eq('user_id', user.id);
   };
-  return { complete, restore };
+  return { complete, restore, token };
 }

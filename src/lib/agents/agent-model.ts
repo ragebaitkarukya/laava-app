@@ -59,7 +59,9 @@ const LONG_CONVERSATION_CHARS = 14_000;
 export function routesFor(messages: readonly AgentMessage[]): { routes: readonly ModelRoute[]; deadlineMs: number } {
   const long = JSON.stringify(messages).length > LONG_CONVERSATION_CHARS;
   if (!long) return { routes: AGENT_ROUTES, deadlineMs: AGENT_STEP_DEADLINE_MS };
-  const gemini = AGENT_ROUTES.filter((r) => r.model.startsWith('gemini'));
+  // Flash-Lite first: its daily allowance is its own, while the other Gemini models are the ones drawing and 3D need
+  // (owner, 2026-11-16: the Gemini keys are scarce, drawing and 3D come first; a team's long conversations land here).
+  const gemini = AGENT_ROUTES.filter((r) => r.model.startsWith('gemini')).sort((a, b) => Number(b.model.includes('flash-lite')) - Number(a.model.includes('flash-lite')));
   return { routes: [...gemini, ...AGENT_ROUTES.filter((r) => !gemini.includes(r))], deadlineMs: AGENT_STEP_DEADLINE_MS * 3 };
 }
 

@@ -11,6 +11,8 @@
 
 import { completeTurn, type AgentMessage, type CompleteTurn, type ModelTurn } from './agent-model';
 import { ALL_TOOLS } from './integrations';
+import { SKILLS, skillsMenu, useSkillTool } from './skills';
+import { TeamBoard, teamTool, type StepResult } from './team';
 import type { ActivityKind, AgentTool, Source } from './tools';
 
 export type AgentStatus = 'running' | 'done' | 'failed' | 'stopped';
@@ -111,6 +113,15 @@ export interface ChatTurn {
 export type AgentEvent = 'started' | 'finished' | 'shownElsewhere' | 'asking';
 
 export const MAX_TURNS = 24;
+/**
+ * Model calls one task may make in all, its team's members included: the server allows 30 after the call that
+ * starts a task (supabase meter, follow_per_spend), and one is kept spare.
+ */
+export const CALLS_PER_TASK = 30;
+/** Calls kept for the lead after its team, to merge, fix and report. */
+const LEAD_RESERVE = 3;
+/** Tools offered only once a job has loaded the skill they come with. */
+const SKILL_TOOLS: ReadonlySet<string> = new Set(SKILLS.flatMap((skill) => skill.tools ?? []));
 /** A question nobody answers is taken as "no" after this long, so a job never waits for ever. */
 export const ASK_TIMEOUT_MS = 10 * 60_000;
 /** If the agent model has not said whether a message is a task by now, it is treated as conversation, so chat never waits long. */
@@ -132,6 +143,7 @@ You can start and close installed apps, play music in Spotify, pause, resume and
 - Delete or change only what the user named. If "the old files" or "everything" is unclear, look first and act only on what plainly matches.
 - On your FIRST reply to a message, when split_into_jobs is offered and the message asks for two or more separate things (joined by "and", "also", "then", commas), call split_into_jobs with each of them, and nothing else. They then run as separate jobs at the same time.
 - Research (the user asks you to search, look something up, find out, compare, explain with sources, or write a report or summary): call research once, with the whole question in the user's words. It does the searching, reading, cross-checking and writing, and its answer goes to the user as it is. Use web_search only to find a page to open or act on, and read_page only to read one page the user named.
+- Skills are detailed instructions for some kinds of task: when a task matches one, load it with use_skill first and follow it. ${skillsMenu()}.
 - Do only what was asked. Never close an app, discard or overwrite someone's work, or answer a dialog about unsaved work unless the user asked for exactly that; if something stands in the way, stop and say what.
 - When the task is done, report it the way a person texts a friend: one to three short plain sentences, each on its own line. First what was done; then, only if there is something worth knowing, the specifics (names, titles, where it was saved). Each sentence under 15 words. No markdown, no offers, no questions.
 - If a tool fails, do not repeat the same call and do not work around it by guessing: reply with one sentence saying what stopped it. Never say something was done when it was not.
@@ -178,12 +190,44 @@ export class AgentHub {
   private readonly waiting = new Map<number, (allowed: boolean) => void>();
   /** For each job, how many OKs the user has given it that are not used yet (each OK covers one action). */
   private readonly approvals = new Map<number, number>();
+  /** For each job, the tools that came with the skills it loaded (run_team, once it has the team skill). */
+  private readonly unlocked = new Map<number, Set<string>>();
+  /** For each job that ran a team, what its members posted and reported. */
+  private readonly boards = new Map<number, TeamBoard>();
+  /** For each job, the model calls made so far, its team's included. */
+  private readonly calls = new Map<number, number>();
 
   constructor(
     private readonly complete: CompleteTurn = completeTurn,
     tools: readonly AgentTool[] = ALL_TOOLS
   ) {
-    this.tools = [...tools, this.askUserTool()];
+    const skill = useSkillTool(SKILLS, (loaded, ctx) => {
+      if (ctx.jobId === undefined || !loaded.tools?.length) return;
+      this.unlocked.set(ctx.jobId, new Set([...(this.unlocked.get(ctx.jobId) ?? []), ...loaded.tools]));
+    });
+    const team = teamTool({
+      complete: (messages, offered, signal) => this.complete(messages, offered, signal),
+      tools: () => this.tools,
+      board: (id) => {
+        const board = this.boards.get(id) ?? new TeamBoard();
+        this.boards.set(id, board);
+        return board;
+      },
+      callsLeft: (id) => CALLS_PER_TASK - LEAD_RESERVE - (this.calls.get(id) ?? 0),
+      spend: (id) => this.countCall(id),
+      runStep: (id, title, memberTools, call, signal) => this.runTool(id, call.name, call.args, signal, { title, tools: memberTools }),
+    });
+    this.tools = [...tools, this.askUserTool(), skill, team];
+  }
+
+  /** The tools the lead is offered: all but those that come with a skill this job has not loaded (`null`: before there is a job). */
+  private offered(id: number | null): readonly AgentTool[] {
+    const open = id === null ? undefined : this.unlocked.get(id);
+    return this.tools.filter((tool) => !SKILL_TOOLS.has(tool.name) || !!open?.has(tool.name));
+  }
+
+  private countCall(id: number): void {
+    this.calls.set(id, (this.calls.get(id) ?? 0) + 1);
   }
 
   /** The user answered a job's question: true lets it go ahead (once), false tells it no. */
@@ -273,7 +317,7 @@ export class AgentHub {
     const messages = this.conversation(request, options.history ?? []);
     const asked = { at: Date.now(), clock: performance.now() };
     try {
-      const turn = await this.complete(messages, [...this.tools, SPLIT_TOOL], AbortSignal.any([controller.signal, AbortSignal.timeout(TASK_CHECK_DEADLINE_MS)]));
+      const turn = await this.complete(messages, [...this.offered(null), SPLIT_TOOL], AbortSignal.any([controller.signal, AbortSignal.timeout(TASK_CHECK_DEADLINE_MS)]));
       if (!turn.calls.length) return { job: null, because: 'conversation' };
       // Several separate things asked in one message: one job each, all at once, each planned from its own first step.
       const split = turn.calls.find((call) => call.name === SPLIT_TOOL.name);
@@ -367,9 +411,15 @@ export class AgentHub {
   private async run(id: number, messages: AgentMessage[], firstTurn: ModelTurn | null, signal: AbortSignal): Promise<void> {
     let turn = firstTurn;
     let lastStepFailed = false;
+    if (firstTurn) this.countCall(id);
     try {
       for (let n = 0; n < MAX_TURNS; n++) {
-        turn ??= await this.complete(messages, this.tools, signal);
+        if (!turn) {
+          // Only a job whose team took most of its calls gets here; past this the server would refuse, saying the plan is used up.
+          if ((this.calls.get(id) ?? 0) >= CALLS_PER_TASK) return this.finish(id, 'failed', 'Stopped: it used every step one task may take.');
+          this.countCall(id);
+          turn = await this.complete(messages, this.offered(id), signal);
+        }
         if (signal.aborted) return;
         if (!turn.calls.length) {
           // "Not a task" is an answer to the request, before anything was done. A model that says it after
@@ -404,10 +454,23 @@ export class AgentHub {
     }
   }
 
-  /** Runs one tool as one step in the log. A failure is returned (for the model to react to), not thrown. */
-  private async runTool(id: number, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ result: unknown; final?: string } | { error: string }> {
-    const tool = this.tools.find((t) => t.name === name);
-    const stepId = this.addStep(id, tool ? tool.describe(args) : `Tried “${name}”, which it cannot do`, tool ? kindOf(tool, args) : null, tool?.app, name);
+  /**
+   * Runs one tool as one step in the log. A failure is returned (for the model to react to), not thrown.
+   * `member` is a team member making the call: the tool comes from its own tools, its steps carry its title
+   * ("Designer · Wrote Desktop/Site/style.css"), and a tool that writes the job's answer (research) gives the member
+   * that answer to work with instead of ending the job, its sources added to the job's.
+   */
+  private async runTool(
+    id: number,
+    name: string,
+    args: Record<string, unknown>,
+    signal: AbortSignal,
+    member?: { title: string; tools: readonly AgentTool[] }
+  ): Promise<{ result: unknown; final?: string } | StepResult> {
+    const tool = (member?.tools ?? this.tools).find((t) => t.name === name);
+    const named = (label: string) => (member ? `${member.title} · ${label}` : label);
+    // A member reaching for a tool it was not given did nothing, so its step is not one that "changed something and failed".
+    const stepId = this.addStep(id, named(tool ? tool.describe(args) : `Tried “${name}”, which it cannot do`), tool ? kindOf(tool, args) : null, tool?.app, tool || !member ? name : undefined);
     try {
       if (!tool) throw new Error(`There is no tool named ${name}.`);
       // A long tool's stages go on the trail as steps of their own; the tool's own step is the last, when it ends.
@@ -415,16 +478,17 @@ export class AgentHub {
       const progress = (label: string, kind: ActivityKind) => {
         if (signal.aborted) return;
         if (stage !== null) this.endStep(id, stage, { status: 'done' });
-        stage = this.addStep(id, label, kind, tool.app, name);
+        stage = this.addStep(id, named(label), kind, tool.app, name);
       };
       const outcome = await tool.run(args, { signal, jobId: id, request: this.getJob(id)?.request, progress, approved: () => this.useApproval(id) });
       if (signal.aborted) return { error: 'Stopped.' };
       if (stage !== null) this.endStep(id, stage, { status: 'done' });
-      this.endStep(id, stepId, { status: 'done', label: outcome.summary });
+      this.endStep(id, stepId, { status: 'done', label: named(outcome.summary) });
       const read = outcome.sources;
-      if (outcome.final) this.patch(id, (j) => ({ ...j, sources: read ?? [] }));
+      if (outcome.final && !member) this.patch(id, (j) => ({ ...j, sources: read ?? [] }));
       else if (read?.length) this.patch(id, (j) => ({ ...j, sources: [...j.sources, ...read.filter((s) => !j.sources.some((had) => had.url === s.url))] }));
       if (outcome.showsElsewhere) this.emit('shownElsewhere', id);
+      if (member) return { result: outcome.data, summary: outcome.summary };
       return { result: outcome.data, ...(outcome.final ? { final: outcome.final } : {}) };
     } catch (err) {
       const message = (err instanceof Error && err.message) || 'It failed, with no reason given.';
@@ -460,6 +524,9 @@ export class AgentHub {
     this.starts.delete(id);
     this.approvals.delete(id);
     this.waiting.delete(id);
+    this.unlocked.delete(id);
+    this.boards.delete(id);
+    this.calls.delete(id);
     // A step cut short by a stop or a failure is closed, so the log never shows work still "running".
     this.patch(id, (j) => ({
       ...j,

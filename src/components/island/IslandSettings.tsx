@@ -155,22 +155,7 @@ function MicrophonePicker({ chosen }: { chosen: string }) {
 function General({ s }: { s: Settings }) {
   return (
     <>
-      <Heading title="General" about="You, and how the island behaves." />
-      <Group label="You">
-        <div className="px-3.5 py-3">
-          <label className="text-[13px] font-medium" htmlFor="laava-name">
-            Your name
-          </label>
-          <input id="laava-name" className={`${field} mt-1.5`} value={s.userName} onChange={(e) => set({ userName: e.target.value })} />
-        </div>
-        <div className="px-3.5 py-3">
-          <label className="text-[13px] font-medium" htmlFor="laava-context">
-            Worth knowing about you
-          </label>
-          <textarea id="laava-context" rows={3} className={`${field} mt-1.5 resize-none`} value={s.userContext} onChange={(e) => set({ userContext: e.target.value })} />
-          <p className="mt-1 text-[12px] text-[var(--laava-muted)]">Your work, how you like answers. AskLaava reads this with every message.</p>
-        </div>
-      </Group>
+      <Heading title="General" about="How the island behaves." />
       <Group label="Voice">
         <MicrophonePicker chosen={s.microphoneId} />
       </Group>

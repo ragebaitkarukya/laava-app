@@ -10,7 +10,6 @@ export interface Settings {
   /** What AskLaava calls the user. */
   userName: string;
   /** Anything the user wants AskLaava to keep in mind about them. */
-  userContext: string;
   /** The island opens when the pointer has rested on it for a moment (otherwise only on a click or the shortcut). */
   openOnHover: boolean;
   /** Messages that are tasks go to background agents. Off: AskLaava only talks. */
@@ -33,7 +32,6 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   userName: '',
-  userContext: '',
   openOnHover: true,
   agentsEnabled: true,
   notifyWhenDone: true,

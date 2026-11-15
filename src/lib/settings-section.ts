@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-export type SettingsSection = 'account' | 'general' | 'agents' | 'integrations' | 'keys';
+export type SettingsSection = 'account' | 'general' | 'agents' | 'integrations';
 
 let section: SettingsSection = 'general';
 const listeners = new Set<() => void>();

@@ -32,7 +32,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { peekSketch } from './sketch.ts';
 
-const FREE = { messages: 20, tasks: 10 };
+const FREE = { messages: 30, tasks: 10 };
 
 interface Provider {
   base: string;
@@ -70,7 +70,7 @@ const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, content-type, x-laava-kind, x-laava-turn, apikey, x-client-info',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'x-laava-messages-left, x-laava-tasks-left, x-laava-router',
+  'Access-Control-Expose-Headers': 'x-laava-messages-left, x-laava-tasks-left, x-laava-resets-at, x-laava-router',
   // What this router understands (see the top): the app sends turns and sketches only to one that says 2 or more.
   'x-laava-router': '2',
 };
@@ -92,7 +92,11 @@ async function meter(user: string, kind: 'message' | 'task' | 'sketch' | 'follow
   if (error || !data?.[0]) throw new Error(`meter: ${error?.message ?? 'no row'}`);
   const row = data[0] as { allowed: boolean; used_messages: number; used_tasks: number; resets_at: string };
   const usage = { messages: { used: row.used_messages, limit: FREE.messages }, tasks: { used: row.used_tasks, limit: FREE.tasks }, resetsAt: row.resets_at };
-  return { allowed: row.allowed, usage, left: { 'x-laava-messages-left': String(Math.max(0, FREE.messages - row.used_messages)), 'x-laava-tasks-left': String(Math.max(0, FREE.tasks - row.used_tasks)) } };
+  return {
+    allowed: row.allowed,
+    usage,
+    left: { 'x-laava-messages-left': String(Math.max(0, FREE.messages - row.used_messages)), 'x-laava-tasks-left': String(Math.max(0, FREE.tasks - row.used_tasks)), 'x-laava-resets-at': row.resets_at },
+  };
 }
 
 /**
@@ -149,6 +153,45 @@ export function restFor(status: number | null, message: string, streak: number):
  * each person has used, and that is one atomic step in the database (public.meter).
  */
 const resting = new Map<string, number>();
+
+/**
+ * A rest of a day (a key's daily allowance spent) is shared by every copy of this function through
+ * public.key_rest, so a copy started fresh does not try those keys again (2026-11-15: 57 Gemini keys, a dozen of
+ * them spent on a model by midday). A key is named there by a short fingerprint of it, never the key itself, so a
+ * rest follows its key wherever it sits in the list.
+ */
+const SHARED_REST_MIN_MS = 10 * 60_000;
+const fingerprints = new Map<string, string>(); // "gemini:3" -> fingerprint
+const byFingerprint = new Map<string, string>(); // fingerprint -> "gemini:3"
+await Promise.all(
+  Object.entries(PROVIDERS).flatMap(([name, provider]) =>
+    provider.keys.map(async (key, i) => {
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
+      const print = [...digest.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
+      fingerprints.set(`${name}:${i}`, print);
+      byFingerprint.set(print, `${name}:${i}`);
+    })
+  )
+);
+let sharedRestsAt = 0;
+/** The shared rests, read again at most once a minute. A failure (the table not there yet) just leaves them out. */
+async function readSharedRests(now = Date.now()) {
+  if (now - sharedRestsAt < 60_000) return;
+  sharedRestsAt = now;
+  const { data } = await admin.from('key_rest').select('id, until').gt('until', new Date(now).toISOString());
+  for (const row of (data ?? []) as { id: string; until: string }[]) {
+    const [print, ...model] = row.id.split(':');
+    const local = byFingerprint.get(print);
+    if (local) resting.set(`${local}:${model.join(':')}`, new Date(row.until).getTime());
+  }
+}
+function rest(name: string, key: number, providerModel: string, ms: number) {
+  const until = Date.now() + ms;
+  resting.set(`${name}:${key}:${providerModel}`, until);
+  const print = fingerprints.get(`${name}:${key}`);
+  if (ms >= SHARED_REST_MIN_MS && print)
+    void admin.from('key_rest').upsert({ id: `${print}:${providerModel}`, until: new Date(until).toISOString() }).then(() => {}, () => {});
+}
 interface KeyHealth {
   inFlight: number;
   /** How long it has lately taken to begin answering (ms, a moving average). */
@@ -203,6 +246,7 @@ const answered = (res: Response | null): boolean => !!res && ![401, 402, 403, 41
  * itself is wrong) is the answer; every other attempt still running is cancelled.
  */
 async function upstream(model: string, path: string, makeInit: (providerModel: string, key: string) => RequestInit, hedgeMs = 0): Promise<Response> {
+  await readSharedRests().catch(() => {});
   const attempts: Attempt[] = routesFor(model).flatMap(([name, providerModel]) =>
     keyOrder(name, providerModel, PROVIDERS[name].keys.length)
       .slice(0, keysToTry(PROVIDERS[name].keys.length))
@@ -263,8 +307,8 @@ async function upstream(model: string, path: string, makeInit: (providerModel: s
           const message = res && (res.status === 429 || res.status === 402) ? (await res.text().catch(() => '')).slice(0, 600) : '';
           if (!message) await res?.body?.cancel().catch(() => {});
           if (res?.status !== 413 && res?.status !== 400) h.streak++;
-          const rest = restFor(res?.status ?? null, message, h.streak);
-          if (rest) resting.set(`${name}:${key}:${providerModel}`, Date.now() + rest);
+          const restMs = restFor(res?.status ?? null, message, h.streak);
+          if (restMs) rest(name, key, providerModel, restMs);
           if (res) last = res;
           launch(); // a failure moves on at once, without waiting for the hedge time
         });

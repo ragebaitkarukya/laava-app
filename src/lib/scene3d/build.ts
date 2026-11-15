@@ -266,6 +266,7 @@ export class SceneBuilder {
         if (!geometry) return;
         const mesh = new THREE.Mesh(geometry, materialFor(line.mat, line.color, line.opacity));
         mesh.name = line.id;
+        if (line.cut) this.cutOpen(mesh, line.cut);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         place(mesh, at, line.rot, line.scale);
@@ -322,10 +323,12 @@ export class SceneBuilder {
         if (!path) return;
         const curve = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
         const length = curve.getLength();
-        const count = line.count ?? Math.min(40, Math.max(8, Math.round(length * 6)));
-        // Streaks, not balls: small for the model's size, stretched along the way they go.
+        // As many as the path is long against the model: a path across the whole model gets about two dozen.
+        const count = line.count ?? Math.min(40, Math.max(8, Math.round((length / Math.max(this.size ? Math.max(...this.size) : length, 1e-6)) * 24)));
+        // Streaks, not balls: small for the model's size, stretched along the way they go. Sized from the model alone:
+        // a floor in metres made each one 4 mm across on an eye 24 mm wide, and the rays came out as fans (2026-11-15).
         const across = this.size ? Math.max(...this.size) : length;
-        const dot = new THREE.SphereGeometry(Math.max(0.004, across / 260), 10, 6);
+        const dot = new THREE.SphereGeometry(across / 260, 10, 6);
         const material = new THREE.MeshBasicMaterial({ color: line.color ?? '#60a5fa', transparent: true, opacity: 0.75, depthWrite: false });
         const mesh = new THREE.InstancedMesh(dot, material, count);
         parent.add(mesh);
@@ -438,8 +441,44 @@ export class SceneBuilder {
     for (const m of this.motions) if (m.line.kind !== 'orbit') this.holdLabels(m.object);
   }
 
+  /** Parts cut open (a cutaway), with the side taken away in the model's own frame (see cutOpen). */
+  private cuts: { mesh: THREE.Mesh; normal: THREE.Vector3; plane: THREE.Plane }[] = [];
+
+  /**
+   * Cuts a part open: the half of it on the `side` of its centre is not drawn (a clipping plane through its middle,
+   * turned with the model every frame), and its inside faces are drawn too, so the cut shows the part's thickness.
+   * The renderer must have localClippingEnabled (Scene3DView sets it).
+   */
+  private cutOpen(mesh: THREE.Mesh, side: 'x' | 'y' | 'z' | '-x' | '-y' | '-z'): void {
+    const axis = AXES[side.replace('-', '') as 'x' | 'y' | 'z'];
+    // A plane keeps what is on the side its normal points to: the normal points away from the half taken away.
+    const normal = axis.clone().multiplyScalar(side.startsWith('-') ? 1 : -1);
+    const plane = new THREE.Plane();
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      material.clippingPlanes = [plane];
+      material.clipShadows = true;
+      material.side = THREE.DoubleSide;
+    }
+    this.cuts.push({ mesh, normal, plane });
+    this.placeCuts();
+  }
+
+  /** Each cut's plane where its part is now, in the world (the model turns, moves and pulses). */
+  private placeCuts(): void {
+    const centre = new THREE.Vector3();
+    const turned = new THREE.Vector3();
+    const rotation = new THREE.Quaternion();
+    for (const cut of this.cuts) {
+      cut.mesh.updateWorldMatrix(true, false);
+      cut.mesh.getWorldPosition(centre);
+      this.root.getWorldQuaternion(rotation);
+      cut.plane.setFromNormalAndCoplanarPoint(turned.copy(cut.normal).applyQuaternion(rotation), centre);
+    }
+  }
+
   /** The motions and flows at `seconds` after the scene began. */
   tick(seconds: number): void {
+    this.placeCuts();
     for (const m of this.motions) {
       const { line, object } = m;
       const axis = AXES[line.axis ?? 'y'];

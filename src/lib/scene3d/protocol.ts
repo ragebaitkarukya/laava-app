@@ -67,6 +67,11 @@ const common = {
   mat: material.optional(),
   color: color.optional(),
   opacity: num.min(0.05).max(1).optional(),
+  /**
+   * A cutaway: the half of this part on that side of its centre is taken away, so what is inside shows (an eyeball,
+   * a heart, an engine block, a pipe). "z" takes away the half nearest the viewer, "-y" the lower half.
+   */
+  cut: z.enum(['x', 'y', 'z', '-x', '-y', '-z']).optional(),
   label: shortText.optional(),
 };
 

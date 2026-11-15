@@ -16,10 +16,12 @@ import { offSubjectNote, onSubject } from '../on-subject';
  * Gemini first: it writes long, exact JSON fast with reasoning off (the SlipPad's drawings, model-routes.ts). A scene
  * is 20 to 60 lines of 100 to 200 characters: about 2,000 to 4,000 tokens.
  */
+// 2026-11-15: 3.6 and 3.5 took 12.7 s to write their first word, past FIRST_WORD_MS, so a build first lost 18 s to
+// them ("it took time", owner); 3 Flash starts in under 2 s.
 export const SCENE3D_ROUTES: readonly ModelRoute[] = [
+  { model: 'gemini-3-flash-preview', maxTokens: 8000, reasoningEffort: 'none' },
   { model: 'gemini-3.6-flash', maxTokens: 8000, reasoningEffort: 'none' },
   { model: 'gemini-3.5-flash', maxTokens: 8000, reasoningEffort: 'none' },
-  { model: 'gemini-3-flash-preview', maxTokens: 6000, reasoningEffort: 'none' },
   { model: 'gpt-oss-120b', maxTokens: 6000 },
 ];
 

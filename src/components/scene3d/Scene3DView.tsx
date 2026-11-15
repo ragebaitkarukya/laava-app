@@ -13,6 +13,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SceneBuilder } from '../../lib/scene3d/build';
 import type { SceneLine } from '../../lib/scene3d/protocol';
+import { JOB_COLOURS } from '../agents/useAgents';
 
 export interface Scene3DViewProps {
   /** Append-only: every line so far. A different first line starts a new scene. */
@@ -37,7 +38,36 @@ const TURN_SPEED = 0.12;
 /** How much of the picture the model may fill (the rest is room for its labels). */
 const FILL = 0.9;
 /** How far a label stands out from its part, in pixels. */
-const CALLOUT = 34;
+const CALLOUT = 44;
+/** The least room between two labels, in pixels (owner, 2026-11-15: the labels were cluttered). */
+const LABEL_GAP = 10;
+
+/**
+ * Puts each label where it wants to be (x, y: its centre) unless that covers one already put: then it slides down
+ * past the ones in its way, or up if that runs off the bottom. Top to bottom, one way only (pushed both ways, a label
+ * bounced between two neighbours and stayed on one, 2026-11-14). Labels with `vis` false are left out.
+ */
+export function spreadLabels(wanted: { x: number; y: number; vis: boolean; chip: { w: number; h: number } }[], w: number, h: number, gap: number): void {
+  wanted.sort((a, b) => a.y - b.y);
+  const placed: { x: number; y: number; w: number; h: number }[] = [];
+  for (const want of wanted) {
+    if (!want.vis) continue;
+    const { w: cw, h: ch } = want.chip;
+    want.x = Math.min(w - cw / 2 - 6, Math.max(cw / 2 + 6, want.x));
+    // Half a pixel short of touching: a label slid to just clear one lay 35.99999 px from it, still "covering" it by
+    // rounding, and kept being slid onto the same place until five labels lay on one another (2026-11-15).
+    const covers = (y: number) => placed.find((p) => Math.abs(p.x - want.x) < (p.w + cw) / 2 + gap - 0.5 && Math.abs(p.y - y) < (p.h + ch) / 2 + gap - 0.5);
+    const slide = (from: number, way: 1 | -1) => {
+      let y = from;
+      for (let hit = covers(y), n = 0; hit && n <= placed.length; hit = covers(y), n++) y = hit.y + way * ((hit.h + ch) / 2 + gap);
+      return y;
+    };
+    const start = Math.min(h - ch / 2 - 6, Math.max(ch / 2 + 6, want.y));
+    want.y = slide(start, 1);
+    if (want.y + ch / 2 > h - 6) want.y = Math.max(ch / 2 + 6, slide(start, -1));
+    placed.push({ x: want.x, y: want.y, w: cw, h: ch });
+  }
+}
 
 interface Chip {
   el: HTMLDivElement;
@@ -61,6 +91,8 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
   useEffect(() => {
     const el = host.current!;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    // Parts cut open for a cutaway ("cut") are clipped by a plane of their own.
+    renderer.localClippingEnabled = true;
     const bestRatio = Math.min(window.devicePixelRatio, 2);
     renderer.setPixelRatio(bestRatio);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -216,6 +248,7 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
     const svgNS = 'http://www.w3.org/2000/svg';
     const anchor = new THREE.Vector3();
     const middle = new THREE.Vector3();
+    let lastWanted: { text: string; vis: boolean; ax: number; ay: number; x: number; y: number }[] = [];
     const placeLabels = (w: number, h: number) => {
       const layer = labelLayer.current;
       const svg = lineLayer.current;
@@ -232,12 +265,15 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
           const div = document.createElement('div');
           div.className = 'laava-3d-label';
           div.textContent = label.text;
+          // Each label on a card of its own pastel, in turn: the six the owner chose for jobs (2026-11-15: "give the labels a colour").
+          div.style.setProperty('--chip', JOB_COLOURS[chips.size % JOB_COLOURS.length]);
           layer.appendChild(div);
           chip = { el: div, w: 0, h: 0, x: NaN, y: NaN };
           chips.set(label, chip);
           const leader = document.createElementNS(svgNS, 'line');
           const dot = document.createElementNS(svgNS, 'circle');
           dot.setAttribute('r', '2.6');
+          dot.style.fill = div.style.getPropertyValue('--chip');
           svg.append(leader, dot);
           leaders.set(label, leader);
           dots.set(label, dot);
@@ -261,27 +297,8 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
       }
       // No label on another: each, top to bottom, slides down past any it would cover (one way only: pushed both
       // ways it bounced between two neighbours and stayed on one, 2026-11-14); if that runs off the card, it slides up.
-      wanted.sort((a, b) => a.y - b.y);
-      const placed: { x: number; y: number; w: number; h: number }[] = [];
-      const pad = 4;
-      for (const want of wanted) {
-        if (!want.vis) continue;
-        const { w: cw, h: ch } = want.chip;
-        want.x = Math.min(w - cw / 2 - 6, Math.max(cw / 2 + 6, want.x));
-        const slide = (from: number, way: 1 | -1) => {
-          let y = from;
-          for (let n = 0; n <= placed.length; n++) {
-            const hit = placed.find((p) => Math.abs(p.x - want.x) < (p.w + cw) / 2 + pad && Math.abs(p.y - y) < (p.h + ch) / 2 + pad);
-            if (!hit) break;
-            y = hit.y + way * ((hit.h + ch) / 2 + pad);
-          }
-          return y;
-        };
-        const start = Math.min(h - ch / 2 - 6, Math.max(ch / 2 + 6, want.y));
-        want.y = slide(start, 1);
-        if (want.y + ch / 2 > h - 6) want.y = Math.max(ch / 2 + 6, slide(start, -1));
-        placed.push({ x: want.x, y: want.y, w: cw, h: ch });
-      }
+      spreadLabels(wanted, w, h, LABEL_GAP);
+      lastWanted = wanted.map((want) => ({ text: want.chip.el.textContent ?? '', vis: want.vis, ax: Math.round(want.ax), ay: Math.round(want.ay), x: Math.round(want.x), y: Math.round(want.y) }));
       for (const want of wanted) {
         const { chip } = want;
         // Eased, so labels glide rather than jump as the model turns.
@@ -289,8 +306,9 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
           chip.x = want.x;
           chip.y = want.y;
         } else {
-          chip.x += (want.x - chip.x) * 0.25;
-          chip.y += (want.y - chip.y) * 0.25;
+          // Quick enough that two labels never cross on the way while the model turns (at 0.25 they did, 2026-11-15).
+          chip.x += (want.x - chip.x) * 0.45;
+          chip.y += (want.y - chip.y) * 0.45;
         }
         chip.el.style.opacity = want.vis ? '1' : '0';
         chip.el.style.transform = `translate(${chip.x - chip.w / 2}px, ${chip.y - chip.h / 2}px)`;
@@ -392,6 +410,7 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
       renderer,
       box,
       centre,
+      wanted: () => lastWanted,
       chips: () => [...chips.values()].map((c) => ({ text: c.el.textContent, w: c.w, h: c.h, x: Math.round(c.x), y: Math.round(c.y) })),
       /** The camera framed as it would be, turned `angle` radians round the model, and held there. */
       turnTo: (angle: number) => {

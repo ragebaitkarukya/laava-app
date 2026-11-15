@@ -23,6 +23,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { ChevronDown, House, MessageCircle, Settings as SettingsIcon } from 'lucide-react';
 import type { SurfaceMode } from '../../lib/assistant-surface';
 import { reportHitRegionsNow } from '../../lib/desktop-shell';
+import { upgradePanel } from '../../lib/upgrade-panel';
+import { UpgradePanel } from './UpgradePanel';
 import { useSettings } from '../../lib/settings';
 import { playSound } from '../../lib/sounds';
 import { ActivityIcon, type IconKind } from '../agents/ActivityIcon';
@@ -41,7 +43,7 @@ export type IslandView = 'bead' | 'pill' | 'notice' | IslandTab;
 const OPEN_W = 620;
 const CHAT_H = 490;
 /** Home is short when it only greets, and only as tall as its deck of job cards needs when it has jobs (no empty space). */
-export const HOME_HEIGHT = { idle: 140, jobs: 330 };
+export const HOME_HEIGHT = { idle: 140, jobs: 420 };
 export const homeHeight = (jobs: number) => (jobs <= 0 ? HOME_HEIGHT.idle : HOME_HEIGHT.jobs);
 
 /** The size of each view. Top corners are always square: the island is part of the screen edge. */
@@ -209,6 +211,9 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
         </button>
       </div>
       <span className="ml-auto mr-1.5">{open && <UsageRing />}</span>
+      <button type="button" className="laava-upgrade-pill mr-1.5" onClick={() => upgradePanel.set(true)}>
+        Upgrade
+      </button>
       <button
         type="button"
         role="tab"
@@ -229,6 +234,7 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
       {/* A light shade near the top, only behind Home's job cards. None for the chat or anything else: a dark shade over a
           video playing underneath made it look dimmed and blurred (owner, 2026-11-13). */}
       <div className="laava-island-shade" data-on={view === 'home' && homeRows > 0} aria-hidden />
+      <UpgradePanel />
       <div ref={rootRef} className="laava-island pointer-events-none fixed left-1/2 top-0 z-40" style={{ width: 0, height: 0 }} data-view={view}>
         {/* What the shell is told is "the UI" (clicks pass through everywhere else), and what the pointer rests on. */}
         <div data-hit-region className="pointer-events-auto absolute top-0" style={{ width: reach.w, height: reach.h, marginLeft: -reach.w / 2 }} onPointerEnter={onEnter} onPointerLeave={onLeave} onClick={open ? undefined : () => onOpen(false)}>

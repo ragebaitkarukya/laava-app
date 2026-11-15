@@ -1,21 +1,20 @@
 /**
- * The jobs in hand, on Home, as a deck of cards: one in front, the ones asked
- * before and after it leaning out behind it on either side. A new job comes to
- * the front; a click on a card behind (or on its dot) brings that one forward.
- * Only transforms and opacity move, so turning the deck lays nothing out again.
+ * The jobs in hand, on Home, as a Cover Flow (owner, 2026-11-15): the job in front faces you, the ones asked before
+ * and after it turn away on either side and sink into the island's dark. A new job comes to the front; drag, scroll
+ * sideways, use the arrow keys, click a card behind or its dot to bring that one forward. Each cover is the job's
+ * live card, so its buttons (Stop, Allow) work where it stands (components/ui/cover-flow.tsx draws no picture for it).
  */
 
-import React, { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { useGSAP } from '@gsap/react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { AgentHub, AgentJob } from '../../lib/agents/agent-hub';
+import { CoverFlow } from '../ui/cover-flow';
 import { JobCard } from './JobTrack';
 import { jobColour, jobTitle } from './useAgents';
 
-gsap.registerPlugin(useGSAP);
+/** The island's own dark where the deck stands (the bottom of its gradient, --laava-panel): the covers sink into it. */
+const STAGE = '#171718';
 
-/** How far the front card leans towards the pointer, in degrees: enough to feel like a thing with thickness, no more. */
-const TILT = { side: 9, up: 7 };
+const STATE: Record<AgentJob['status'], string> = { running: 'Working', done: 'Done', failed: "Couldn't finish", stopped: 'Stopped' };
 
 export const JobCarousel: React.FC<{ hub: AgentHub; jobs: readonly AgentJob[] }> = ({ hub, jobs }) => {
   const newest = jobs[jobs.length - 1]?.id;
@@ -25,57 +24,34 @@ export const JobCarousel: React.FC<{ hub: AgentHub; jobs: readonly AgentJob[] }>
   const at = jobs.findIndex((job) => job.id === frontId);
   const front = at < 0 ? jobs.length - 1 : at;
 
-  // The front card leans towards the pointer while the pointer is over the deck, and comes back to rest when it leaves.
-  // Only for a real pointer, and not for someone who asked for less motion. It follows the hand, so it must be
-  // interruptible at every frame: GSAP's quickTo retargets from wherever the card is.
-  const deckRef = useRef<HTMLDivElement>(null);
-  useGSAP(
-    () => {
-      const deck = deckRef.current;
-      const card = deck?.querySelector<HTMLElement>('.laava-deck-card[data-front="true"] .laava-card');
-      if (!deck || !card) return;
-      if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      gsap.set(card, { transformPerspective: 800 });
-      const lean = { duration: 0.45, ease: 'power3.out' };
-      const sideways = gsap.quickTo(card, 'rotationY', lean);
-      const upDown = gsap.quickTo(card, 'rotationX', lean);
-      const follow = (event: PointerEvent) => {
-        const box = card.getBoundingClientRect();
-        const x = gsap.utils.clamp(-0.5, 0.5, (event.clientX - box.left) / box.width - 0.5);
-        const y = gsap.utils.clamp(-0.5, 0.5, (event.clientY - box.top) / box.height - 0.5);
-        sideways(x * 2 * TILT.side);
-        upDown(-y * 2 * TILT.up);
-      };
-      const rest = () => {
-        sideways(0);
-        upDown(0);
-      };
-      deck.addEventListener('pointermove', follow);
-      deck.addEventListener('pointerleave', rest);
-      return () => {
-        deck.removeEventListener('pointermove', follow);
-        deck.removeEventListener('pointerleave', rest);
-      };
-    },
-    { dependencies: [jobs[front]?.id], scope: deckRef, revertOnUpdate: true }
+  const items = useMemo(
+    () =>
+      jobs.map((job, i) => ({
+        key: job.id,
+        title: jobTitle(job),
+        subtitle: STATE[job.status],
+        content: <JobCard hub={hub} job={job} front={i === front} />,
+      })),
+    [jobs, hub, front]
   );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={deckRef} className="laava-deck" role="list" aria-label="Jobs">
-        {jobs.map((job, i) => (
-          <div
-            key={job.id}
-            role="listitem"
-            className="laava-deck-card"
-            data-front={i === front}
-            data-near={Math.abs(i - front) <= 1}
-            style={{ '--o': i - front, '--d': Math.abs(i - front) } as React.CSSProperties}
-            onClick={i === front ? undefined : () => setFrontId(job.id)}
-          >
-            <JobCard hub={hub} job={job} front={i === front} />
-          </div>
-        ))}
+      <div className="min-h-0 flex-1">
+        <CoverFlow
+          items={items}
+          index={front}
+          onIndexChange={(i) => setFrontId(jobs[i]?.id)}
+          loop={false}
+          showCaptions={false}
+          wheel={false}
+          sway={0.5}
+          stageColor={STAGE}
+          pageColor="transparent"
+          accent="rgb(255 255 255 / 55%)"
+          ariaLabel="Jobs"
+          style={{ minHeight: 0, aspectRatio: 'auto' }}
+        />
       </div>
       {jobs.length > 1 && (
         <div className="laava-deck-dots">

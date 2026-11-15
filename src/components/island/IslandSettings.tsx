@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { Bot, Plug, Settings as GearIcon } from 'lucide-react';
 import pkg from '../../../package.json';
 import { callShell, isDesktopShell } from '../../lib/desktop-shell';
 import { settingsStore, useSettings, type Settings } from '../../lib/settings';
@@ -12,15 +13,42 @@ import { checkForUpdate, installUpdate, useUpdateState } from '../../lib/updates
 import { deleteAccount, logOut, whoIsSignedIn } from '../../lib/connected-apps';
 import { settingsSection, useSettingsSection, type SettingsSection } from '../../lib/settings-section';
 import { IntegrationsPage } from './IntegrationsPage';
+import { untilReset, useUsage } from './UsageRing';
+import { FREE_PLAN } from '../../lib/freellmapi';
+import { upgradePanel } from '../../lib/upgrade-panel';
 
-/** The sidebar, in groups as in HeyClicky's settings: the account, AskLaava itself, then work. */
-const SECTIONS: { id: SettingsSection; label: string; group: string }[] = [
+/**
+ * The sidebar, as in HeyClicky's settings (owner, 2026-11-15): the account (with the person's own picture), General
+ * (everything else about AskLaava, shortcuts included), then work.
+ */
+const SECTIONS: { id: SettingsSection; label: string; group: string; icon?: React.ReactNode }[] = [
   { id: 'account', label: 'Account', group: '' },
-  { id: 'general', label: 'General', group: '' },
-  { id: 'keys', label: 'Shortcuts', group: 'AskLaava' },
-  { id: 'integrations', label: 'Integrations', group: 'Work' },
-  { id: 'agents', label: 'Agents', group: 'Work' },
+  { id: 'general', label: 'General', group: '', icon: <GearIcon className="size-[15px]" /> },
+  { id: 'integrations', label: 'Integrations', group: 'Work', icon: <Plug className="size-[15px]" /> },
+  { id: 'agents', label: 'Agents', group: 'Work', icon: <Bot className="size-[15px]" /> },
 ];
+
+type Who = { name: string; email: string; picture: string } | null;
+function useWho(): Who {
+  const [who, setWho] = useState<Who>(null);
+  useEffect(() => {
+    void whoIsSignedIn().then(setWho);
+  }, []);
+  return who;
+}
+
+/** The person's Google picture, or the first letter of their name on a disc when there is none (or it fails to load). */
+function Avatar({ who, size = 20 }: { who: Who; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  const letter = (who?.name || who?.email || '?').trim().charAt(0).toUpperCase();
+  return who?.picture && !broken ? (
+    <img src={who.picture} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
+  ) : (
+    <span className="grid shrink-0 place-items-center rounded-full bg-[var(--laava-border-strong)] text-[10px] font-semibold" style={{ width: size, height: size }} aria-hidden>
+      {letter}
+    </span>
+  );
+}
 
 const set = (change: Partial<Settings>) => settingsStore.set(change);
 
@@ -173,17 +201,9 @@ function General({ s }: { s: Settings }) {
               Play it again
             </button>
           </Row>
-          <Row title="Quit" about="Closes AskLaava. Any job still running stops.">
-            <button
-              type="button"
-              onClick={() => void callShell('quit_app')}
-              className="h-8 rounded-full border border-[var(--laava-status-error)]/50 px-3.5 text-[12px] font-medium text-[var(--laava-status-error)] transition-transform duration-150 active:scale-[0.97]"
-            >
-              Quit AskLaava
-            </button>
-          </Row>
         </Group>
       )}
+      <Shortcuts />
     </>
   );
 }
@@ -257,43 +277,71 @@ function Agents({ s }: { s: Settings }) {
   );
 }
 
-/** The account: who is signed in, logging out, and deleting the account with everything AskLaava holds. */
+/** One count of the plan: how much is used of how many, as a number and a bar. */
+function PlanMeter({ label, used, limit }: { label: string; used: number; limit: number }) {
+  return (
+    <div className="min-w-0 flex-1">
+      <p className="text-[12px] text-[var(--laava-muted)]">{label}</p>
+      <p className="mt-0.5 text-[13px] font-semibold tabular-nums">
+        {used} / {limit}
+      </p>
+      <div className="laava-usage-bar" data-spent={used >= limit} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used}>
+        <span style={{ transform: `scaleX(${Math.min(1, used / Math.max(limit, 1))})` }} />
+      </div>
+    </div>
+  );
+}
+
+/** A row of the account card that is itself the button (HeyClicky's: "Log out" over the email, red for the ones that end things). */
+function ActionRow({ title, about, danger = false, onClick }: { title: string; about?: string; danger?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="block w-full px-3.5 py-3 text-left transition-[background-color] duration-150 hover:bg-white/[0.03]">
+      <p className={`text-[13px] font-medium ${danger ? 'text-[var(--laava-status-error)]' : ''}`}>{title}</p>
+      {about && <p className="mt-0.5 text-[12px] text-[var(--laava-muted)]">{about}</p>}
+    </button>
+  );
+}
+
+/** The account (owner, 2026-11-15, after HeyClicky's): the plan and what is used of it, then logging out, deleting the account, quitting. */
 function Account() {
-  const [who, setWho] = useState<{ name: string; email: string } | null>(null);
+  const who = useWho();
+  const { usage } = useUsage();
   const [step, setStep] = useState<'idle' | 'confirm' | 'deleting'>('idle');
   const [trouble, setTrouble] = useState<string | null>(null);
-  useEffect(() => {
-    void whoIsSignedIn().then(setWho);
-  }, []);
+  const messages = usage?.messages ?? { used: 0, limit: FREE_PLAN.messages };
+  const tasks = usage?.tasks ?? { used: 0, limit: FREE_PLAN.tasks };
   return (
     <>
-      <Heading title="Account" about="Who is signed in to AskLaava on this PC." />
-      <Group label="Signed in">
-        <Row title={who?.name || 'Signed in'} about={who?.email || undefined}>
-          <button type="button" onClick={() => void logOut()} className="h-8 shrink-0 rounded-full border border-[var(--laava-border-strong)] px-3.5 text-[12px] font-medium transition-transform duration-150 active:scale-[0.97]">
-            Log out
-          </button>
-        </Row>
-      </Group>
-      <Group label="Delete account">
-        <div className="flex flex-col gap-3 px-3.5 py-3">
-          <p className="text-[12.5px] leading-[1.5] text-[var(--laava-muted)]">
-            Deletes your AskLaava account for good: your connected apps (and the access AskLaava had to them) and your sign-in, from our side; and every chat and setting on this PC. It cannot be undone. Only what this month's free plan has used is kept, under a one-way fingerprint of your email, so signing in again continues from what was left.
+      <Heading title="Account" about="Your plan, usage, and account." />
+      <Group label="Plan">
+        <div className="px-4 py-4">
+          <p className="text-[14px] font-semibold">You&rsquo;re on the Free plan.</p>
+          <p className="mt-1 text-[12.5px] leading-[1.45] text-[var(--laava-muted)]">
+            Talk to AskLaava {messages.limit} times a month and send {tasks.limit} agent messages.{usage ? ` Your usage resets in ${untilReset(usage.resetsAt)}.` : ''}
           </p>
-          {trouble && (
-            <p role="alert" className="text-[12.5px] text-[var(--laava-status-error)]">
-              {trouble}
+          <div className="mt-4 flex gap-6">
+            <PlanMeter label="Messages" used={messages.used} limit={messages.limit} />
+            <PlanMeter label="Agent messages" used={tasks.used} limit={tasks.limit} />
+          </div>
+          <button type="button" onClick={() => upgradePanel.set(true)} className="laava-upgrade-pill mt-5 !h-10 !px-6 !text-[13.5px]">
+            Upgrade AskLaava
+          </button>
+        </div>
+      </Group>
+      <Group label="Account">
+        <ActionRow title="Log out" about={who?.email || undefined} onClick={() => void logOut()} />
+        {step === 'idle' ? (
+          <ActionRow title="Delete account" about="Permanently erase your account and all its data." danger onClick={() => setStep('confirm')} />
+        ) : (
+          <div className="flex flex-col gap-3 px-3.5 py-3">
+            <p className="text-[12.5px] leading-[1.5] text-[var(--laava-muted)]">
+              This deletes your AskLaava account for good: your connected apps (and the access AskLaava had to them), your sign-in, and every chat and setting on this PC. It cannot be undone. What this month&rsquo;s free plan has used is kept, under a one-way fingerprint of your email, so signing up again continues from it.
             </p>
-          )}
-          {step === 'idle' ? (
-            <button
-              type="button"
-              onClick={() => setStep('confirm')}
-              className="h-8 self-start rounded-full border border-[var(--laava-status-error)]/50 px-3.5 text-[12px] font-medium text-[var(--laava-status-error)] transition-transform duration-150 active:scale-[0.97]"
-            >
-              Delete account…
-            </button>
-          ) : (
+            {trouble && (
+              <p role="alert" className="text-[12.5px] text-[var(--laava-status-error)]">
+                {trouble}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -314,8 +362,9 @@ function Account() {
                 Keep my account
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
+        {isDesktopShell && <ActionRow title="Quit AskLaava" about="Closes AskLaava. Any job still running stops." danger onClick={() => void callShell('quit_app')} />}
       </Group>
     </>
   );
@@ -324,13 +373,10 @@ function Account() {
 function Shortcuts() {
   return (
     <>
-      <Heading title="Shortcuts" about="The keys AskLaava answers to." />
-      <Group label="Anywhere">
+      <Group label="Shortcuts">
         <Row title="Open AskLaava" about="Opens the island ready to type. Press again to put it away.">
           <Keys keys={['Alt', 'Space']} />
         </Row>
-      </Group>
-      <Group label="In the island">
         <Row title="Close">
           <Keys keys={['Esc']} />
         </Row>
@@ -341,7 +387,7 @@ function Shortcuts() {
           <Keys keys={['Shift', 'Enter']} />
         </Row>
       </Group>
-      <p className="px-1 text-[12px] leading-[1.5] text-[var(--laava-muted)]">You cannot change these yet. To talk instead of type, use the round button next to the message field.</p>
+      <p className="-mt-3 mb-5 px-1 text-[12px] leading-[1.5] text-[var(--laava-muted)]">You cannot change these yet. To talk instead of type, use the round button next to the message field.</p>
     </>
   );
 }
@@ -349,18 +395,20 @@ function Shortcuts() {
 export const IslandSettings: React.FC = () => {
   const s = useSettings();
   const section = useSettingsSection();
+  const who = useWho();
   return (
     <div className="flex h-full">
       <nav aria-label="Settings sections" className="flex w-[168px] shrink-0 flex-col gap-0.5 px-2.5 pb-3 pt-1">
-        {SECTIONS.map(({ id, label, group }, i) => (
+        {SECTIONS.map(({ id, label, group, icon }, i) => (
           <React.Fragment key={id}>
             {group && group !== SECTIONS[i - 1]?.group && <p className="mb-0.5 mt-3 px-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--laava-muted)]">{group}</p>}
             <button
               type="button"
               aria-current={section === id ? 'page' : undefined}
               onClick={() => settingsSection.set(id)}
-              className="flex h-9 shrink-0 items-center rounded-[10px] px-3 text-left text-[13px] text-[var(--laava-muted)] transition-[background-color,color,transform] duration-150 ease-[var(--laava-ease-out)] hover:text-[var(--laava-text)] active:scale-[0.98] aria-[current=page]:bg-[var(--laava-panel-raised)] aria-[current=page]:font-medium aria-[current=page]:text-[var(--laava-text)]"
+              className="flex h-9 shrink-0 items-center gap-2.5 rounded-[10px] px-3 text-left text-[13px] text-[var(--laava-muted)] transition-[background-color,color,transform] duration-150 ease-[var(--laava-ease-out)] hover:text-[var(--laava-text)] active:scale-[0.98] aria-[current=page]:bg-[var(--laava-panel-raised)] aria-[current=page]:font-medium aria-[current=page]:text-[var(--laava-text)]"
             >
+              {id === 'account' ? <Avatar who={who} /> : icon}
               {label}
             </button>
           </React.Fragment>
@@ -377,7 +425,6 @@ export const IslandSettings: React.FC = () => {
         {section === 'general' && <General s={s} />}
         {section === 'agents' && <Agents s={s} />}
         {section === 'integrations' && <IntegrationsPage />}
-        {section === 'keys' && <Shortcuts />}
       </div>
     </div>
   );

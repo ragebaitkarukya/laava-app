@@ -1,6 +1,7 @@
 /**
  * Live 3D: the model being built, as a store the card and the island's status read. Starting another build stops
- * the one before; what was built stays on the card until the new one's first line arrives.
+ * the one before and clears what it built: the card never shows the last model under "Building…" (owner, 2026-11-15:
+ * a fighter jet stood on the card while a p-n junction was being built).
  */
 
 import type { SceneLine } from './protocol';
@@ -39,7 +40,7 @@ export class Scene3DController {
     const controller = new AbortController();
     this.abort = controller;
     const id = this.snapshot.id + 1;
-    this.update({ id, status: 'building', title: null, error: null });
+    this.update({ id, status: 'building', lines: [], title: null, error: null });
     const lines: SceneLine[] = [];
     const current = () => this.snapshot.id === id && !controller.signal.aborted;
     this.stream(history, {

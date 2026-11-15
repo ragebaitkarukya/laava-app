@@ -41,7 +41,7 @@ export function untilReset(resetsAt: string, now = Date.now()): string {
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-async function fetchUsage(): Promise<Usage | null> {
+export async function fetchUsage(): Promise<Usage | null> {
   if (!FREELLMAPI_CONFIG.apiKey) return null; // nobody is signed in
   try {
     const res = await fetch(`${FREELLMAPI_CONFIG.baseUrl}/usage`, { headers: { Authorization: `Bearer ${FREELLMAPI_CONFIG.apiKey}` } });
@@ -67,12 +67,9 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
   );
 }
 
-export const UsageRing: React.FC = () => {
+/** The plan's counts: the last ones known at once (kept on this PC), then the server's, again on every sign-in. */
+export function useUsage(): { usage: Usage | null; refresh: () => void } {
   const [usage, setUsage] = useState<Usage | null>(cached);
-  const [shown, setShown] = useState(false);
-  const [at, setAt] = useState({ x: 0, y: 0 });
-  const ring = useRef<HTMLButtonElement>(null);
-
   const refresh = useCallback(
     () =>
       void fetchUsage().then((u) => {
@@ -92,6 +89,14 @@ export const UsageRing: React.FC = () => {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => session && refresh());
     return () => data.subscription.unsubscribe();
   }, [refresh]);
+  return { usage, refresh };
+}
+
+export const UsageRing: React.FC = () => {
+  const { usage, refresh } = useUsage();
+  const [shown, setShown] = useState(false);
+  const [at, setAt] = useState({ x: 0, y: 0 });
+  const ring = useRef<HTMLButtonElement>(null);
 
   const place = useCallback(() => {
     const box = ring.current?.getBoundingClientRect();
@@ -137,7 +142,7 @@ export const UsageRing: React.FC = () => {
               <>
                 <Meter label="Messages" used={usage.messages.used} limit={usage.messages.limit} />
                 <div className="my-3 h-px bg-[var(--laava-border)]" />
-                <Meter label="Tasks and sketches" used={usage.tasks.used} limit={usage.tasks.limit} />
+                <Meter label="Agent messages" used={usage.tasks.used} limit={usage.tasks.limit} />
                 <p className="mt-3 text-[11.5px] text-[var(--laava-muted)]">Starts again in {untilReset(usage.resetsAt)}</p>
               </>
             ) : (

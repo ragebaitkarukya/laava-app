@@ -284,3 +284,19 @@ describe('new 3D shapes (owner, 2026-11-14: "introduce new formulas ... picture 
     expect(b.objects.has('bad')).toBe(false);
   });
 });
+
+describe('3D labels never on one another (owner, 2026-11-15: "the labelling of the 3D model is cluttered")', () => {
+  it('spreads labels that want the same place, even where rounding puts one a hair short of clear', async () => {
+    const { spreadLabels } = await import('../../src/components/scene3d/Scene3DView');
+    // The eye turned round, as measured: five labels wanted the spot under "Retina".
+    const at: [number, number, number][] = [[378.3, 82.1, 54], [378.9, 88.2, 54], [340.8, 94.6, 59], [337.0, 104.8, 38], [329.8, 127.5, 47], [343.5, 112.4, 44], [508.5, 250.3, 83], [293.9, 137.1, 98]];
+    const wanted = at.map(([x, y, w]) => ({ x, y, vis: true, chip: { w, h: 26 } }));
+    spreadLabels(wanted, 718, 402, 10);
+    for (let a = 0; a < wanted.length; a++)
+      for (let b = a + 1; b < wanted.length; b++) {
+        const [p, q] = [wanted[a], wanted[b]];
+        const apart = Math.abs(p.x - q.x) >= (p.chip.w + q.chip.w) / 2 || Math.abs(p.y - q.y) >= 26;
+        expect(apart, `${a} and ${b}`).toBe(true);
+      }
+  });
+});

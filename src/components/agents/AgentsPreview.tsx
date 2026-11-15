@@ -126,7 +126,7 @@ export const AgentsPreview: React.FC = () => {
         <div className="grid grid-cols-[620px_1fr] gap-8">
           <section className="flex flex-col gap-2" aria-label="Home tracks">
             <h2 className="text-[12px] text-[var(--laava-muted)]">On Home (620 px wide)</h2>
-            <div className="flex h-[350px] w-[620px] overflow-hidden rounded-[26px] bg-black pb-3">
+            <div className="flex h-[310px] w-[620px] overflow-hidden rounded-[26px] bg-black pb-3">
               <JobCarousel hub={hub} jobs={jobs.slice(-3)} />
             </div>
           </section>

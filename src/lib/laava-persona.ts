@@ -258,8 +258,10 @@ export function buildLaavaMessages(
   const formattedHistory: ChatMessage[] = history.map((item, idx) => {
     const isLatest = idx === history.length - 1;
 
-    // If item has image attachments or if this is the latest user query with ambient screen capture:
-    if (item.role === 'user' && (isLatest || (item.attachments && item.attachments.length > 0))) {
+    // Only a message that carries a picture goes as parts: text-only models refuse parts ("messages[29].content
+    // must be a string", 2026-11-15, when the newest message was always sent as parts).
+    const pictured = (item.attachments?.some((att) => att.url) ?? false) || (isLatest && Boolean(contextMetadata?.screenSnapshot));
+    if (item.role === 'user' && pictured) {
       const parts: MessageContentPart[] = [{ type: 'text', text: item.content }];
 
       // Attach user-uploaded images if any

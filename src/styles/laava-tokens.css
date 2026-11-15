@@ -2004,7 +2004,7 @@ img.laava-app-avatar {
 }
 .laava-3d-leaders circle {
   fill: #0f172a;
-  stroke: #fdfbf7;
+  stroke: #0f172a;
   stroke-width: 1.2;
   transition: opacity 160ms ease;
 }
@@ -2012,10 +2012,10 @@ img.laava-app-avatar {
   position: absolute;
   left: 0;
   top: 0;
-  padding: 1px 7px 2px;
-  border: 1px solid var(--laava-paper-border);
-  border-radius: 5px;
-  background: rgb(253 251 247 / 0.94);
+  padding: 2px 9px 3px;
+  border: 1px solid color-mix(in oklch, var(--chip, #fdfbf7) 78%, #000);
+  border-radius: 8px;
+  background: var(--chip, #fdfbf7);
   color: #0f172a;
   font-family: 'Patrick Hand', 'Caveat', cursive, sans-serif;
   font-size: 15px;
@@ -2025,4 +2025,52 @@ img.laava-app-avatar {
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
   transition: opacity 160ms ease;
   will-change: transform;
+}
+
+/* The upgrade panel: the screen dims a little behind it, and it rises in from slightly smaller (no bounce). */
+.laava-upgrade-backdrop {
+  background: rgb(10 12 18 / 38%);
+  transition: opacity 180ms var(--laava-ease-out);
+}
+.laava-upgrade {
+  font-family: var(--laava-font);
+  transition:
+    opacity 200ms var(--laava-ease-out),
+    transform 260ms var(--laava-ease-out);
+}
+@starting-style {
+  .laava-upgrade-backdrop {
+    opacity: 0;
+  }
+  .laava-upgrade {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .laava-upgrade {
+    transition: opacity 150ms linear;
+  }
+}
+
+/* "Upgrade" in the island's top bar: a small glassy blue pill (after HeyClicky's), pressing in a little. */
+.laava-upgrade-pill {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0b1220;
+  background: linear-gradient(180deg, #cfe6ff 0%, #8fc2ff 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 70%),
+    0 0 0 1px rgb(120 170 255 / 55%),
+    0 4px 12px rgb(80 140 255 / 25%);
+  transition: transform 150ms var(--laava-ease-out), filter 150ms var(--laava-ease-out);
+}
+.laava-upgrade-pill:hover {
+  filter: brightness(1.06);
+}
+.laava-upgrade-pill:active {
+  transform: scale(0.96);
 }

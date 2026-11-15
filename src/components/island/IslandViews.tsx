@@ -5,7 +5,8 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Rotate3d, X } from 'lucide-react';
+import { playSound } from '../../lib/sounds';
 import type { AgentHub, AgentJob } from '../../lib/agents/agent-hub';
 import { getTimePeriodInfo } from '../../lib/greetings';
 import { ActivityIcon, jobActivity } from '../agents/ActivityIcon';
@@ -146,6 +147,37 @@ export const IslandNotice: React.FC<{ hub: AgentHub; jobId: number; onOpen: () =
         className="flex size-7 shrink-0 items-center justify-center rounded-full text-[var(--laava-muted)] transition-colors duration-150 hover:bg-[var(--laava-panel-raised)] hover:text-[var(--laava-text)]"
       >
         <X className="size-3.5" />
+      </button>
+    </div>
+  );
+};
+
+/** How long "Make it in 3D?" waits on the island for an answer before it goes (it stays under the reply in the chat). */
+const OFFER_MS = 20_000;
+
+/**
+ * "Make it in 3D?" on the island (owner, 2026-11-15): while the chat is not in front, the question the chat asks
+ * under a reply about a real thing also pops up here, with a sound, to answer with Yes or No without opening it.
+ */
+export const Offer3DNotice: React.FC<{ onAnswer: (yes: boolean) => void; onGone: () => void }> = ({ onAnswer, onGone }) => {
+  const [held, setHeld] = useState(false);
+  const gone = useRef(onGone);
+  gone.current = onGone;
+  useEffect(() => playSound('open'), []);
+  useEffect(() => {
+    if (held) return;
+    const timer = window.setTimeout(() => gone.current(), OFFER_MS);
+    return () => window.clearTimeout(timer);
+  }, [held]);
+  return (
+    <div role="alertdialog" aria-label="Make it in 3D?" className="flex size-full items-center gap-3 py-3 pl-4 pr-3" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
+      <Rotate3d className="size-6 shrink-0 text-[#c6def1]" aria-hidden />
+      <p className="min-w-0 flex-1 text-[13px] font-medium leading-[1.35]">Make it in 3D?</p>
+      <button type="button" className="laava-ask-yes" onClick={() => onAnswer(true)}>
+        Yes
+      </button>
+      <button type="button" className="laava-ask-no" onClick={() => onAnswer(false)}>
+        No
       </button>
     </div>
   );

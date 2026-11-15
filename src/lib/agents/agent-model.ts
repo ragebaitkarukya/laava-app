@@ -8,7 +8,7 @@
  * requests in flight would make a few agents block the chat.
  */
 
-import { FREELLMAPI_CONFIG } from '../freellmapi';
+import { FREELLMAPI_CONFIG, planTrouble } from '../freellmapi';
 import { AGENT_ROUTES, AGENT_STEP_DEADLINE_MS, type ModelRoute } from '../model-routes';
 import type { AgentTool } from './tools';
 
@@ -78,7 +78,7 @@ export const completeTurn: CompleteTurn = async (messages, tools, signal) => {
         if (!calls.length && !text) throw new Error('empty answer');
         return { message: { role: 'assistant', content: message.content ?? null, ...(calls.length ? { tool_calls: message.tool_calls } : {}) }, text, calls, model: route.model, ms: performance.now() - started };
       } catch (err) {
-        if (signal.aborted) throw err;
+        if (signal.aborted || (err as { plan?: boolean }).plan) throw err;
         failures.push(`${route.model}: ${(err as Error).message}`);
       }
     }
@@ -119,7 +119,12 @@ async function request(route: ModelRoute, messages: readonly AgentMessage[], too
     }),
     signal,
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) {
+    // The plan used up (or signed out) is the answer, said as it is: no other model is tried as a way round it.
+    const plan = planTrouble(res.status, await res.text().catch(() => ''), res.headers.get('x-laava-resets-at'));
+    if (plan) throw Object.assign(new Error(plan), { plan: true });
+    throw new Error(`HTTP ${res.status}`);
+  }
   const message = (await res.json()).choices?.[0]?.message;
   if (!message) throw new Error('no message in the answer');
   return message;

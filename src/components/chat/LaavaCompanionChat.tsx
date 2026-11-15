@@ -67,6 +67,11 @@ interface LaavaCompanionChatProps {
   askRequest?: { id: number; text: string };
   /** The user said yes to "Make it in 3D?": build what the conversation (ending in their yes) is about. */
   onMake3D?: (history: { role: 'user' | 'assistant'; content: string }[], turn: string) => void;
+  /**
+   * "Make it in 3D?" was asked under a reply: `answer` answers it (as the buttons under the reply do), so the island
+   * can ask it too. Null: it has been answered, or asked anew.
+   */
+  onOffer3D?: (answer: ((yes: boolean) => void) | null) => void;
 }
 
 const CHAT_MAX_TOKENS = 500;
@@ -117,9 +122,13 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   focusRequest,
   askRequest,
   onMake3D,
+  onOffer3D,
 }) => {
   // One conversation for good: every message is still there when AskLaava starts again (no History, no New chat).
   const [messages, setMessages] = useState<ConversationEntry[]>(() => loadConversation());
+  // The conversation as it is now, for an answer that comes from outside the chat (the island's "Make it in 3D?").
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingDelta, setStreamingDelta] = useState('');
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
@@ -243,6 +252,12 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         setMessages((prev) => [...prev, ...jobIds.map((jobId) => ({ id: `agent-${jobId}`, agentJobId: jobId }))]);
         return;
       }
+      if (check.because === 'used-up') {
+        abortControllerRef.current = null;
+        setIsStreaming(false);
+        setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: check.message, timestamp: Date.now() }]);
+        return;
+      }
       setAgentsBusy(check.because === 'unavailable');
       unhandledAsk = check.because;
     }
@@ -347,7 +362,10 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           setStreamingDelta('');
           streamedTextRef.current = '';
           const offer3d = offer && Boolean(onMake3D) && !asksFor3D(text);
-          setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: shown(fullText), timestamp: Date.now(), ...(offer3d ? { offer3d } : {}) }]);
+          const reply: ChatMessage = { id: `assistant-${Date.now()}`, role: 'assistant', content: shown(fullText), timestamp: Date.now(), ...(offer3d ? { offer3d } : {}) };
+          setMessages((prev) => [...prev, reply]);
+          // The island asks it too (it shows only while the chat is not in front): answered there, it is answered here.
+          onOffer3D?.(offer3d ? (yes) => answerOffer(reply, yes, yes ? 'Yes, make it in 3D' : null, messagesRef.current) : null);
           // The sketch model hears what was said and what was marked on the screen, so it draws only what the marks do not show.
           if (isVisualQuery && fullText.trim()) onUserMessage?.(historyPayload, [shown(fullText), marks?.summary() ?? ''].filter(Boolean).join('\n\n'), turn);
         },
@@ -365,7 +383,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
    * `said`: the words typed or spoken (both are answered in the chat); the No button says nothing.
    */
   function answerOffer(offered: ChatMessage, yes: boolean, said: string | null = yes ? 'Yes, make it in 3D' : null, base: ConversationEntry[] = messages) {
-    const answered = base.map((m) => (m === offered ? { ...offered, offer3d: false } : m));
+    onOffer3D?.(null);
+    const answered = base.map((m) => (m.id === offered.id && 'role' in m ? { ...m, offer3d: false } : m));
     const now = Date.now();
     setMessages(
       said

@@ -24,7 +24,7 @@ import { useLesson } from '../notepad/useLesson';
 import { AgentHub, type AgentJob } from '../../lib/agents/agent-hub';
 import { agentLine, useAgentJobs } from '../agents/useAgents';
 import { Island, type IslandProps, type IslandTab } from '../island/Island';
-import { IslandHome, IslandNotice, useHomeJobs } from '../island/IslandViews';
+import { IslandHome, IslandNotice, Offer3DNotice, useHomeJobs } from '../island/IslandViews';
 import { IslandSettings } from '../island/IslandSettings';
 import { settingsSection } from '../../lib/settings-section';
 import { settingsStore, useSettings } from '../../lib/settings';
@@ -177,6 +177,10 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   const agentJobs = useAgentJobs(agents);
   const homeRows = useHomeJobs(agents).length;
   const [noticeJob, setNoticeJob] = useState<number | null>(null);
+  /** "Make it in 3D?" on the island, answered as the chat's buttons would; only while the chat is not in front. */
+  const [offer3d, setOffer3d] = useState<{ answer: (yes: boolean) => void } | null>(null);
+  const tabNow = useRef(tab);
+  tabNow.current = tab;
   const surfaceNow = useRef(surface);
   surfaceNow.current = surface;
   // AskLaava wants the keyboard only while the island is open (or the user is in one of its controls);
@@ -386,7 +390,8 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         ))}
       </div>
 
-      {scene.lines.length > 0 && (
+      {/* The card comes up once the new model has a part to show; until then only the island says it is being built. */}
+      {scene.lines.some((line) => line.t === 'part') && (
         <Suspense fallback={null}>
           <Scene3DCard
             lines={scene.lines}
@@ -446,7 +451,21 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         status={status}
         busy={status.tone === 'working' || !!voiceTrouble}
         homeRows={homeRows}
-        notice={tourAsk ? <TourAskNotice /> : noticeJob === null ? null : <IslandNotice hub={agents} jobId={noticeJob} onOpen={openPanel} onGone={() => setNoticeJob(null)} />}
+        notice={
+          tourAsk ? (
+            <TourAskNotice />
+          ) : offer3d ? (
+            <Offer3DNotice
+              onAnswer={(yes) => {
+                setOffer3d(null);
+                offer3d.answer(yes);
+              }}
+              onGone={() => setOffer3d(null)}
+            />
+          ) : noticeJob === null ? null : (
+            <IslandNotice hub={agents} jobId={noticeJob} onOpen={openPanel} onGone={() => setNoticeJob(null)} />
+          )
+        }
         home={
           <IslandHome
             hub={agents}
@@ -467,6 +486,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
             onPointAt={handlePointAt}
             onUserMessage={startLesson}
             onMake3D={(history, turn) => make3D(history, undefined, turn)}
+            onOffer3D={(answer) => setOffer3d(answer && !(surfaceNow.current === 'expanded' && tabNow.current === 'chat') ? { answer } : null)}
             onConversationModeChange={setConversation}
             focusRequest={focusRequest}
             askRequest={askRequest}

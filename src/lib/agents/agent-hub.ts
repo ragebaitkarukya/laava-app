@@ -55,7 +55,7 @@ export interface AgentJob {
  * is conversation, or the agent model could not be asked just now (busy or
  * down), in which case nobody knows whether it was a task.
  */
-export type TaskCheck = { job: number; jobs: number[] } | { job: null; because: 'conversation' | 'unavailable' };
+export type TaskCheck = { job: number; jobs: number[] } | { job: null; because: 'conversation' | 'unavailable' } | { job: null; because: 'used-up'; message: string };
 
 /**
  * Offered to the agent model only on its first look at a message: a message that asks for several separate
@@ -287,6 +287,8 @@ export class AgentHub {
       void this.run(job.id, split ? this.conversation(tasks[0] ?? request, options.history ?? []) : messages, split ? null : turn, controller.signal);
       return { job: job.id, jobs: [job.id] };
     } catch (err) {
+      // Agent messages used up: said plainly to the user (owner, 2026-11-15: it answered "I cannot open your Gmail").
+      if ((err as { plan?: boolean }).plan) return { job: null, because: 'used-up', message: (err as Error).message };
       if (!controller.signal.aborted) console.warn('[Agent] could not check the request:', (err as Error).message);
       return { job: null, because: 'unavailable' };
     } finally {

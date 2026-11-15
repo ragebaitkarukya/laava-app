@@ -28,14 +28,32 @@ export const FREELLMAPI_CONFIG = {
   defaultModel: 'auto',
 };
 
-/** What the route says when it will not answer, in words for the person: signed out, or the free plan used up. Null for any other failure. */
-export function planTrouble(status: number, body: string): string | null {
+/** Whether a model can read a picture: the Gemini family can; the others on the route (Qwen, gpt-oss, "auto") may not. */
+export const sees = (model: string) => model.startsWith('gemini');
+
+/** "in 3 days", "in 5 hours", "in a few minutes": when a used-up plan comes back (each person's month starts on the day they signed up). */
+export function comesBack(resetsAt: string | null | undefined, now = Date.now()): string {
+  const ms = resetsAt ? new Date(resetsAt).getTime() - now : NaN;
+  if (!Number.isFinite(ms)) return 'when your month starts again';
+  const [days, hours] = [Math.floor(ms / 86_400_000), Math.floor(ms / 3_600_000)];
+  return days >= 1 ? `in ${days} day${days === 1 ? '' : 's'}` : hours >= 1 ? `in ${hours} hour${hours === 1 ? '' : 's'}` : 'in a few minutes';
+}
+
+/**
+ * What the route says when it will not answer, in words for the person: signed out, or the free plan used up
+ * (`resetsAt` from the answer's x-laava-resets-at). Null for any other failure.
+ */
+export function planTrouble(status: number, body: string, resetsAt?: string | null): string | null {
   if (status === 401) return 'Sign in again to keep using AskLaava.';
   if (status !== 402) return null;
-  if (body.includes('sketches_used_up')) return "Sketches use agent tasks, and this month's 10 are used. They start again on the 1st.";
-  if (body.includes('tasks_used_up')) return "You've used this month's 10 free agent tasks. They start again on the 1st.";
-  return "You've used this month's 20 free messages. They start again on the 1st.";
+  const back = comesBack(resetsAt);
+  if (body.includes('sketches_used_up')) return `Drawings use agent messages, and you've used all ${FREE_PLAN.tasks} for this month, so I can't draw this. They come back ${back}.`;
+  if (body.includes('tasks_used_up')) return `You've used all ${FREE_PLAN.tasks} agent messages for this month, so I can't do that for you. They come back ${back}.`;
+  return `You've used all ${FREE_PLAN.messages} messages for this month. They come back ${back}.`;
 }
+
+/** The free plan, as the route counts it (supabase/functions/model FREE): messages a month, and agent messages. */
+export const FREE_PLAN = { messages: 30, tasks: 10 } as const;
 
 /**
  * Whether the route counts by turn (one id per thing the user said, sent with its reply and its sketch, so a
@@ -142,7 +160,11 @@ export class FreeLLMAPIService {
   ): Promise<void> {
     const { model, activeWindow, screenContext, screenSnapshot, screenFacts, turnNote, marksListing, userProfile, maxTokens, turn, callbacks, signal } = options;
     const messages = buildLaavaMessages(history, { activeWindow, screenContext, screenSnapshot, screenFacts, turnNote, marksListing, userProfile });
-    const routes: readonly ModelRoute[] = options.routes?.length ? options.routes : [{ model: model ?? FREELLMAPI_CONFIG.defaultModel, maxTokens: maxTokens ?? 1000 }];
+    const asked: readonly ModelRoute[] = options.routes?.length ? options.routes : [{ model: model ?? FREELLMAPI_CONFIG.defaultModel, maxTokens: maxTokens ?? 1000 }];
+    // A picture of the screen goes only to models that can see: the others refuse it, and "auto" may pick one of them.
+    const pictured = messages.some((m) => Array.isArray(m.content));
+    const seeing = asked.filter((route) => sees(route.model));
+    const routes = pictured && seeing.length ? seeing : asked;
 
     for (const [i, route] of routes.entries()) {
       const last = i === routes.length - 1;
@@ -249,7 +271,7 @@ export class FreeLLMAPIService {
       if (!res.ok || !res.body) {
         breaker.recordFailure();
         const errorText = res.ok ? 'Response stream unavailable' : await res.text().catch(() => '');
-        const plan = planTrouble(res.status, errorText);
+        const plan = planTrouble(res.status, errorText, res.headers.get('x-laava-resets-at'));
         if (plan) throw Object.assign(new Error(plan), { plan: true });
         throw new Error(`AI Gateway HTTP ${res.status}: ${errorText}`);
       }

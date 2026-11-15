@@ -15,7 +15,7 @@ AskLaava is a desktop companion for Windows made by Manas. This page says, in pl
 
 **Your account.** You sign in with Google. Google gives us your name, your email address and your profile picture. We use your name to greet you and your email to identify your account and, rarely, to write to you about it.
 
-**How much you use.** We count your messages and your agent tasks so the free limits work. We store the count and the time, not what you wrote.
+**How much you use.** We count your messages and your agent messages so the free limits work. We store the count and the time, not what you wrote.
 
 **Your conversations.** Your messages and AskLaava's answers stay in the app on your PC. We do not keep a copy of them on our servers.
 

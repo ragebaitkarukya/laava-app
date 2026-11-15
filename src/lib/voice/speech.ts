@@ -145,9 +145,27 @@ export function wordStarts(text: string, chars: readonly string[], starts: reado
 // The speaker
 // ---------------------------------------------------------------------------
 
+/** Something to do the moment a word of a phrase is said (a mark made on the very word being spoken). */
+export interface Cue {
+  word: string;
+  run: () => void;
+}
+
+/** Which word of a phrase a cue's words begin at (-1 when the phrase does not say them). */
+export function cueIndex(words: readonly string[], cue: string): number {
+  const flat = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const first = flat(cue.split(/\s+/)[0] ?? '');
+  if (!first) return -1;
+  return words.findIndex((w) => flat(w) === first || (first.length > 4 && flat(w).startsWith(first.slice(0, -1))));
+}
+
+/** How much before its word a cue runs: the pen reaches the word as it is said. */
+const CUE_LEAD_S = 0.15;
+
 interface Phrase {
   text: string;
   onStart?: () => void;
+  cue?: Cue;
   chunks: VoiceChunk[];
   /** Resolves when another chunk arrives or the voice ends. */
   wake: () => void;
@@ -213,13 +231,14 @@ export class Speaker {
   }
 
   /** One phrase to say; `onStart` runs the moment it starts being heard (teach mode marks and writes then). */
-  say(text: string, onStart?: () => void): void {
+  say(text: string, onStart?: () => void, cue?: Cue): void {
     const said = speakable(text);
     if (!said) {
       onStart?.();
+      cue?.run();
       return;
     }
-    this.queue.push({ text: said, onStart, chunks: [], wake: () => {}, waiting: null, ended: false, failed: false, fetching: false });
+    this.queue.push({ text: said, onStart, cue, chunks: [], wake: () => {}, waiting: null, ended: false, failed: false, fetching: false });
     this.kick();
   }
 
@@ -321,6 +340,7 @@ export class Speaker {
         this.hearing = index;
         this.fetchAhead(signal);
         p.onStart?.();
+        p.cue?.run();
         this.set({ speaking: true, line: { words, said: words.length } });
         await this.deps.fallback?.(p.text, signal).catch(() => {});
         this.playing++;
@@ -365,6 +385,7 @@ export class Speaker {
         p.onStart?.();
         this.set({ speaking: true, line: { words, said: 0 } });
         const stopTicking = this.tick(start, () => wordStarts(p.text, chars, starts), words);
+        if (p.cue) void this.atWord(p.cue, words, start, end, () => wordStarts(p.text, chars, starts), signal);
         await this.until(end - 0.02, signal);
         stopTicking();
         if (!signal.aborted) this.set({ speaking: true, line: { words, said: words.length } });
@@ -372,6 +393,18 @@ export class Speaker {
     }
     await this.heard;
     if (!signal.aborted && this.finished && this.playing >= this.queue.length) this.set({ speaking: false, line: null });
+  }
+
+  /**
+   * Runs a cue when its word is said, by the voice's own timing of that word (known once its piece of voice has
+   * arrived, which is before it is heard); a word the phrase does not say runs it at once.
+   */
+  private async atWord(cue: Cue, words: readonly string[], start: number, end: number, times: () => number[], signal: AbortSignal) {
+    const i = cueIndex(words, cue.word);
+    if (i < 0) return cue.run();
+    const at = times()[i] ?? (i / Math.max(1, words.length)) * (end - start);
+    await this.until(start + Math.max(0, at - CUE_LEAD_S), signal);
+    if (!signal.aborted) cue.run();
   }
 
   /** Lights the words up as they are said, by the voice's clock. */

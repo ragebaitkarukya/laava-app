@@ -67,7 +67,8 @@ export function prepareGroup<G>(layer: Element, group: G, groupId: string): Draw
         el,
         fullText,
         fill: fillBefore(el),
-        durationMs: Math.max(1, fullText.length) * SLIPPAD_CONFIG.timing.textMsPerChar,
+        // A note may say how long it takes to write (a lesson's notes, written at the pace they are said).
+        durationMs: Number(el.dataset.ms) || Math.max(1, fullText.length) * SLIPPAD_CONFIG.timing.textMsPerChar,
       });
       return;
     }

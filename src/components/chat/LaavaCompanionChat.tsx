@@ -23,6 +23,9 @@ import { SafeMarkdown } from './SafeMarkdown';
 import { isLongAnswer, LongAnswer } from './LongAnswer';
 import { asksFor3D, hideOffer, NO_TO_OFFER, takeOffer, YES_TO_OFFER } from '../../lib/scene3d/offer';
 import { speaker } from '../../lib/voice/app-speaker';
+import { asksToTeach, teach } from '../../lib/teach/teach';
+import { askTutor } from '../../lib/teach/ask';
+import type { NotesPad } from '../../lib/lesson-controller';
 
 export interface ChatMessage {
   id: string;
@@ -76,6 +79,8 @@ interface LaavaCompanionChatProps {
    * can ask it too. Null: it has been answered, or asked anew.
    */
   onOffer3D?: (answer: ((yes: boolean) => void) | null) => void;
+  /** Teach mode: the SlipPad that a lesson's notes are written on, a line at a time. */
+  onTeachNotes?: (title: string, question: string) => NotesPad;
 }
 
 const CHAT_MAX_TOKENS = 500;
@@ -127,6 +132,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   askRequest,
   onMake3D,
   onOffer3D,
+  onTeachNotes,
 }) => {
   // One conversation for good: every message is still there when AskLaava starts again (no History, no New chat).
   const [messages, setMessages] = useState<ConversationEntry[]>(() => loadConversation());
@@ -254,6 +260,13 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           ? { role: 'assistant' as const, content: `(Background agent, ${m.job.status}. Task: "${m.job.request}".${m.job.result ? ` Outcome: ${m.job.result}` : ''})` }
           : { role: m.role, content: m.content }
     );
+
+    // "Teach me": a short spoken lesson on what is on the screen (or the part marked), marking it and writing notes on
+    // the SlipPad in turn; always said aloud, and written here too, however it was asked (owner, 2026-11-16).
+    if (onTeachNotes && asksToTeach(text)) {
+      await teachLesson(text, turn, abortController);
+      return;
+    }
 
     // A message that sounded like a request to do something, and that no agent took: chat answers it,
     // but chat cannot act, so its reply is checked before it is shown (see action-claims.ts).
@@ -406,6 +419,51 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       },
     });
   };
+
+  /** Teach mode: looks at the screen, asks the tutor, and plays the lesson (voice, marks, notes); its words end up in the chat. */
+  async function teachLesson(text: string, turn: string, abortController: AbortController) {
+    const signal = abortController.signal;
+    speaker.begin();
+    const marked = focusArea.get();
+    let look: Look | null = null;
+    try {
+      look = (await onLookAtScreen?.(marked)) ?? null;
+    } catch (err) {
+      console.warn('Looking at the screen failed:', err);
+    }
+    const image = look?.image ?? (await onCaptureScreen?.(marked).catch(() => null)) ?? null;
+    const screenFacts = describeScreen(await readScreenFacts(), true);
+    if (signal.aborted) return;
+    const marks = look ? new MarkSession(look, onPointAt?.(look) ?? null) : null;
+    let said = '';
+    let failed: string | null = null;
+    try {
+      await teach(
+        {
+          ask: (onDelta, s) => askTutor({ question: text, listing: look?.listing ?? '', image, screenFacts: screenFacts || undefined, turn }, onDelta, s),
+          speaker,
+          marks,
+          notes: (title) => onTeachNotes!(title, text),
+          onSaid: (line) => {
+            said = said ? `${said} ${line}` : line;
+            streamedTextRef.current = said;
+            setStreamingDelta(said);
+          },
+          signal,
+        },
+        text
+      );
+    } catch (err) {
+      if (!signal.aborted) failed = (err as Error).message || "Couldn't start the lesson just now.";
+    }
+    if (signal.aborted) return;
+    abortControllerRef.current = null;
+    setIsStreaming(false);
+    setStreamingDelta('');
+    streamedTextRef.current = '';
+    if (failed && !said) setErrorNotice(failed);
+    else setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: said || "I couldn't find anything on the screen to teach.", timestamp: Date.now() }]);
+  }
 
   /**
    * The answer to "Make it in 3D?" under `offered`: the question goes, and yes builds what the conversation is about.

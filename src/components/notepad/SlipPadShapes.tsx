@@ -240,6 +240,7 @@ function SceneObjectShape({ obj }: { obj: RenderObject }) {
           fill={textFill(obj.role)}
           className={`anim-text font-handwriting ${isH1 ? 'text-h1' : ''}`}
           style={HANDWRITING}
+          data-ms={obj.ms}
         >
           {obj.text}
         </text>

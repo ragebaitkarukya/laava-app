@@ -118,6 +118,16 @@ export const DRAWING_ROUTES: readonly ModelRoute[] = [
   { model: 'auto', maxTokens: 900 },
 ];
 
+/**
+ * Teach mode's tutor: sees the screen (picture and words) and writes a short lesson of spoken lines, marks and notes
+ * (about 400 tokens). The chat's fast model first; Flash-Lite (its own daily allowance, not drawing's) next.
+ */
+export const TEACH_ROUTES: readonly ModelRoute[] = [
+  { model: 'qwen3.8-27b', maxTokens: 900 },
+  { model: 'gemini-3.1-flash-lite', maxTokens: 900 },
+  { model: 'gemini-3.5-flash', maxTokens: 900, reasoningEffort: 'none' },
+];
+
 export const CHAT_ROUTES: readonly ModelRoute[] = [
   { model: 'qwen3.8-27b', maxTokens: 500 },
   { model: 'gemini-3.5-flash', maxTokens: 800, reasoningEffort: 'none' },

@@ -10,7 +10,7 @@
  */
 
 import { streamLesson, type LessonResult, type LessonTurn } from './lesson-stream';
-import type { SlipPadEvent } from './drawing-engine/protocol';
+import { SlipPadEventSchema, type SlipPadEvent } from './drawing-engine/protocol';
 import { decideSketch } from './presentation-policy';
 
 /** running: request in flight, nothing drawn yet; drawing: groups arriving. */
@@ -38,6 +38,31 @@ export interface LessonCard {
 }
 
 const PUBLISH_ON = new Set<SlipPadEvent['t']>(['group.commit', 'chips.add', 'scene.end']);
+
+/** Lines of notes on one SlipPad page (a 1000 x 600 card, 72 px apart under its title strip). */
+export const NOTES_PER_PAGE = 7;
+/** The longest note line: a longer note is written over two or more lines, broken between words. */
+const NOTE_CHARS = 56;
+
+/** A note broken into lines that fit the page. */
+export function wrapNote(text: string): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const word of text.replace(/\s+/g, ' ').trim().split(' ')) {
+    if (line && (line + ' ' + word).length > NOTE_CHARS) {
+      out.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  if (line) out.push(line.slice(0, 80));
+  return out;
+}
+
+/** Teach mode's SlipPad: `write` puts a note on it (taking `ms` to write); `end` says the lesson is over. */
+export interface NotesPad {
+  write(text: string, ms: number): void;
+  end(): void;
+}
 
 const INITIAL: LessonSnapshot = { id: 0, status: 'idle', question: '', title: null, cards: [], error: null };
 
@@ -139,6 +164,55 @@ export class LessonController {
   retry(): void {
     // The same turn: a sketch tried again is not counted twice.
     if (this.lastHistory) this.start(this.lastHistory, this.lastSeen, undefined, this.lastTurn);
+  }
+
+  /**
+   * A lesson's notes (teach mode): written on the SlipPad a line at a time, as the lesson says them, at the pace
+   * given; a full page is followed by a new SlipPad (owner, 2026-11-16: "when the slip pad finishes, a new slip pad
+   * comes"). No model is asked here: the lesson's own model wrote the notes.
+   */
+  notes(title: string, question: string): NotesPad {
+    this.cancel();
+    const controller = new AbortController();
+    this.abort = controller;
+    const id = this.snapshot.id + 1;
+    this.update({ id, status: 'drawing', question, title, cards: [], error: null });
+    const cards: { scene: string; title: string; events: SlipPadEvent[] }[] = [];
+    let line = NOTES_PER_PAGE;
+    let seq = 0;
+    let n = 0;
+    const current = () => this.snapshot.id === id && !controller.signal.aborted;
+    const add = (scene: string, event: Record<string, unknown>) => {
+      const parsed = SlipPadEventSchema.parse({ v: 1, scene, seq: seq++, ...event });
+      cards.find((c) => c.scene === scene)!.events.push(parsed);
+    };
+    const publish = () => this.update({ cards: cards.map((c) => ({ ...c, events: [...c.events] })) });
+    return {
+      write: (text, ms) => {
+        if (!current()) return;
+        for (const piece of wrapNote(text)) {
+          if (line >= NOTES_PER_PAGE) {
+            const scene = `notes-${id}-${cards.length + 1}`;
+            const page = cards.length ? `${title} (${cards.length + 1})` : title;
+            cards.push({ scene, title: page, events: [] });
+            add(scene, { t: 'scene.begin', title: page });
+            line = 0;
+          }
+          const scene = cards[cards.length - 1].scene;
+          const group = `n${++n}`;
+          add(scene, { t: 'group.begin', group, beat: n });
+          add(scene, { t: 'object.add', group, obj: { type: 'text', id: group, role: 'primary', at: [64, 96 + line * 72], text: piece, px: 30, ms: Math.round(ms * (piece.length / Math.max(1, text.length))) } });
+          add(scene, { t: 'group.commit', group, ids: [group] });
+          line++;
+        }
+        publish();
+      },
+      end: () => {
+        if (!current()) return;
+        this.abort = null;
+        this.update({ status: 'done' });
+      },
+    };
   }
 
   /** Stops the running lesson; whatever was already drawn stays on the card. */

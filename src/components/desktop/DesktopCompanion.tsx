@@ -494,6 +494,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
             onPointAt={handlePointAt}
             onUserMessage={startLesson}
             onMake3D={(history, turn) => make3D(history, undefined, turn)}
+            onTeachNotes={(title, question) => lesson.notes(title, question)}
             onOffer3D={(answer) => setOffer3d(answer && !(surfaceNow.current === 'expanded' && tabNow.current === 'chat') ? { answer } : null)}
             onConversationModeChange={setConversation}
             focusRequest={focusRequest}

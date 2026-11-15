@@ -4,7 +4,7 @@
  * voice service fails, and quiet at once when stopped.
  */
 import { describe, expect, it } from 'vitest';
-import { PhraseCutter, Speaker, speakable, wordStarts, type AudioOut, type VoiceChunk } from '../../src/lib/voice/speech.ts';
+import { cueIndex, PhraseCutter, Speaker, speakable, wordStarts, type AudioOut, type VoiceChunk } from '../../src/lib/voice/speech.ts';
 import { readVoice } from '../../src/lib/voice/app-speaker.ts';
 
 describe('cutting a reply into phrases', () => {
@@ -79,6 +79,28 @@ describe('the speaker', () => {
     expect(speakers.played).toHaveLength(2);
     expect(speakers.played[1].at).toBeCloseTo(speakers.played[0].at + 1, 5);
     expect(speaker.getSnapshot()).toEqual({ speaking: false, line: null });
+  });
+
+  it('runs a cue the moment its word is said, by the voice timing, not when the phrase starts', async () => {
+    const speakers = fakeSpeakers();
+    const text = 'This enzyme here, Rubisco, does the work.';
+    const starts = [...text].map((_, i) => i * 0.05); // Rubisco starts at character 18: 0.9 s in
+    const speaker = new Speaker({
+      fetchVoice: async function* () {
+        yield { pcm: new Int16Array(22050 * 2), chars: [...text], starts };
+      },
+      audio: () => speakers.out,
+    });
+    let startedAt = -1;
+    let cuedAt = -1;
+    speaker.say(text, () => (startedAt = speakers.out.now()), { word: 'Rubisco', run: () => (cuedAt = speakers.out.now()) });
+    speaker.end();
+    const timer = setInterval(() => speakers.advance(0.01), 2);
+    await speaker.done();
+    clearInterval(timer);
+    expect(cueIndex(text.split(' '), 'Rubisco')).toBe(3);
+    expect(cuedAt - startedAt).toBeGreaterThan(0.6);
+    expect(cuedAt - startedAt).toBeLessThan(0.9);
   });
 
   it('lets the computer say a phrase the voice service could not', async () => {

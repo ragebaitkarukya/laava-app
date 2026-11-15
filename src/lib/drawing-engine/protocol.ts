@@ -91,6 +91,8 @@ export const TextObjectSchema = z.object({
   px: z.number().min(8).max(48).optional(),
   bold: z.boolean().optional(),
   z: z.number().optional(),
+  /** How long the pen takes to write it, in ms, when not the usual pace (a lesson's notes are written as they are said). */
+  ms: z.number().min(100).max(20000).optional(),
 });
 
 export const LineObjectSchema = z.object({

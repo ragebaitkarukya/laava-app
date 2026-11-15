@@ -290,7 +290,7 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
                 ) : (
                   <span className={`size-2 shrink-0 rounded-full ${DOT[status.tone]}`} aria-hidden />
                 )}
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium" aria-live="polite">
+                <span className={`min-w-0 flex-1 truncate font-medium ${status.mood ? "pl-2 text-[14px] tracking-[0.01em]" : "text-[13px]"}`} aria-live="polite">
                   {status.label}
                 </span>
                 {status.mood ? (

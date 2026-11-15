@@ -1945,11 +1945,10 @@ img.laava-app-avatar {
   }
 }
 
-/* The pill's mood (Island.tsx MoodSign): one colour glowing in from the right edge, and a small sign of it. */
+/* The pill's mood (Island.tsx MoodSign) and the glow on every state that is something happening (GlowEdge): AskLaava's
+   own colours, from the owner's pastels made bright (2026-11-16: "change the colors", not HeyClicky's blue, purple, orange). */
 .laava-mood {
-  --mood: #5fdcff;
-  position: relative;
-  z-index: 1;
+  --mood: #8ff0d2;
   display: flex;
   flex: none;
   align-items: center;
@@ -1957,8 +1956,8 @@ img.laava-app-avatar {
   height: 14px;
   margin-right: 2px;
 }
-.laava-mood[data-mood='thinking'] { --mood: #d24bff; }
-.laava-mood[data-mood='speaking'] { --mood: #ffb02e; }
+.laava-mood[data-mood='thinking'] { --mood: #ffe27a; }
+.laava-mood[data-mood='speaking'] { --mood: #ffa3c8; }
 .laava-mood i {
   width: 3px;
   height: 14px;
@@ -1971,13 +1970,13 @@ img.laava-app-avatar {
   width: 5px;
   height: 5px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--mood) 45%, #fff);
+  background: var(--mood);
   animation: laava-mood-dot 1.1s ease-in-out infinite;
 }
 .laava-mood b:nth-child(2) { animation-delay: 0.18s; }
 .laava-mood b:nth-child(3) { animation-delay: 0.36s; }
 @keyframes laava-mood-dot {
-  0%, 70%, 100% { opacity: 0.35; transform: translateY(0); }
+  0%, 70%, 100% { opacity: 0.4; transform: translateY(0); }
   35% { opacity: 1; transform: translateY(-2px); }
 }
 .laava-mood[data-mood='speaking'] i {
@@ -1990,29 +1989,42 @@ img.laava-app-avatar {
   0%, 100% { transform: scaleY(0.3); }
   50% { transform: scaleY(1); }
 }
-.laava-mood-glow {
-  --mood: #12b8ff;
+.laava-glow {
+  --glow: #2fe0a8;
   position: absolute;
   top: -6px;
   right: -10px;
   bottom: -6px;
+  z-index: 0;
   width: 78px;
-  background: linear-gradient(to right, transparent, color-mix(in srgb, var(--mood) 40%, transparent) 45%, var(--mood) 85%);
+  background: linear-gradient(to right, transparent, color-mix(in srgb, var(--glow) 40%, transparent) 45%, var(--glow) 85%);
   filter: blur(7px);
   opacity: 0.95;
   pointer-events: none;
-  animation: laava-mood-breathe 2.4s ease-in-out infinite;
+  animation: laava-glow-breathe 2.4s ease-in-out infinite;
 }
-.laava-mood-glow[data-mood='thinking'] { --mood: #b61cff; }
-.laava-mood-glow[data-mood='speaking'] { --mood: #ff4a1c; }
-@keyframes laava-mood-breathe {
+.laava-glow[data-glow='listening'] { --glow: #2fe0a8; } /* mint */
+.laava-glow[data-glow='thinking'] { --glow: #ffc928; } /* butter */
+.laava-glow[data-glow='speaking'] { --glow: #ff4f93; } /* rose */
+.laava-glow[data-glow='working'] { --glow: #f3efe6; opacity: 0.55; } /* pearl: jobs at work */
+.laava-glow[data-glow='making'] { --glow: #a8ec3c; } /* lime: a sketch or a 3D model being made */
+.laava-glow[data-glow='done'] { --glow: #46d977; } /* leaf */
+.laava-glow[data-glow='error'] { --glow: #ff4a4a; }
+.laava-glow[data-glow='asking'] { --glow: #ffc928; }
+/* What is on the pill or a notice stays over its glow. */
+[data-layer] > button > :not(.laava-glow),
+.laava-glow-above {
+  position: relative;
+  z-index: 1;
+}
+@keyframes laava-glow-breathe {
   0%, 100% { opacity: 0.75; }
   50% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .laava-mood b,
   .laava-mood i,
-  .laava-mood-glow { animation: none; }
+  .laava-glow { animation: none; }
 }
 
 /* AskLaava speaking: the tour's subtitle, the words still to come dim until the voice reaches them. */

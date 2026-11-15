@@ -23,7 +23,7 @@ import { LessonController } from '../../lib/lesson-controller';
 import { useLesson } from '../notepad/useLesson';
 import { AgentHub, type AgentJob } from '../../lib/agents/agent-hub';
 import { agentLine, useAgentJobs } from '../agents/useAgents';
-import { Island, type IslandProps, type IslandTab } from '../island/Island';
+import { Island, type Glow, type IslandProps, type IslandTab } from '../island/Island';
 import { IslandHome, IslandNotice, Offer3DNotice, useHomeJobs } from '../island/IslandViews';
 import { IslandSettings } from '../island/IslandSettings';
 import { settingsSection } from '../../lib/settings-section';
@@ -463,6 +463,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         status={status}
         busy={status.tone === 'working' || !!voiceTrouble}
         homeRows={homeRows}
+        noticeGlow={tourAsk ? 'asking' : offer3d ? 'making' : noticeGlowOf(noticeJob === null ? undefined : agentJobs.find((job) => job.id === noticeJob))}
         notice={
           tourAsk ? (
             <TourAskNotice />
@@ -512,6 +513,13 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   );
 };
 
+/** A finished (or asking) job's notice glows as it ended: done, failed, or waiting on the user. */
+function noticeGlowOf(job: AgentJob | undefined): Glow | null {
+  if (!job) return null;
+  if (job.status === 'running') return job.asking ? 'asking' : 'working';
+  return job.status === 'done' ? 'done' : job.status === 'failed' ? 'error' : null;
+}
+
 /** The island's one line of status: the conversation first, then agents at work, then the sketch or 3D job, then an invitation. */
 function islandStatus(
   conversation: ConversationMode,
@@ -528,8 +536,8 @@ function islandStatus(
   // Agents at work: how many (a number on the left), and for one alone, what it is doing.
   if (working.length > 1) return { label: 'jobs working', tone: 'working', count: working.length };
   if (working.length === 1) return { label: agentLine(working[0]).text, tone: 'working', count: 1 };
-  if (lessonStatus === 'sketching' || lessonStatus === 'drawing') return { label: `Sketching${lessonTitle ? `: ${lessonTitle}` : '…'}`, tone: 'working' };
-  if (scene.status === 'building') return { label: `Building in 3D${scene.title ? `: ${scene.title}` : '…'}`, tone: 'working' };
+  if (lessonStatus === 'sketching' || lessonStatus === 'drawing') return { label: `Sketching${lessonTitle ? `: ${lessonTitle}` : '…'}`, tone: 'working', glow: 'making' };
+  if (scene.status === 'building') return { label: `Building in 3D${scene.title ? `: ${scene.title}` : '…'}`, tone: 'working', glow: 'making' };
   if (conversation === 'error') return { label: 'Reply failed. Open to see why.', tone: 'error' };
   if (lessonStatus === 'failed') return { label: "Couldn't sketch that", tone: 'error' };
   if (scene.status === 'failed') return { label: "Couldn't build that in 3D", tone: 'error' };

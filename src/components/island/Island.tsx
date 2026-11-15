@@ -94,6 +94,15 @@ function VoiceBars({ level }: { level: number }) {
  * three dots; speaking orange, a little equaliser.
  */
 export type Mood = 'listening' | 'thinking' | 'speaking';
+/**
+ * The glow on the pill's right edge, and on a notice: every state that is something happening has its own colour,
+ * AskLaava's own (owner, 2026-11-16: not HeyClicky's): the three moods, jobs at work, a sketch or 3D model being
+ * made, done, a failure, a question waiting.
+ */
+export type Glow = Mood | 'working' | 'making' | 'done' | 'error' | 'asking';
+function GlowEdge({ glow }: { glow: Glow }) {
+  return <span className="laava-glow" data-glow={glow} aria-hidden />;
+}
 
 function MoodSign({ mood, level }: { mood: Mood; level?: number }) {
   return (
@@ -115,7 +124,9 @@ export interface IslandProps {
   onOpen: (byPointer: boolean) => void;
   onClose: () => void;
   /** One line for the pill: what is going on right now. `count` is how many jobs are at work; `glyph` the drawing of how the last one ended. */
-  status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; count?: number; glyph?: IconKind; voice?: number; mood?: Mood };
+  status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; count?: number; glyph?: IconKind; voice?: number; mood?: Mood; glow?: Glow };
+  /** The glow on a notice (what it is about: done, a failure, a question). */
+  noticeGlow?: Glow | null;
   /** Something is at work: the bead becomes the pill even when the island was put away. */
   busy: boolean;
   /** Kept open whatever the pointer does (the introduction tour opens it and shows things in it). */
@@ -136,7 +147,7 @@ const DOT: Record<IslandProps['status']['tone'], string> = {
   error: 'bg-[var(--laava-status-error)]',
 };
 
-export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onClose, status, busy, held = false, homeRows, notice, home, chat, settings }) => {
+export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onClose, status, busy, held = false, homeRows, notice, noticeGlow = null, home, chat, settings }) => {
   const heldRef = useRef(held);
   heldRef.current = held;
   const { openOnHover } = useSettings();
@@ -144,6 +155,8 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
   const open = surface === 'expanded';
   const homeH = homeHeight(homeRows);
   const shape = view === 'home' ? { ...SHAPES.home, h: homeH } : SHAPES[view];
+  // Something happening glows; an idle pill does not.
+  const pillGlow: Glow | null = status.mood ?? status.glow ?? (status.tone === 'working' ? 'working' : status.tone === 'done' ? 'done' : status.tone === 'error' ? 'error' : null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -281,19 +294,23 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
                   {status.label}
                 </span>
                 {status.mood ? (
-                  <>
-                    <MoodSign mood={status.mood} level={status.voice} />
-                    <span className="laava-mood-glow" data-mood={status.mood} aria-hidden />
-                  </>
+                  <MoodSign mood={status.mood} level={status.voice} />
                 ) : status.tone === 'working' ? (
                   <TypingDots pastel />
                 ) : (
-                  <ChevronDown className="size-4 shrink-0 text-[var(--laava-muted)]" aria-hidden />
+                  <ChevronDown className="relative size-4 shrink-0 text-[var(--laava-muted)]" aria-hidden />
                 )}
+                {pillGlow && <GlowEdge glow={pillGlow} />}
               </button>
             )}
 
-            {layer('notice', notice)}
+            {layer(
+              'notice',
+              <>
+                {notice && noticeGlow && <GlowEdge glow={noticeGlow} />}
+                <div className="laava-glow-above size-full">{notice}</div>
+              </>
+            )}
 
             {layer(
               'home',

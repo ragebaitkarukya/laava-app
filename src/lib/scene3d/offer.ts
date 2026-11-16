@@ -12,6 +12,13 @@ const MARKS = /\s*\[3D\?\]\s*/gi;
 /** The user asked for 3D: "in 3D", "a 3-D model", "three-dimensional". */
 export const asksFor3D = (message: string): boolean => /\b3\s?-?d\b|\bthree[- ]?d(?:imensional)?\b/i.test(message);
 
+/**
+ * A request for AskLaava's own 3D model, so never an agent's job: on 2026-11-16 "show me a car engine in 3D" went to an
+ * agent, which opened a 3D-engine website in the user's Chrome instead. Still a job when it is about an app or a file
+ * ("open my 3D file in Blender").
+ */
+export const builds3D = (message: string): boolean => asksFor3D(message) && !/\b(?:open|launch|close|blender|file|folder|download|install|website|site)\b/i.test(message);
+
 /** A short yes or no to the offer, typed or said. */
 export const YES_TO_OFFER = /^\s*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|do it|go ahead|make it|build it|show me)\b/i;
 export const NO_TO_OFFER = /^\s*(?:no|nope|nah|not now|no thanks|skip)\b/i;

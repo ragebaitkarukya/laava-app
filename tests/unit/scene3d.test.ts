@@ -300,3 +300,11 @@ describe('3D labels never on one another (owner, 2026-11-15: "the labelling of t
       }
   });
 });
+
+describe('a request for a 3D model is never an agent job', () => {
+  it('keeps "show me X in 3D" for the 3D builder, and app or file requests for agents', async () => {
+    const { builds3D } = await import('../../src/lib/scene3d/offer');
+    for (const m of ['Show me a car engine in 3D', 'make a 3D model of the heart', 'a three-dimensional solar system please']) expect(builds3D(m), m).toBe(true);
+    for (const m of ['open my 3D file in Blender', 'download a 3d model website', 'how does a car engine work?']) expect(builds3D(m), m).toBe(false);
+  });
+});

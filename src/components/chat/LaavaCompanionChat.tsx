@@ -21,7 +21,7 @@ import { loadConversation, recentForModels, saveConversation, type SavedEntry } 
 import { LaavaComposer } from './LaavaComposer';
 import { SafeMarkdown } from './SafeMarkdown';
 import { isLongAnswer, LongAnswer } from './LongAnswer';
-import { asksFor3D, hideOffer, NO_TO_OFFER, takeOffer, YES_TO_OFFER } from '../../lib/scene3d/offer';
+import { asksFor3D, builds3D, hideOffer, NO_TO_OFFER, takeOffer, YES_TO_OFFER } from '../../lib/scene3d/offer';
 import { quietSpeaker, speaker } from '../../lib/voice/app-speaker';
 import { shownWhileArriving, textBlocks, typingMs } from '../../lib/chat-blocks';
 import { asksForResearch, CHROME_NEEDED, researchNeedsChrome } from '../../lib/chrome';
@@ -331,8 +331,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     }
 
     // A task goes to a background agent, which answers with its card; the chat is free again at once.
-    // Drawing or writing on the screen is the screen pen's work, even when it says "write": never an agent's.
-    if (settingsStore.get().agentsEnabled && mayBeTask(text) && !asksForScreenInk(text)) {
+    // Drawing or writing on the screen is the screen pen's work, even when it says "write": never an agent's. So is a 3D model.
+    if (settingsStore.get().agentsEnabled && mayBeTask(text) && !asksForScreenInk(text) && !builds3D(text)) {
       const check = await agents.tryStart(text, { history: historyPayload.slice(0, -1), signal: abortController.signal });
       if (abortController.signal.aborted) return;
       if (check.job !== null) {

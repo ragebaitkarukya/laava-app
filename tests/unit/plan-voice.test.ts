@@ -12,9 +12,9 @@ describe('the free plan', () => {
 
   it('says plainly what is used up, and when it comes back', () => {
     const soon = new Date(Date.now() + 3 * 86_400_000 + 60_000).toISOString();
-    expect(planTrouble(402, '{"error":{"code":"voice_used_up"}}', soon)).toBe("You've used all 7 voice messages for this month, so I'll answer in writing. They come back in 3 days.");
-    expect(planTrouble(402, '{"error":{"code":"tasks_used_up"}}', soon)).toBe("You've used all 14 agent messages for this month. They come back in 3 days.");
-    expect(planTrouble(402, '{"error":{"code":"sketches_used_up"}}', soon)).toMatch(/^Drawings use agent messages, and you've used all 14/);
+    expect(planTrouble(402, '{"error":{"code":"voice_used_up"}}', soon)).toBe("You've used all 7 Talk-backs for this month, so I'll answer in writing. They come back in 3 days.");
+    expect(planTrouble(402, '{"error":{"code":"tasks_used_up"}}', soon)).toBe("You've used all 14 Asks for this month. They come back in 3 days.");
+    expect(planTrouble(402, '{"error":{"code":"sketches_used_up"}}', soon)).toMatch(/^Drawings use Asks, and you've used all 14/);
   });
 });
 

@@ -14,7 +14,7 @@ You sign in with a Google account. You must be at least 13. Keep your Google acc
 
 ## 3. Free use and limits
 
-The free plan includes 14 agent messages and 7 voice messages a month, the month counted from the day you first signed up. A reply AskLaava says out loud, including a teach-mode lesson, is a voice message; anything else it writes, draws, builds or does for you is an agent message. One thing you say counts once: its reply, its drawing and its 3D model together. Deleting your account and signing up again with the same email does not start a new month or a new allowance. We may change these limits, and we will say so in the app when we do.
+The free plan includes 14 Asks and 7 Talk-backs a month, the month counted from the day you first signed up. A reply AskLaava says out loud, including a teach-mode lesson, is a Talk-back; anything else it writes, draws, builds or does for you is an Ask. Once the month's Talk-backs are used, AskLaava keeps answering in writing. One thing you say counts once: its reply, its drawing and its 3D model together. Deleting your account and signing up again with the same email does not start a new month or a new allowance. We may change these limits, and we will say so in the app when we do.
 
 ## 4. AI can be wrong
 

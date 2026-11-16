@@ -124,10 +124,10 @@ export const UsageRing: React.FC = () => {
     refresh();
   };
 
-  // The ring is the agent messages, what nearly everything uses; voice messages are in the card.
+  // The ring is the Asks (agent messages), what nearly everything uses; Talk-backs (voice messages) are in the card.
   const part = usage ? Math.min(1, usage.tasks.used / usage.tasks.limit) : 0;
   const spent = usage ? usage.tasks.used >= usage.tasks.limit : false;
-  const label = usage ? `${usage.tasks.limit - usage.tasks.used} of ${usage.tasks.limit} agent messages left this month` : 'Agent messages left this month';
+  const label = usage ? `${usage.tasks.limit - usage.tasks.used} of ${usage.tasks.limit} Asks left this month` : 'Asks left this month';
   return (
     <>
       {/* Move as well as enter: a ring that appears under a pointer already resting there gets no "enter" until it moves. */}
@@ -143,9 +143,9 @@ export const UsageRing: React.FC = () => {
           <div className="laava-usage-card" role="status" style={{ left: at.x, top: at.y }}>
             {usage ? (
               <>
-                <Meter label="Agent messages" used={usage.tasks.used} limit={usage.tasks.limit} />
+                <Meter label="Asks" used={usage.tasks.used} limit={usage.tasks.limit} />
                 <div className="my-3 h-px bg-[var(--laava-border)]" />
-                <Meter label="Voice messages" used={usage.voice?.used ?? 0} limit={usage.voice?.limit ?? FREE_PLAN.voice} />
+                <Meter label="Talk-backs" used={usage.voice?.used ?? 0} limit={usage.voice?.limit ?? FREE_PLAN.voice} />
                 <p className="mt-3 text-[11.5px] text-[var(--laava-muted)]">Starts again in {untilReset(usage.resetsAt)}</p>
               </>
             ) : (

@@ -18,7 +18,7 @@ import { upgradePanel, useUpgradePanel } from '../../lib/upgrade-panel';
 /** Where upgrade requests go: AskLaava's contact address, as the privacy policy and the terms give it. */
 const CONTACT = 'manasj9202@gmail.com';
 // A Gmail draft, not mailto: many PCs have no mail app set up, and everyone here signed in with Google.
-const contactLink = `https://mail.google.com/mail/?view=cm&fs=1&to=${CONTACT}&su=${encodeURIComponent('Upgrading AskLaava')}&body=${encodeURIComponent('Hi, I would like more messages and agent messages on AskLaava.\n\n')}`;
+const contactLink = `https://mail.google.com/mail/?view=cm&fs=1&to=${CONTACT}&su=${encodeURIComponent('Upgrading AskLaava')}&body=${encodeURIComponent('Hi, I would like more Asks and Talk-backs on AskLaava.\n\n')}`;
 
 function Feature({ children }: { children: React.ReactNode }) {
   return (
@@ -78,9 +78,9 @@ export const UpgradePanel: React.FC = () => {
               </p>
               <p className="mt-2 text-[12.5px] leading-[1.45] text-slate-600">To try AskLaava and use it now and then.</p>
               <ul className="mt-4 flex flex-1 flex-col gap-2 border-t border-slate-900/[0.07] pt-4">
-                <Feature>{FREE_PLAN.tasks} agent messages a month</Feature>
-                <Feature>{FREE_PLAN.voice} voice messages a month</Feature>
-                <Feature>Replies, drawings, 3D models and jobs are agent messages</Feature>
+                <Feature>{FREE_PLAN.tasks} Asks a month</Feature>
+                <Feature>{FREE_PLAN.voice} Talk-backs a month</Feature>
+                <Feature>Replies, drawings, 3D models and jobs are Asks; a reply said out loud is a Talk-back</Feature>
               </ul>
               <button type="button" disabled className="mt-5 h-10 rounded-full bg-white/70 text-[13px] font-semibold text-slate-500 ring-1 ring-slate-900/10">
                 You're on Free
@@ -93,8 +93,8 @@ export const UpgradePanel: React.FC = () => {
               </p>
               <p className="mt-2 text-[12.5px] leading-[1.45] text-slate-600">For people who lean on AskLaava and its agents all day.</p>
               <ul className="mt-4 flex flex-1 flex-col gap-2 border-t border-slate-900/[0.07] pt-4">
-                <Feature>Many more messages</Feature>
-                <Feature>Many more agent messages</Feature>
+                <Feature>Many more Asks</Feature>
+                <Feature>Many more Talk-backs</Feature>
                 <Feature>The fastest models first</Feature>
               </ul>
               <button

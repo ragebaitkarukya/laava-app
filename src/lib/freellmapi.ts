@@ -47,9 +47,10 @@ export function planTrouble(status: number, body: string, resetsAt?: string | nu
   if (status === 401) return 'Sign in again to keep using AskLaava.';
   if (status !== 402) return null;
   const back = comesBack(resetsAt);
-  if (body.includes('voice_used_up')) return `You've used all ${FREE_PLAN.voice} voice messages for this month, so I'll answer in writing. They come back ${back}.`;
-  if (body.includes('sketches_used_up')) return `Drawings use agent messages, and you've used all ${FREE_PLAN.tasks} for this month, so I can't draw this. They come back ${back}.`;
-  return `You've used all ${FREE_PLAN.tasks} agent messages for this month. They come back ${back}.`;
+  // The plan's names (owner, 2026-11-16): Asks are agent messages, Talk-backs are voice messages.
+  if (body.includes('voice_used_up')) return `You've used all ${FREE_PLAN.voice} Talk-backs for this month, so I'll answer in writing. They come back ${back}.`;
+  if (body.includes('sketches_used_up')) return `Drawings use Asks, and you've used all ${FREE_PLAN.tasks} for this month, so I can't draw this. They come back ${back}.`;
+  return `You've used all ${FREE_PLAN.tasks} Asks for this month. They come back ${back}.`;
 }
 
 /**

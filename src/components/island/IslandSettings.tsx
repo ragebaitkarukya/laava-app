@@ -274,11 +274,11 @@ function Account() {
         <div className="px-4 py-4">
           <p className="text-[14px] font-semibold">You&rsquo;re on Free.</p>
           <p className="mt-1 text-[12.5px] leading-[1.45] text-[var(--laava-muted)]">
-            Each month you get {tasks.limit} agent messages (anything AskLaava writes, draws, builds or does for you) and {voice.limit} voice messages (when it talks back).{usage ? ` Fresh ones in ${untilReset(usage.resetsAt)}.` : ''}
+            Each month you get {tasks.limit} Asks (anything AskLaava writes, draws, builds or does for you) and {voice.limit} Talk-backs (when it answers out loud).{usage ? ` Fresh ones in ${untilReset(usage.resetsAt)}.` : ''}
           </p>
           <div className="mt-4 flex gap-6">
-            <PlanMeter label="Agent messages" used={tasks.used} limit={tasks.limit} />
-            <PlanMeter label="Voice messages" used={voice.used} limit={voice.limit} />
+            <PlanMeter label="Asks" used={tasks.used} limit={tasks.limit} />
+            <PlanMeter label="Talk-backs" used={voice.used} limit={voice.limit} />
           </div>
           <button type="button" onClick={() => upgradePanel.set(true)} className="laava-upgrade-pill mt-5 !h-10 !px-6 !text-[13.5px]">
             Upgrade AskLaava

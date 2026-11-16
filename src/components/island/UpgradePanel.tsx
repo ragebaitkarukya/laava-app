@@ -16,7 +16,7 @@ import { playSound } from '../../lib/sounds';
 import { upgradePanel, useUpgradePanel } from '../../lib/upgrade-panel';
 
 /** Where upgrade requests go: AskLaava's contact address, as the privacy policy and the terms give it. */
-const CONTACT = 'manasj9202@gmail.com';
+const CONTACT = 'hello@asklaava.com';
 // A Gmail draft, not mailto: many PCs have no mail app set up, and everyone here signed in with Google.
 const contactLink = `https://mail.google.com/mail/?view=cm&fs=1&to=${CONTACT}&su=${encodeURIComponent('Upgrading AskLaava')}&body=${encodeURIComponent('Hi, I would like more Asks and Talk-backs on AskLaava.\n\n')}`;
 

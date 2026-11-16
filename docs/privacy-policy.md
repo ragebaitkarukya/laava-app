@@ -2,7 +2,7 @@
 
 Last updated: 13 November 2026
 
-AskLaava is a desktop companion for Windows made by Manas. This page says, in plain words, what AskLaava does with your information. If anything here is unclear, write to manasj9202@gmail.com.
+AskLaava is a desktop companion for Windows made by Manas. This page says, in plain words, what AskLaava does with your information. If anything here is unclear, write to hello@asklaava.com.
 
 ## The short version
 
@@ -54,7 +54,7 @@ You can delete your account yourself in Settings > Account. That removes, at onc
 
 ## Your choices
 
-- You can delete your account in Settings > Account, or ask us what we hold about you, to correct it, or to delete it: manasj9202@gmail.com.
+- You can delete your account in Settings > Account, or ask us what we hold about you, to correct it, or to delete it: hello@asklaava.com.
 - You can sign out or uninstall AskLaava at any time. Uninstalling removes the conversations stored on your PC.
 
 ## Children
@@ -67,4 +67,4 @@ If this policy changes in a way that matters, we will tell you in the app before
 
 ## Contact
 
-Manas, manasj9202@gmail.com
+Manas, hello@asklaava.com

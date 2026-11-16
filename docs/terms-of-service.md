@@ -2,7 +2,7 @@
 
 Last updated: 13 November 2026
 
-These are the terms for using AskLaava, a desktop companion for Windows made by Manas ("we"). By signing in you agree to them. Questions: manasj9202@gmail.com.
+These are the terms for using AskLaava, a desktop companion for Windows made by Manas ("we"). By signing in you agree to them. Questions: hello@asklaava.com.
 
 ## 1. What AskLaava is
 
@@ -67,4 +67,4 @@ These terms are governed by the laws of India.
 
 ## 15. Contact
 
-Manas, manasj9202@gmail.com
+Manas, hello@asklaava.com

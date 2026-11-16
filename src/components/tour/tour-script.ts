@@ -46,7 +46,7 @@ export function tourLineAt(t: number): number {
 /** What plays at line 10 ("the latest video from Parrot": the owner chose this video), and the draft that opens at line 14. */
 export const TOUR_VIDEO = { channel: 'Parrot', url: 'https://www.youtube.com/watch?v=bHxLy6Qza3M' };
 export const TOUR_GMAIL = {
-  to: 'manasj9202@gmail.com',
+  to: 'hello@asklaava.com',
   subject: 'Hi Manas, about AskLaava',
   body: "Hi Manas,\n\nI just installed AskLaava, and I wanted to say:\n\n",
 };

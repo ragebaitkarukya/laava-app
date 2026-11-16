@@ -45,8 +45,16 @@ export interface UpdateHooks {
 
 let ready: Update | null = null;
 
-async function lookForUpdate(): Promise<void> {
-  if (ready || state.status === 'checking' || state.status === 'installing') return;
+/**
+ * Only an installed copy updates itself. A development build (pnpm tauri dev) carries the version it was cut at, so
+ * any newer release looks like an update to it: on 2026-11-16 one installed the release over the owner's installed
+ * AskLaava and closed itself.
+ */
+const updates = isDesktopShell && !import.meta.env.DEV;
+
+/** Asks now whether there is a newer version (also the "Check now" button in Settings). */
+export async function lookForUpdate(): Promise<void> {
+  if (!updates || ready || state.status === 'checking' || state.status === 'installing') return;
   setState({ status: 'checking' });
   try {
     const update = await check();
@@ -60,14 +68,6 @@ async function lookForUpdate(): Promise<void> {
     setState({ status: 'failed' });
   }
 }
-
-/**
- * Only an installed copy updates itself. A development build (pnpm tauri dev) carries the version it was cut at, so
- * any newer release looks like an update to it: on 2026-11-16 one installed the release over the owner's installed
- * AskLaava and closed itself.
- */
-const updates = isDesktopShell && !import.meta.env.DEV;
-
 
 /** The "Update" button: puts the downloaded version in place now (AskLaava closes and comes back). */
 export async function installUpdate(): Promise<void> {

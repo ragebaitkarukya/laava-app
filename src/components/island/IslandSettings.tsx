@@ -15,6 +15,7 @@ import { IntegrationsPage } from './IntegrationsPage';
 import { untilReset, useUsage } from './UsageRing';
 import { FREE_PLAN } from '../../lib/freellmapi';
 import { upgradePanel } from '../../lib/upgrade-panel';
+import { installUpdate, lookForUpdate, useUpdateState } from '../../lib/updates';
 
 /**
  * The sidebar, as in HeyClicky's settings (owner, 2026-11-15): the account (with the person's own picture), General
@@ -152,6 +153,39 @@ function MicrophonePicker({ chosen }: { chosen: string }) {
   );
 }
 
+const smallButton = 'h-8 shrink-0 rounded-full border border-[var(--laava-border-strong)] px-3.5 text-[12px] font-medium transition-transform duration-150 active:scale-[0.97] disabled:opacity-50';
+
+/**
+ * Updating from Settings (owner, 2026-11-17: the chat says when a newer version is ready, but someone who never
+ * chats must be able to update from here too). The same button as in the chat and on Home.
+ */
+function UpdateRow() {
+  const update = useUpdateState();
+  const waiting = update.status === 'ready' || update.status === 'installing';
+  const about = waiting
+    ? `AskLaava ${update.version} is ready. It takes a few seconds, then I'm right back.`
+    : update.status === 'checking'
+      ? 'Looking for a newer version…'
+      : update.status === 'failed'
+        ? "Couldn't check just now. Are you online?"
+        : `You're on ${pkg.version}${update.status === 'none' ? ', the newest.' : '.'}`;
+  return (
+    <Group label="AskLaava">
+      <Row title="Updates" about={about}>
+        {waiting ? (
+          <button type="button" className="laava-update-chip" disabled={update.status === 'installing'} onClick={() => void installUpdate()}>
+            {update.status === 'installing' ? 'Updating…' : `Update to ${update.version}`}
+          </button>
+        ) : (
+          <button type="button" className={smallButton} disabled={update.status === 'checking'} onClick={() => void lookForUpdate()}>
+            Check now
+          </button>
+        )}
+      </Row>
+    </Group>
+  );
+}
+
 function General({ s }: { s: Settings }) {
   return (
     <>
@@ -174,19 +208,7 @@ function General({ s }: { s: Settings }) {
           </Row>
         </Group>
       )}
-      {isDesktopShell && (
-        <Group label="AskLaava">
-          <Row title="The introduction" about="The one-minute tour, one more time.">
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new Event('laava:tour'))}
-              className="h-8 shrink-0 rounded-full border border-[var(--laava-border-strong)] px-3.5 text-[12px] font-medium transition-transform duration-150 active:scale-[0.97]"
-            >
-              Play it again
-            </button>
-          </Row>
-        </Group>
-      )}
+      <UpdateRow />
       <Shortcuts />
     </>
   );

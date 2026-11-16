@@ -250,7 +250,14 @@ fn debug_summon(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  tauri::Builder::default()
+  let mut builder = tauri::Builder::default();
+  // One AskLaava at a time: opening it again (its icon, the Start menu) calls the one already running instead of
+  // putting a second island on the screen, with a second pairing code the Chrome extension can never match.
+  // Must be the first plugin. Not in a development build, which has to run beside the installed app.
+  if !cfg!(debug_assertions) {
+    builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _folder| summon(app)));
+  }
+  builder
     .manage(HitRegions::default())
     .manage(CaptureVisible::default())
     .manage(screens::OverlayScreen::default())

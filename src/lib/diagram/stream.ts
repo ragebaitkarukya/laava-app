@@ -98,7 +98,10 @@ export function splitObjects(line: string): string[] {
  * make: curly quotes, trailing commas, a stray quote after an array
  * (`"D":[0,-2]"}` was emitted the same way by two different models), and a
  * named point left unquoted in a list (`[[310,65],greater_curve_mid]`: a
- * stomach's whole outline was lost to it, gemini-3.6-flash, 2026-11-14).
+ * stomach's whole outline was lost to it, gemini-3.6-flash, 2026-11-14), and a
+ * named centre with its numbers left outside the brackets
+ * (`"ellipse":"vac_c",110,85,10`: a plant cell's vacuole, nucleus and
+ * mitochondria were lost to it, gemini-3-flash-preview, 2026-11-16).
  */
 export function parseLenient(line: string): unknown {
   try {
@@ -109,6 +112,7 @@ export function parseLenient(line: string): unknown {
         .replace(/[“”]/g, '"')
         .replace(/,\s*([}\]])/g, '$1')
         .replace(/\]"(?=\s*[,}\]])/g, ']')
+        .replace(/"(circle|ellipse|arc|star|squircle|superformula|spiral|branches)":\s*("[A-Za-z_]\w*")((?:\s*,\s*-?\d+(?:\.\d+)?)+)(?=\s*[,}])/g, '"$1":[$2$3]')
     );
     if (repaired === line) throw err;
     return JSON.parse(repaired);

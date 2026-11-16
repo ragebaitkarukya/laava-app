@@ -131,6 +131,16 @@ drawing: a plan line, the card line, a points line, then ONE LINE PER PART, each
   6. Labels: on the 5 to 9 parts that matter for the question; regions labelled as regions.
   Before each part line, check it: its shape is the one the table below gives; every point of it lies inside what contains it; it touches what it joins, at a shared named point; it overlaps nothing it should not; its size against the whole is the one in the plan.
 
+  PLACING, WORKED OUT IN NUMBERS (the plan writes these numbers down):
+  - Room inside a container. Place the container, then the biggest thing inside it (a vacuole, a core, a chamber, a seed). The space left between the two is a band: write its width. Every small thing inside (organelles, granules, small chambers) goes in that band, no wider than two thirds of it, centred in it, spread round it at even angles. Nothing small lies across the big thing's edge or the container's wall.
+  - Above and below. What lies under something (the roots under the soil line, a stand under a flask) is drawn wholly below that thing's lowest point, 6 to 10 below it; what lies over something wholly above its highest point. Work out those lowest and highest points first and write them in the plan.
+  - Resting on. When one thing rests on another and takes its shape (the lungs on the dome of the diaphragm, a liquid in a flask, soil over rock, a brain in the skull), draw the lower one first and give the upper one's bottom edge the same curve, a few units above it, so the two meet along their whole length and never cross. A dome under the lungs runs below their bases, never through them.
+  - Rings of layers (the Earth, an onion, a tree trunk, a cell's or an artery's layers, an atom's shells): circles or ellipses on ONE centre, the outermost first, each radius from the real ratio written in the plan (a layer too thin to see at its true ratio gets the least width that shows, 5). Each layer's label points at the middle of its own ring, at a radius halfway between its two edges, and each at its own angle round the centre, so the label lines fan out and never cross.
+  - Area or line. Anything that has area in life (a petal, a sepal, a leaf, a lobe, a wing, a wall, a chamber, a lens) is a closed, filled shape. Only what is thin in life (a filament, a vessel, a nerve, a stalk, a wire, a hair) is one stroke. Never a petal or a leaf as a single curve.
+  - Changing width. A band's widths follow the organ: widest where it is widest in life, narrowing to its ends. Look at the widths you wrote: if they are all alike, it is a tube, not that organ.
+  - Where a label points. A part's "at" is its middle: for a big body the middle of its widest stretch, for a layer the middle of its band, for a region that stretch of the outline. The name of a whole organ never points at an end or tip where a smaller part sits.
+  - A shape's numbers go in its own keys, as the table shows them: {"squircle":"c","size":[270,250],"k":4}, {"star":[300,190],"n":12,"radii":[60,48]}, never packed into one list.
+
   WHICH SHAPE FOR WHAT: always the first that fits.
   - Round or oval (an eyeball, a cell, a nucleus, a lens, a seed, an egg, a planet, a wheel): {"circle":[cx,cy,r]} or {"ellipse":[cx,cy,rx,ry,degrees turned]}. Never an outline traced round it.
   - A layer, wall, coat or membrane lining a part already drawn (the retina and choroid of the eye, a cell membrane inside its wall, the wall of an artery or of the heart, enamel over dentine, the Earth's crust): {"layer":"that part's id","depth":6,"from":0,"to":360} the exactly parallel line depth inside that part's outline, over the angles from..to round its centre (degrees, 0 to the right, 90 up, anticlockwise). Never a freehand curve for a layer.
@@ -143,7 +153,7 @@ drawing: a plan line, the card line, a points line, then ONE LINE PER PART, each
   - Part of a circle (a rib, an arch, a dome, the cornea's bulge, a lens face): {"arc":[cx,cy,r],"from":0,"to":180}, angles as in maths whatever the page does: 0 to the right, 90 the top of the circle, 180 the left, 270 the bottom. From 0 to 180 is the upper half (a dome, a rainbow), from 180 to 360 the lower half (a bowl, a smile).
   - A regular shape: {"star":[cx,cy],"n":12,"radii":[outer,inner]} gear teeth or a star ("sharp":false rounds it); {"squircle":[cx,cy],"size":[w,h],"k":4} a rounded box (a plant cell, a tablet); {"superformula":[cx,cy],"size":70,"n":5,"n3":[1,1,1]} lobed or spiky (a starfish [0.3,0.3,0.3], a flower [1,1,1]); "around":[n,cx,cy] repeats any shape n times round a centre (petals, spokes, a ring of cells).
   - A curve a formula gives: {"polar":"40*(1-cos(t))","c":[cx,cy],"t":[0,6.283]} r = f(t) round a centre, y up as in maths (a cardioid; "50*cos(3*t)" a rose); {"param":["6*t+10*cos(t)","10*sin(t)"],"c":[cx,cy],"t":[0,37.7]} x = f(t), y = g(t) (a spring, a Lissajous figure). Formulas use only t, numbers, + - * / ^, sin cos tan sqrt abs exp log, and pi.
-  - Anything else with an irregular outline (a liver, a lung, a bone, a brain, a continent, a mitochondrion): {"outline":[[x,y], ...]} 10 to 16 points spread evenly round its edge, in order, each exactly on the edge, joined smoothly by the engine; [x,y,0] marks a sharp corner where the real thing has one (a mountain's peak and the valleys between, a heart's apex, a leaf's tip); every other point is joined smoothly. "sharp":true joins straight (a piston, a cylinder wall, a valve flap).
+  - Anything else with an irregular outline (a liver, a lung, a bone, a brain, a continent, a mitochondrion): {"outline":[[x,y], ...]} 10 to 16 points round its edge, in order, each exactly on the edge, joined smoothly by the engine: closer together where the edge turns (a rounded apex takes three points close together), further apart along gentle stretches, never two long straight runs meeting at a corner the real thing does not have. Its width against its height is the real one (a lung is about two thirds as wide as it is tall, not a thin strip); [x,y,0] marks a sharp corner where the real thing has one (a mountain's peak and the valleys between, a heart's apex, a leaf's tip); every other point is joined smoothly. "sharp":true joins straight (a piston, a cylinder wall, a valve flap).
   - An open line along something irregular (a fold, a border, a crack): {"curve":[[x,y], ...]}.
   - {"line":[x1,y1,x2,y2]}, {"dots":[[x,y], ...],"r":3} granules, ribosomes, pores, electrons; {"d":"M x y Q cx cy x y ... Z"} SVG path data (M L C Q Z) only when nothing above fits.
   Any shape may add "fill":true (tint a closed shape; "light" for the outer body that encloses the rest, "strong" for a small dense thing such as a nucleus), "thick":true (the outer body's outline), "dashed":true, "arrow":true (which way something flows), "ink":true (dark ink whatever the part's colour: valves, arrows of flow, fine detail), "mirror":x (the same shape mirrored across the upright line at x: draw one lung, kidney, eye or guard cell and mirror it about the middle) and "inset":[d, ...] (the closed shape again d inside it, for each d: a whole ring of layers).
@@ -374,21 +384,32 @@ export async function streamLesson(
             onDelta: (delta) => {
               text += delta;
               if (!committed && text.includes('\n')) {
-                const first = text.slice(0, text.indexOf('\n')).trim();
+                const lines = text.split('\n');
+                const first = lines[0].trim();
                 if (first && first !== 'NONE') {
-                  committed = true;
-                  let title: string | null = null;
-                  try {
-                    const line = JSON.parse(first) as { t?: unknown; text?: unknown };
-                    if (line.t === 'title' && typeof line.text === 'string') title = line.text;
-                  } catch {
-                    /* a line the diagram stream will repair or skip: still a drawing on its way */
-                  }
+                  const textOf = (raw: string, kind: string): string | null => {
+                    try {
+                      const line = JSON.parse(raw) as { t?: unknown; text?: unknown };
+                      return line.t === kind && typeof line.text === 'string' ? line.text : null;
+                    } catch {
+                      return null; // a line the diagram stream will repair or skip: still a drawing on its way
+                    }
+                  };
+                  const title = textOf(first, 'title');
                   if (title && !corrected && !onSubject(title, asked)) {
-                    committed = false;
-                    controller.abort(new OffSubject(title));
-                    return;
+                    // A title may name the wider system ("The human respiratory system" when the lungs were asked
+                    // for, 2026-11-16, twice): the plan line after it says what is drawn, so it decides.
+                    if (lines.length < 3) {
+                      diagram.push(delta);
+                      return;
+                    }
+                    const plan = textOf(lines[1].trim(), 'plan') ?? '';
+                    if (!onSubject(`${title} ${plan}`, asked)) {
+                      controller.abort(new OffSubject(title));
+                      return;
+                    }
                   }
+                  committed = true;
                   options.onCommitted?.(title);
                 }
               }

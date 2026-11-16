@@ -60,6 +60,17 @@ describe('the check in the engine', () => {
     expect(asked[1]).toContain('The user asked: "draw the brain"');
   });
 
+  // Live, 2026-11-16: "the human lungs" drawn under the title "The human respiratory system" was thrown away twice.
+  it('lets the plan line decide when the title names the wider system', async () => {
+    const lungs = '{"t":"title","text":"The human respiratory system"}\n{"t":"plan","text":"The lungs from the front, the trachea down the middle."}\n{"t":"card","kind":"steps","items":[{"id":"a","text":"Trachea"}]}\n';
+    const { complete } = models(lungs, lungs);
+    const titles: (string | null)[] = [];
+    const result = await streamLesson([{ role: 'user', content: 'draw the human lungs' }], { intent: 'must-draw', complete, onCommitted: (title) => titles.push(title) });
+    expect(result.attempts).toHaveLength(1);
+    expect(result.attempts[0].outcome).not.toBe('off-subject');
+    expect(titles).toEqual(['The human respiratory system']);
+  });
+
   it('does the same for a 3D model', async () => {
     const jet = '{"t":"scene","title":"Fighter jet"}\n{"t":"part","id":"a","shape":"sphere","r":1}\n{"t":"done"}\n';
     const engine = '{"t":"scene","title":"Car engine"}\n{"t":"part","id":"a","shape":"sphere","r":1}\n{"t":"done"}\n';

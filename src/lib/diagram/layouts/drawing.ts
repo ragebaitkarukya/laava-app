@@ -735,6 +735,38 @@ export function drawPart(part: DrawingPart, index: number, labels: DrawingLabels
   return shapes;
 }
 
+const TONES: ReadonlySet<string> = new Set(['main', 'input', 'output', 'warn', 'muted', 'accent', 'alt']);
+const TONE_WORDS: Record<string, string> = { red: 'warn', pink: 'warn', blue: 'main', green: 'output', purple: 'alt', violet: 'alt', orange: 'accent', yellow: 'accent', brown: 'accent', teal: 'input', cyan: 'input', grey: 'muted', gray: 'muted', ink: 'muted', black: 'muted', dark: 'muted' };
+
+/**
+ * A centred shape with its other numbers written inside its list, the way a circle's radius is: a squircle as
+ * [cx, cy, [w, h], k] or [cx, cy, w, h, k], a superformula as [cx, cy, size], a star as [cx, cy, n, outer, inner].
+ * Live, 2026-11-16: a plant cell's wall written as {"squircle":["center",[380,260],6]} was dropped, and with it the
+ * membrane drawn inside it, leaving two labels pointing at nothing.
+ */
+function compactCentre(out: Record<string, unknown>): void {
+  const split = (v: unknown) => (Array.isArray(v) && v.length > 2 && typeof v[0] === 'number' && typeof v[1] === 'number' ? (v.slice(2) as unknown[]).flat() : null);
+  const sq = split(out.squircle);
+  if (sq && (out.squircle as unknown[]).length > 2) {
+    const nums = sq.filter((x): x is number => typeof x === 'number');
+    out.squircle = (out.squircle as unknown[]).slice(0, 2);
+    if (out.size === undefined && nums.length) out.size = nums.length >= 2 ? [nums[0], nums[1]] : nums[0];
+    if (out.k === undefined && nums.length >= 3) out.k = nums[2];
+  }
+  const sf = split(out.superformula);
+  if (sf && (out.superformula as unknown[]).length > 2) {
+    out.superformula = (out.superformula as unknown[]).slice(0, 2);
+    if (out.size === undefined && typeof sf[0] === 'number') out.size = sf[0];
+  }
+  const st = split(out.star);
+  if (st && (out.star as unknown[]).length > 2) {
+    const nums = st.filter((x): x is number => typeof x === 'number');
+    out.star = (out.star as unknown[]).slice(0, 2);
+    if (out.n === undefined && nums.length) out.n = nums[0];
+    if (out.radii === undefined && nums.length >= 3) out.radii = [nums[1], nums[2]];
+  }
+}
+
 /**
  * The model's named points (its joints: where a vessel leaves a chamber, the centre of a lens) put in for their
  * names, in a part as the model wrote it: `"at":"apex"`, `"tube":["vc_top","ra_top"]`, `"circle":["lens",30]`,
@@ -756,6 +788,14 @@ export function withPoints(raw: unknown, points: ReadonlyMap<string, Pt>, unknow
   const whole = (v: unknown) => !Array.isArray(v) || v.every((x) => x !== undefined);
   if (typeof part.at === 'string') part.at = pt(part.at);
   if (part.at === undefined) delete part.at;
+  // A colour by name ("red", "ink") is the tone that draws in it; one the page has no tone for is left to the default.
+  // Live, 2026-11-16: a stomach's part with "tone":"ink" was dropped whole.
+  if (typeof part.tone === 'string' && !TONES.has(part.tone)) {
+    const tone = TONE_WORDS[part.tone.toLowerCase()];
+    if (tone) part.tone = tone;
+    else delete part.tone;
+  }
+  const drawnShapes = Array.isArray(part.shapes) ? part.shapes.length : 0;
   if (Array.isArray(part.shapes))
     part.shapes = part.shapes
       .map((shape): unknown => {
@@ -771,6 +811,7 @@ export function withPoints(raw: unknown, points: ReadonlyMap<string, Pt>, unknow
             out[key] = Array.isArray(c) ? [c[0], c[1], ...v.slice(1)] : undefined;
           }
         }
+        compactCentre(out);
         if (Array.isArray(out.around) && typeof out.around[1] === 'string') {
           const c = pt(out.around[1]);
           out.around = Array.isArray(c) ? [out.around[0], c[0], c[1]] : undefined;
@@ -791,5 +832,8 @@ export function withPoints(raw: unknown, points: ReadonlyMap<string, Pt>, unknow
         return broken ? null : out;
       })
       .filter((shape) => shape !== null);
+  // A part whose every shape was lost keeps no label: a label pointing at empty paper teaches nothing (a region,
+  // drawn with no shapes on purpose, keeps its label).
+  if (drawnShapes > 0 && Array.isArray(part.shapes) && part.shapes.length === 0) delete part.text;
   return part;
 }

@@ -91,7 +91,7 @@ export function geometryFor(part: Part, points: XYZ[] = [], to?: XYZ): THREE.Buf
       const ends = points.map((p) => new THREE.Vector3(...p));
       if (ends.length === 2 && typeof part.r === 'number') {
         // A straight bar from one point to the other (a frame tube, a strut, an axle), closed at both ends.
-        const length = Math.max(ends[0].distanceTo(ends[1]), 1e-4);
+        const length = Math.max(ends[0].distanceTo(ends[1]), 1e-9);
         const bar = new THREE.CylinderGeometry(part.r, part.r, length, 32, 1);
         bar.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), ends[1].clone().sub(ends[0]).normalize()));
         const middle = ends[0].clone().add(ends[1]).multiplyScalar(0.5);
@@ -539,7 +539,7 @@ export class SceneBuilder {
 function makeArrow(from: THREE.Vector3, to: THREE.Vector3, color: string, thickest: number): THREE.Group {
   const group = new THREE.Group();
   const dir = to.clone().sub(from);
-  const length = Math.max(dir.length(), 1e-4);
+  const length = Math.max(dir.length(), 1e-9);
   // Thin for the model's size, however long: a long arrow on a bicycle was as thick as its frame (2026-11-14).
   const radius = Math.min(length * 0.025, thickest);
   const head = Math.min(length * 0.3, radius * 9);

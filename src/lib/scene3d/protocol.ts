@@ -163,6 +163,12 @@ export function parseSceneLine(raw: string): { line: SceneLine | null; issue: Li
     }
   }
   if (value && typeof value === 'object' && !('t' in value) && 'shape' in value) (value as Record<string, unknown>).t = 'part';
+  // A sphere given its size as "scale" alone ("scale":[0.06,0.07,0.06]) is a unit sphere scaled to those radii.
+  // Live, 2026-11-16: all five lobes of a model of the lungs were written so, and dropped.
+  if (value && typeof value === 'object') {
+    const v = value as Record<string, unknown>;
+    if (v.t === 'part' && v.shape === 'sphere' && v.r === undefined && v.scale !== undefined) v.r = 1;
+  }
   const parsed = SceneLineSchema.safeParse(value);
   if (!parsed.success) return { line: null, issue: { line: text.slice(0, 120), why: parsed.error.issues[0]?.message ?? 'not understood' } };
   return { line: parsed.data, issue: null };

@@ -308,3 +308,12 @@ describe('a request for a 3D model is never an agent job', () => {
     for (const m of ['open my 3D file in Blender', 'download a 3d model website', 'how does a car engine work?']) expect(builds3D(m), m).toBe(false);
   });
 });
+
+describe('3D lines the models get slightly wrong', () => {
+  // Live, 2026-11-16: all five lobes of a model of the lungs were written with "scale" and no "r", and dropped.
+  it('reads a sphere sized by "scale" alone as a unit sphere stretched to those radii', async () => {
+    const { parseSceneLine } = await import('../../src/lib/scene3d/protocol');
+    const { line } = parseSceneLine('{"t":"part","id":"r_lung","shape":"sphere","at":[0.07,0.28,-0.02],"scale":[0.06,0.07,0.06],"mat":"tissue"}');
+    expect(line).toMatchObject({ shape: 'sphere', r: 1, scale: [0.06, 0.07, 0.06] });
+  });
+});

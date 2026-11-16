@@ -155,7 +155,8 @@ export function Scene3DView({ lines, active = true, onCaption }: Scene3DViewProp
       if (box.isEmpty()) return;
       box.getCenter(centre);
       box.getSize(extent);
-      radius = Math.max(extent.length() / 2, 0.05);
+      // No floor a real subject goes under: a 0.05 floor framed a 60-micrometre plant cell a thousand times too small to see (2026-11-16).
+      radius = Math.max(extent.length() / 2, 1e-7);
       floor.position.set(centre.x, box.min.y - radius * 0.002, centre.z);
       floor.scale.setScalar(radius * 8);
       key.position.copy(centre).add(new THREE.Vector3(radius * 1.6, radius * 3, radius * 1.4));

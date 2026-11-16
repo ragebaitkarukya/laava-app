@@ -19,7 +19,7 @@ page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
 page.on('pageerror', (e) => problems.push(String(e)));
 
 for (const job of jobs) {
-  await page.goto(`http://localhost:1420/?phase=3d&scene=${job.text ? 'none' : job.name}`);
+  await page.goto(`http://localhost:${process.env.LAAVA_PORT ?? 1420}/?phase=3d&scene=${job.text ? 'none' : job.name}`);
   await page.waitForFunction(() => typeof window.__load3d === 'function' && window.__scene3d);
   if (job.text) await page.evaluate((t) => window.__load3d(t, 20), job.text);
   await page.waitForFunction(() => window.__scene3d.builder.done || document.querySelector('[data-scene3d] [data-building]') === null, null, { timeout: 60000 });

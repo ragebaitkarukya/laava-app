@@ -1958,7 +1958,7 @@ img.laava-app-avatar {
   height: 14px;
   margin-right: 2px;
 }
-.laava-mood[data-mood='thinking'] { --mood: #ffe27a; }
+.laava-mood[data-mood='thinking'] { --mood: #c9d0ff; }
 .laava-mood[data-mood='speaking'] { --mood: #ffa3c8; }
 .laava-mood i {
   width: 3px;
@@ -2006,13 +2006,13 @@ img.laava-app-avatar {
   animation: laava-glow-breathe 2.4s ease-in-out infinite;
 }
 .laava-glow[data-glow='listening'] { --glow: #2fe0a8; } /* mint */
-.laava-glow[data-glow='thinking'] { --glow: #ffc928; } /* butter */
+.laava-glow[data-glow='thinking'] { --glow: #8f9bff; } /* periwinkle (owner, 2026-11-16: not the yellow) */
 .laava-glow[data-glow='speaking'] { --glow: #ff4f93; } /* rose */
 .laava-glow[data-glow='working'] { --glow: #f3efe6; opacity: 0.55; } /* pearl: jobs at work */
 .laava-glow[data-glow='making'] { --glow: #a8ec3c; } /* lime: a sketch or a 3D model being made */
 .laava-glow[data-glow='done'] { --glow: #46d977; } /* leaf */
 .laava-glow[data-glow='error'] { --glow: #ff4a4a; }
-.laava-glow[data-glow='asking'] { --glow: #ffc928; }
+.laava-glow[data-glow='asking'] { --glow: #ff8a6b; } /* coral */
 /*
  * Where the glow sits and how it moves (owner, 2026-11-16: the light on the far right alone was HeyClicky's; place it
  * right, a little at the bottom and a little at the left, and give it movement). data-shape picks one of three.
@@ -2066,6 +2066,15 @@ img.laava-app-avatar {
 @keyframes laava-glow-orbit {
   0%, 100% { --laava-gx: 92%; }
   50% { --laava-gx: 8%; }
+}
+/* Sweep (the owner's pick, 2026-11-16): the pool of light travels from the right towards the left and back, while the
+   bottom middle keeps a steady glow and the right corner a soft one. */
+.laava-glow[data-shape='sweep'] {
+  background:
+    radial-gradient(30% 120% at var(--laava-gx) 110%, var(--glow) 0%, color-mix(in srgb, var(--glow) 45%, transparent) 40%, transparent 72%),
+    radial-gradient(66% 100% at 52% 122%, color-mix(in srgb, var(--glow) 80%, transparent) 0%, color-mix(in srgb, var(--glow) 32%, transparent) 52%, transparent 82%),
+    radial-gradient(18% 140% at 103% 50%, color-mix(in srgb, var(--glow) 50%, transparent) 0%, transparent 70%);
+  animation: laava-glow-orbit 8s ease-in-out infinite;
 }
 /* Twin: two lights, bottom-right and bottom-left, breathing in turn. */
 .laava-glow[data-shape='twin'] {

@@ -12,7 +12,7 @@ export default function IslandPreview() {
   const asked = new URLSearchParams(window.location.search).get('mood');
   const mood: Mood = asked === 'thinking' || asked === 'speaking' ? asked : 'listening';
   const shapeAsked = new URLSearchParams(window.location.search).get('shape');
-  const shape: GlowShape = shapeAsked === 'orbit' || shapeAsked === 'twin' ? shapeAsked : 'wrap';
+  const shape: GlowShape = shapeAsked === 'orbit' || shapeAsked === 'twin' || shapeAsked === 'wrap' ? shapeAsked : 'sweep';
   // A microphone level that rises and falls, as if someone were talking.
   const [level, setLevel] = useState(0.06);
   useEffect(() => {

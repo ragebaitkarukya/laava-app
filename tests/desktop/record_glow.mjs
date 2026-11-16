@@ -12,7 +12,7 @@ const seconds = Number(process.argv[2] ?? 7);
 const out = 'measurements/glow';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'msedge' });
-for (const shape of ['wrap', 'orbit', 'twin']) {
+for (const shape of (process.argv[3] ?? 'sweep,wrap,orbit,twin').split(',')) {
   for (const mood of ['listening', 'thinking', 'speaking']) {
     const tmp = join(out, `tmp-${shape}-${mood}`);
     rmSync(tmp, { recursive: true, force: true });

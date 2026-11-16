@@ -100,8 +100,8 @@ export type Mood = 'listening' | 'thinking' | 'speaking';
  * made, done, a failure, a question waiting.
  */
 export type Glow = Mood | 'working' | 'making' | 'done' | 'error' | 'asking';
-/** Where the glow sits and how it moves (laava-tokens.css): wrap (the default), orbit or twin. */
-export type GlowShape = 'wrap' | 'orbit' | 'twin';
+/** Where the glow sits and how it moves (laava-tokens.css): sweep (the default, the owner's pick), wrap, orbit or twin. */
+export type GlowShape = 'sweep' | 'wrap' | 'orbit' | 'twin';
 
 function GlowEdge({ glow, shape }: { glow: Glow; shape: GlowShape }) {
   return <span className="laava-glow" data-glow={glow} data-shape={shape} aria-hidden />;
@@ -152,7 +152,7 @@ const DOT: Record<IslandProps['status']['tone'], string> = {
   error: 'bg-[var(--laava-status-error)]',
 };
 
-export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onClose, status, busy, held = false, homeRows, notice, noticeGlow = null, glowShape = 'wrap', home, chat, settings }) => {
+export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onClose, status, busy, held = false, homeRows, notice, noticeGlow = null, glowShape = 'sweep', home, chat, settings }) => {
   const heldRef = useRef(held);
   heldRef.current = held;
   const { openOnHover } = useSettings();

@@ -1,6 +1,6 @@
 # AskLaava Privacy Policy
 
-Last updated: 13 November 2026
+Last updated: 17 November 2026
 
 AskLaava is a desktop companion for Windows made by Manas. This page says, in plain words, what AskLaava does with your information. If anything here is unclear, write to hello@asklaava.com.
 
@@ -34,9 +34,11 @@ Nothing is sent when you are not asking. AskLaava does not watch, record or uplo
 
 - **AI model providers.** We currently use models from Google (Gemini), Groq, OpenRouter and Ollama. Each handles what it receives under its own terms, and some may keep requests for a time or use them to improve their models. Do not put passwords, card numbers or other secrets in a question, and do not ask about a screen that shows them.
 - **Supabase.** Our accounts and usage counts are stored with Supabase.
+- **ElevenLabs.** When AskLaava answers out loud (a spoken reply or a teach-mode lesson), the words of that reply are sent to ElevenLabs to be turned into speech. Your own voice is not sent there.
 - **Google.** For signing in.
+- **Resend.** Sends our emails to you: a welcome when you first sign in, and anything we write to you about your account.
 - **Composio.** Only if you connect an app (Gmail, Slack, Notion and others) in Settings > Integrations: Composio holds that connection (the app's sign-in token) so AskLaava's agents can work in the app for you, and passes on what an agent asks the app to do and what the app answers.
-- **Search engines and websites.** When an agent researches something, your PC searches the web (Brave Search, or DuckDuckGo) and reads web pages directly, like a browser. These are not sent through our server.
+- **Search engines and websites.** When an agent researches something, the searches and the pages it reads are opened in your own Chrome, through the AskLaava extension if you have added it (Google, then Bing), like any browsing you do yourself. These are not sent through our server.
 
 We do not give your information to anyone else, unless the law requires it.
 

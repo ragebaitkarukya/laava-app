@@ -1,6 +1,6 @@
 # AskLaava Terms of Service
 
-Last updated: 13 November 2026
+Last updated: 17 November 2026
 
 These are the terms for using AskLaava, a desktop companion for Windows made by Manas ("we"). By signing in you agree to them. Questions: hello@asklaava.com.
 

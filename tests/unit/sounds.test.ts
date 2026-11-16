@@ -44,13 +44,18 @@ describe("AskLaava's sounds", () => {
     }
 
     // Owner, 2026-11-16: an eraser rubbing a sketch away, then a whoosh, on Vanish and on closing a SlipPad or a 3D card.
-    it('erases with four quick rubs and a whoosh, short and soft', async () => {
+    // Then: "very harsh, distorted. I need a soft, soothing ... audio": nothing bright, every edge eased.
+    it('erases softly: two low brushes, a falling whoosh and a quiet sigh, nothing bright', async () => {
       const { ERASE } = await import('../../src/lib/sounds.ts');
       vi.stubGlobal('AudioContext', FakeContext);
       started = 0;
       playSound('erase');
-      expect(started).toBe(ERASE.rubs.length + 1);
-      expect(ERASE.rubs).toHaveLength(4);
+      expect(started).toBe(ERASE.rubs.length + 2); // the brushes, the whoosh and the sigh
+      expect(ERASE.rubs).toHaveLength(2);
+      for (const rub of ERASE.rubs) expect(Math.max(rub.hz, rub.to)).toBeLessThanOrEqual(1600);
+      expect(ERASE.whoosh.from).toBeLessThanOrEqual(1600);
+      expect(ERASE.sigh.gain).toBeLessThanOrEqual(0.02);
+      for (const rub of ERASE.rubs) expect(rub.gain).toBeLessThanOrEqual(0.05);
       expect(ERASE.whoosh.at + ERASE.whoosh.ms).toBeLessThanOrEqual(700);
       for (let i = 1; i < ERASE.rubs.length; i++) expect(ERASE.rubs[i].gain).toBeLessThan(ERASE.rubs[i - 1].gain); // each rub softer
       expect(ERASE.whoosh.to).toBeLessThan(ERASE.whoosh.from); // the whoosh falls away

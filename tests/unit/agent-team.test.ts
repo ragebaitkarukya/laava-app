@@ -165,6 +165,51 @@ describe('a big task done by a team', () => {
     expect(lastTool(of('lead')[1].messages)).toContain('There is no skill \\"cooking\\". Skills: team.');
     expect(of('lead')[1].tools).not.toContain('run_team');
   });
+
+  // Live, 2026-11-16: gpt-oss-120b never called use_skill for "make me a website for my bakery"; it wrote one file alone.
+  it('loads the team skill itself for a plainly big request when the model went straight to work', async () => {
+    const { complete, of } = teamModel((who, turn) =>
+      [calls(['write_file', { path: 'Desktop/Bakery/index.html', content: '<h1>Hi</h1>' }]), calls(['run_team', SITE]), says('Made your bakery site.')][turn] ?? says('I-PASS: x\n1. STATUS: COMPLETED')
+    );
+    const hub = new AgentHub(complete, TOOLS);
+    await hub.tryStart('make me a website for my bakery Sweet Crumbs, with our menu and how to order');
+    await until(() => hub.getJob(1)?.status !== 'running');
+    const job = hub.getJob(1)!;
+    // The model's own first plan (writing the page alone) is set aside: nothing was written before the skill.
+    expect(job.steps[0]).toMatchObject({ label: 'Worked out how to go about it', status: 'done' });
+    expect(job.steps.some((s) => s.label === 'Doing write_file Desktop/Bakery/index.html' || s.label === 'Wrote Desktop/Bakery/index.html')).toBe(false);
+    const lead = of('lead');
+    expect(lastTool(lead[1].messages)).toContain('TEAM SKILL');
+    expect(lead[1].tools).toContain('run_team');
+    expect(job).toMatchObject({ status: 'done', result: 'Made your bakery site.' });
+  });
+
+  it('cues the team skill only for something to make that has several parts', async () => {
+    const { cuedSkill } = await import('../../src/lib/agents/skills/index.ts');
+    const cued = (request: string) => cuedSkill(request)?.id ?? null;
+    for (const big of [
+      'make me a website for my bakery',
+      "I'm a content creator, build me a web site",
+      'create a landing page for my app',
+      'plan a 3 day trip to Jaipur under 20,000 rupees',
+      'make an itinerary for Goa',
+      'write a business plan for my cafe',
+      'put together a launch plan for my course',
+      'help me set up a youtube channel about cooking',
+    ])
+      expect(cued(big), big).toBe('team');
+    for (const small of ['open the youtube website', 'create an event tomorrow at 5', 'open my report.docx', 'what is a website?', 'launch vs code', 'close spotify', 'make a playlist', 'plan'])
+      expect(cued(small), small).toBeNull();
+  });
+
+  it('leaves the model alone when it loaded the skill itself, or when the request is small', async () => {
+    const { complete, of } = teamModel((who, turn) => [calls(['write_file', { path: 'Desktop/notes.txt', content: 'hi' }]), says('Saved it.')][turn]);
+    const hub = new AgentHub(complete, TOOLS);
+    await hub.tryStart('save a note on my desktop that says hi');
+    await until(() => hub.getJob(1)?.status !== 'running');
+    expect(hub.getJob(1)!.steps.map((s) => s.label)).toEqual(['Wrote Desktop/notes.txt']);
+    expect(of('lead')[1].tools).not.toContain('run_team');
+  });
 });
 
 describe('the rules the engine keeps', () => {
@@ -230,10 +275,10 @@ describe('the rules the engine keeps', () => {
     expect(JSON.parse(lastTool(of('lead')[2].messages)).result.notes).toEqual(['clean-context-verifier: made read-only (a verifier only looks and reports); it cannot use write_file.']);
   });
 
-  it('checks the roster: at most six members, unique ids, a mission each, only tools a member may have', () => {
+  it('checks the roster: at most three members, unique ids, a mission each, only tools a member may have', () => {
     const available = [...TOOLS, fake('ask_user', 'look'), fake('use_skill', 'look'), fake('run_team', 'app')];
     expect(() => planTeam({ members: [] }, available)).toThrow(/at least one member/);
-    expect(() => planTeam({ members: Array.from({ length: 7 }, (_, i) => member(`m-${i}`, `M${i}`, 1, [])) }, available)).toThrow(/at most 6 members; you gave 7/);
+    expect(() => planTeam({ members: Array.from({ length: 4 }, (_, i) => member(`m-${i}`, `M${i}`, 1, [])) }, available)).toThrow(/at most 3 members; you gave 4/);
     expect(() => planTeam({ members: [member('coder', 'Coder', 1, []), member('Coder', 'Other', 1, [])] }, available)).toThrow(/Two members have the id "coder"/);
     expect(() => planTeam({ members: [{ id: 'x', title: 'X' }] }, available)).toThrow(/"x" has no mission/);
 
@@ -268,15 +313,16 @@ describe('the rules the engine keeps', () => {
     expect(() => memberTurns(1, 1, true)).toThrow(/used up/);
   });
 
-  it('a member out of turns comes back PARTIAL_BLOCKED with what it got done, and the turns it used are gone for good', async () => {
+  it('a member out of turns comes back PARTIAL_BLOCKED with what it got done; a job hires three members in all', async () => {
     const roster = {
       intent: 'A channel plan.',
       topology: 'T1',
-      members: [member('endless-researcher', 'Researcher', 1, ['web_search']), member('scripter', 'Scripter', 1, []), member('viewer', 'Viewer', 1, []), member('plan-verifier', 'Checker', 2, ['read_file'])],
+      members: [member('endless-researcher', 'Researcher', 1, ['web_search']), member('scripter', 'Scripter', 1, [])],
     };
     const { complete, of } = teamModel((who, turn) => {
-      const again = { ...roster, members: [member('second-a', 'A', 1, []), member('second-b', 'B', 1, []), member('second-c', 'C', 1, [])] };
-      if (who === 'lead') return [calls(['use_skill', { name: 'team' }]), calls(['run_team', roster]), calls(['run_team', again]), says('Here is your plan.')][turn];
+      const again = { ...roster, members: [member('second-a', 'A', 1, [])] };
+      const third = { ...roster, members: [member('third-a', 'A3', 1, [])] };
+      if (who === 'lead') return [calls(['use_skill', { name: 'team' }]), calls(['run_team', roster]), calls(['run_team', again]), calls(['run_team', third]), calls(['write_file', { path: 'Desktop/plan.txt', content: 'The plan.' }]), says('Here is your plan.')][turn];
       if (who === 'endless-researcher') return { ...calls(['web_search', { query: `niche ${turn}` }]), text: `Still looking, round ${turn}.` };
       return says(`I-PASS: ${who}\n1. STATUS: COMPLETED`);
     });
@@ -285,26 +331,29 @@ describe('the rules the engine keeps', () => {
     await until(() => hub.getJob(1)?.status !== 'running');
 
     const researcher = of('endless-researcher');
-    expect(researcher).toHaveLength(5);
-    expect(researcher[4].messages.at(-1)).toEqual({ role: 'user', content: 'This is your last turn. Reply now with your I-PASS packet, with no tool calls.' });
-    expect(researcher[3].messages.at(-1)?.role).toBe('tool');
-    expect(String(researcher[0].messages[0].content)).toContain('BUDGET: 5 turns at most');
+    expect(researcher).toHaveLength(6);
+    expect(researcher[5].messages.at(-1)).toEqual({ role: 'user', content: 'This is your last turn. Reply now with your I-PASS packet, with no tool calls.' });
+    expect(researcher[4].messages.at(-1)?.role).toBe('tool');
+    expect(String(researcher[0].messages[0].content)).toContain('BUDGET: 6 turns at most');
 
     const lead = of('lead');
     const first = JSON.parse(lastTool(lead[2].messages)).result;
-    expect(first.turns).toEqual({ each: 5, used: 8, left_for_members: 12 });
+    expect(first.turns).toEqual({ each: 6, used: 7, left_for_members: 13 });
     const packet = first.packets[0];
     expect(packet.status).toBe('out of turns');
     expect(packet.packet).toContain('I-PASS: endless-researcher (written by AskLaava: the member did not finish its packet)');
-    expect(packet.packet).toContain('1. STATUS: PARTIAL_BLOCKED. CONFIDENCE: LOW, because it ran out of its 5 turns before it finished.');
-    expect(packet.packet).toContain('2. FINDINGS: Still looking, round 4.');
-    expect(packet.packet).toContain('Steps it got through: Found 5 results; Found 5 results; Found 5 results; Found 5 results.');
-    // Only four searches ran: the last turn's call is not run, as there is no turn left to read it.
-    expect(hub.getJob(1)!.steps.filter((s) => s.label === 'Researcher · Found 5 results')).toHaveLength(4);
+    expect(packet.packet).toContain('1. STATUS: PARTIAL_BLOCKED. CONFIDENCE: LOW, because it ran out of its 6 turns before it finished.');
+    expect(packet.packet).toContain('2. FINDINGS: Still looking, round 5.');
+    // Only five searches ran: the last turn's call is not run, as there is no turn left to read it.
+    expect(hub.getJob(1)!.steps.filter((s) => s.label === 'Researcher · Found 5 results')).toHaveLength(5);
 
-    // A later team shares what is left: 12 turns, 3 members and no verifier make 3 each.
+    // A later team shares what is left (13 turns, 1 member and no verifier: 6), and makes three members in all.
     const second = JSON.parse(lastTool(lead[3].messages)).result;
-    expect(second.turns).toEqual({ each: 3, used: 3, left_for_members: 9 });
+    expect(second.turns).toEqual({ each: 6, used: 1, left_for_members: 12 });
+    // A fourth member is refused (owner, 2026-11-16: at most three, so the free models are not exhausted).
+    expect(lastTool(lead[4].messages)).toContain('This job has had its 3 members already: do the rest yourself.');
+    expect(of('third-a')).toHaveLength(0);
+    // The lead does that part itself, and the refused team does not make the job a failure.
     expect(hub.getJob(1)).toMatchObject({ status: 'done', result: 'Here is your plan.' });
   });
 
@@ -364,5 +413,23 @@ describe('the rules the engine keeps', () => {
     expect(result.packets.map((p: { member: string }) => p.member)).toEqual(['Candidate A', 'Candidate B']);
     expect(result.posts).toEqual(['Candidate A: I pick React.']);
     expect(hub.getJob(1)!.steps[1].label).toBe('Heard back from 2 candidates');
+  });
+});
+
+describe('Gemini and tool calls it did not make', () => {
+  it('gives every earlier tool call a thought signature for Gemini, and keeps a real one as it is', async () => {
+    const { signedForGemini } = await import('../../src/lib/agents/agent-model.ts');
+    const messages: AgentMessage[] = [
+      { role: 'system', content: 'brief' },
+      { role: 'assistant', content: null, tool_calls: [{ id: 'board-0', type: 'function', function: { name: 'read_team_board', arguments: '{}' } }] },
+      { role: 'tool', tool_call_id: 'board-0', content: '{}' },
+      { role: 'assistant', content: null, tool_calls: [{ id: 'g1', type: 'function', function: { name: 'write_file', arguments: '{}' }, extra_content: { google: { thought_signature: 'real' } } } as never] },
+    ];
+    const signed = signedForGemini(messages);
+    const sig = (m: AgentMessage) => (m as { tool_calls?: { extra_content?: { google?: { thought_signature?: string } } }[] }).tool_calls?.[0]?.extra_content?.google?.thought_signature;
+    expect(sig(signed[1])).toBe('skip_thought_signature_validator');
+    expect(sig(signed[3])).toBe('real');
+    expect(signed[0]).toBe(messages[0]);
+    expect(sig(messages[1])).toBeUndefined(); // the job's own conversation is left as it was
   });
 });

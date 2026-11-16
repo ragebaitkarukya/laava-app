@@ -8,7 +8,7 @@
  * I-PASS packet. Every packet and post goes back to the lead, who merges them and writes the result. Members'
  * steps go on the lead job's trail, each with the member's title in front; nothing else shows the team.
  *
- * The engine keeps the rules that matter most and that a model may not keep by itself: at most six members; one
+ * The engine keeps the rules that matter most and that a model may not keep by itself: at most three members in a job; one
  * writer per wave (the others are made read-only); verifiers read-only and blind to the others' work; members can
  * never plan a team, load a skill or ask the user; and a turn budget, because the server allows a task only so
  * many model calls in all.
@@ -22,7 +22,8 @@ export const LEAD_ONLY: ReadonlySet<string> = new Set(['run_team', 'use_skill', 
 /** Kinds of work that only look; a tool of any other kind changes something. */
 const LOOKING: ReadonlySet<string> = new Set(['look', 'search', 'read']);
 
-export const MAX_MEMBERS = 6;
+/** Members a job hires in all, any later verifier included (owner, 2026-11-16: "maximum only three", so the free models are not exhausted). */
+export const MAX_MEMBERS = 3;
 const MAX_WAVES = 3;
 /** Model turns all the members of a job's teams get together. The rest of what the server allows a task is the lead's. */
 export const TEAM_TURNS = 20;
@@ -212,6 +213,8 @@ export class TeamBoard {
   teams = 0;
   /** Member model turns taken so far in this job. */
   turns = 0;
+  /** Members hired so far in this job, in all its teams. */
+  hired = 0;
 }
 
 /** What one member sees on the board. A verifier sees nobody's work (it checks with a clean context); in T4 nobody sees their own wave's. */
@@ -425,6 +428,14 @@ async function runTeam(args: Record<string, unknown>, ctx: ToolContext, deps: Te
   const jobId = ctx.jobId ?? 0;
   const plan = planTeam(args, deps.tools());
   const board = deps.board(jobId);
+  const room = MAX_MEMBERS - board.hired;
+  if (plan.members.length > room)
+    throw new Error(
+      room > 0
+        ? `A job hires at most ${MAX_MEMBERS} members in all, and ${board.hired} already worked on this one: give run_team ${room} at most, or do the rest yourself.`
+        : `This job has had its ${MAX_MEMBERS} members already: do the rest yourself.`
+    );
+  board.hired += plan.members.length;
   const left = () => Math.max(0, Math.min(TEAM_TURNS - board.turns, deps.callsLeft(jobId)));
   const turns = memberTurns(left(), plan.members.length, plan.members.some((m) => m.verifier));
   const team = ++board.teams;
@@ -471,7 +482,7 @@ const TEAM_PARAMETERS: AgentTool['parameters'] = {
     topology: { type: 'string', enum: ['T1', 'T2', 'T3', 'T4'], description: 'T1 parallel fan-out, T2 staged contract pipeline, T3 single writer (you) with read-only advisors, T4 blind ensemble' },
     members: {
       type: 'array',
-      description: '1 to 6 members',
+      description: '1 to 3 members (3 in all for the whole job)',
       items: {
         type: 'object',
         properties: {
@@ -515,7 +526,7 @@ export function teamTool(deps: TeamDeps): AgentTool<Record<string, unknown>> {
     app: 'AskLaava',
     kind: 'app',
     description:
-      'Runs a team of sub-agents on this task, as the team skill says (load it first with use_skill). Each member starts blank with only its brief, works with its own tools in its wave (wave 1 first; the members of a wave at the same time), can read and post to the team board, and ends with an I-PASS packet. You get every packet and post back, then merge them and write the result. At most 6 members; one member per wave keeps tools that change things (the others are made read-only); verifiers are read-only; all members together get 20 turns per task.',
+      'Runs a team of sub-agents on this task, as the team skill says (load it first with use_skill). Each member starts blank with only its brief, works with its own tools in its wave (wave 1 first; the members of a wave at the same time), can read and post to the team board, and ends with an I-PASS packet. You get every packet and post back, then merge them and write the result. At most 3 members in all for the job; one member per wave keeps tools that change things (the others are made read-only); verifiers are read-only; all members together get 20 turns per task.',
     parameters: TEAM_PARAMETERS,
     describe: (args) => {
       const titles = titlesOf(args);

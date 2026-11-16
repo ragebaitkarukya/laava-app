@@ -16,6 +16,23 @@ interface RawToolCall {
   id: string;
   type: 'function';
   function: { name: string; arguments: string };
+  /** Gemini's thought signature for this call, kept as it came back (see signedForGemini). */
+  extra_content?: { google?: { thought_signature?: string } };
+}
+
+/**
+ * Gemini 3 refuses a conversation in which an earlier tool call has no thought signature (400: "Function call is
+ * missing a thought_signature"): calls another model made, and the ones AskLaava writes itself (a member's first
+ * look at the team board, a skill loaded for the job). Google's placeholder for calls it did not make lets them
+ * through (ai.google.dev, thought signatures). Measured 2026-11-16: 19 of a team job's 32 requests were refused
+ * this way, each one spending a step of the user's task, until the job ran out before its lead could merge.
+ */
+export function signedForGemini(messages: readonly AgentMessage[]): AgentMessage[] {
+  return messages.map((m) =>
+    m.role === 'assistant' && m.tool_calls?.length
+      ? { ...m, tool_calls: m.tool_calls.map((call) => (call.extra_content?.google?.thought_signature ? call : { ...call, extra_content: { ...call.extra_content, google: { ...call.extra_content?.google, thought_signature: 'skip_thought_signature_validator' } } })) }
+      : m
+  );
 }
 
 export type AgentMessage =
@@ -111,7 +128,7 @@ async function request(route: ModelRoute, messages: readonly AgentMessage[], too
     headers: { Authorization: `Bearer ${FREELLMAPI_CONFIG.apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: route.model,
-      messages,
+      messages: route.model.startsWith('gemini') ? signedForGemini(messages) : messages,
       tools: tools.map((tool) => ({ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.parameters } })),
       tool_choice: 'auto',
       temperature: 0,

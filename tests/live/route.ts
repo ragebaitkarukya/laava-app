@@ -66,5 +66,7 @@ export async function signIn() {
   const restore = async () => {
     if (before) await admin.from('usage').update(before).eq('user_id', user.id);
   };
-  return { complete, restore, token };
+  /** The user's count right now (Asks are `tasks`, Talk-backs `voice`), to see what a trial spent. */
+  const usage = async () => (await admin.from('usage').select('tasks, voice, follow_left').eq('user_id', user.id).maybeSingle()).data as { tasks: number; voice: number; follow_left: number } | null;
+  return { complete, restore, token, usage };
 }

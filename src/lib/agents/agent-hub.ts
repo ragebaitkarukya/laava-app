@@ -11,7 +11,7 @@
 
 import { completeTurn, type AgentMessage, type CompleteTurn, type ModelTurn } from './agent-model';
 import { ALL_TOOLS } from './integrations';
-import { SKILLS, skillsMenu, useSkillTool } from './skills';
+import { cuedSkill, SKILLS, skillsMenu, useSkillTool } from './skills';
 import { TeamBoard, teamTool, type StepResult } from './team';
 import type { ActivityKind, AgentTool, Source } from './tools';
 
@@ -423,6 +423,7 @@ export class AgentHub {
           turn = await this.complete(messages, this.offered(id), signal);
         }
         if (signal.aborted) return;
+        if (n === 0) turn = this.withCuedSkill(id, turn);
         if (!turn.calls.length) {
           // "Not a task" is an answer to the request, before anything was done. A model that says it after
           // its steps went through (seen with "what's playing?": it looked, then declined) has done the
@@ -454,6 +455,25 @@ export class AgentHub {
     } catch (err) {
       if (!signal.aborted) this.finish(id, 'failed', (err as Error).message);
     }
+  }
+
+  /**
+   * A request that plainly calls for a skill (a website, a trip plan: the team skill) has it loaded as its first
+   * step, in place of whatever the model planned first. The models skip use_skill: on 2026-11-16 gpt-oss-120b built
+   * "a website for my bakery" alone, as one file in ten seconds, twice in two tries. The skill's own gate still
+   * decides whether a team is worth it. The model's first answer is still asked for and then set aside, as it is the
+   * request the server counts as the user's task.
+   */
+  private withCuedSkill(id: number, turn: ModelTurn): ModelTurn {
+    const skill = cuedSkill(this.getJob(id)?.request ?? '');
+    if (!skill || !turn.calls.length || turn.calls.some((call) => call.name === 'use_skill')) return turn;
+    const call = { id: `skill-${skill.id}`, name: 'use_skill', args: { name: skill.id } };
+    return {
+      ...turn,
+      text: '',
+      calls: [call],
+      message: { role: 'assistant', content: null, tool_calls: [{ id: call.id, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.args) } }] },
+    };
   }
 
   /**

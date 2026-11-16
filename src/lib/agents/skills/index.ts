@@ -21,9 +21,17 @@ export interface Skill {
    * and the free models refuse long ones). They still have to exist among the agent's tools.
    */
   tools?: readonly string[];
+  /**
+   * Requests that plainly call for this skill: the job loads it before its first step, whatever the model planned
+   * (the models skip use_skill; see AgentHub). The skill's own instructions still decide what to do with it.
+   */
+  cue?: RegExp;
 }
 
 export const SKILLS: readonly Skill[] = [TEAM_SKILL];
+
+/** The skill a request plainly calls for, if any. */
+export const cuedSkill = (request: string, skills: readonly Skill[] = SKILLS): Skill | undefined => skills.find((s) => s.cue?.test(request));
 
 /** The menu of skills, one line each, for the agent's prompt. */
 export function skillsMenu(skills: readonly Skill[] = SKILLS): string {

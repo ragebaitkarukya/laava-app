@@ -22,7 +22,7 @@ import { LaavaComposer } from './LaavaComposer';
 import { SafeMarkdown } from './SafeMarkdown';
 import { isLongAnswer, LongAnswer } from './LongAnswer';
 import { asksFor3D, hideOffer, NO_TO_OFFER, takeOffer, YES_TO_OFFER } from '../../lib/scene3d/offer';
-import { speaker } from '../../lib/voice/app-speaker';
+import { quietSpeaker, speaker } from '../../lib/voice/app-speaker';
 import { shownWhileArriving, textBlocks, typingMs } from '../../lib/chat-blocks';
 import { asksForResearch, CHROME_NEEDED, researchNeedsChrome } from '../../lib/chrome';
 import { ChromeSetupCard } from './ChromeSetupCard';
@@ -508,7 +508,15 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   /** Teach mode: looks at the screen, asks the tutor, and plays the lesson (voice, marks, notes); its words end up in the chat. */
   async function teachLesson(text: string, turn: string, abortController: AbortController) {
     const signal = abortController.signal;
-    speaker.begin(turn);
+    // Said aloud while there are voice messages; after that the same lesson, written and quietly paced (owner,
+    // 2026-11-16: "everything can be done ... but only in text").
+    let aloud = !voiceUsedUp.current;
+    const lessonSpeaker = () => (aloud ? speaker : quietSpeaker);
+    if (aloud) speaker.begin(turn);
+    else {
+      speaker.stop();
+      setVoiceNote(voiceNoteText.current);
+    }
     const marked = focusArea.get();
     let look: Look | null = null;
     try {
@@ -522,11 +530,11 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     const marks = look ? new MarkSession(look, onPointAt?.(look) ?? null) : null;
     let said = '';
     let failed: string | null = null;
-    try {
-      await teach(
+    const lesson = () =>
+      teach(
         {
-          ask: (onDelta, s) => askTutor({ question: text, listing: look?.listing ?? '', image, screenFacts: screenFacts || undefined, turn }, onDelta, s),
-          speaker,
+          ask: (onDelta, s) => askTutor({ question: text, listing: look?.listing ?? '', image, screenFacts: screenFacts || undefined, turn, aloud }, onDelta, s),
+          speaker: lessonSpeaker(),
           marks,
           notes: (title) => onTeachNotes!(title, text),
           onSaid: (line) => {
@@ -535,9 +543,23 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
             setStreamingDelta(said);
           },
           signal,
+          turn,
         },
         text
       );
+    try {
+      try {
+        await lesson();
+      } catch (err) {
+        // The month's voice messages are used: the same lesson, written only.
+        if (!aloud || !isVoiceUsedUp(err) || said) throw err;
+        voiceUsedUp.current = true;
+        voiceNoteText.current = (err as Error).message;
+        setVoiceNote(voiceNoteText.current);
+        speaker.stop();
+        aloud = false;
+        await lesson();
+      }
     } catch (err) {
       if (!signal.aborted) failed = (err as Error).message || "Couldn't start the lesson just now.";
     }

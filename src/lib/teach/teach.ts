@@ -71,7 +71,7 @@ export interface TeachDeps {
   /** The tutor model's lesson, streamed. */
   ask: (onDelta: (piece: string) => void, signal: AbortSignal) => Promise<string>;
   /** The voice: each line said in turn; `onStart` when it starts being heard. */
-  speaker: { begin(): void; say(text: string, onStart?: (seconds: number) => void, cue?: { word: string; run: () => void }): void; end(): void; done(): Promise<void>; stop(): void };
+  speaker: { begin(turn?: string): void; say(text: string, onStart?: (seconds: number) => void, cue?: { word: string; run: () => void }): void; end(): void; done(): Promise<void>; stop(): void };
   /** Marks on the screen (null when the screen could not be read: then marks are skipped). */
   marks: { push(text: string): string; end(): string } | null;
   /** The SlipPad's notes, opened at the first note. */
@@ -79,6 +79,8 @@ export interface TeachDeps {
   /** Each line as it is given out, for the chat (everything said is written there too). */
   onSaid: (text: string) => void;
   signal: AbortSignal;
+  /** What the user said: the lesson's voice is counted as this turn's one voice message. */
+  turn?: string;
   /** Waits (tests make it instant). */
   wait?: (ms: number) => Promise<void>;
 }
@@ -145,7 +147,7 @@ export async function teach(deps: TeachDeps, fallbackTitle: string): Promise<{ s
     // An action with no line of its own goes with the line before it: after that line's own action, once it is heard.
     else void lastHeard.then((seconds) => run(seconds));
   });
-  deps.speaker.begin();
+  deps.speaker.begin(deps.turn);
   try {
     await deps.ask((piece) => reader.push(piece), deps.signal);
   } finally {

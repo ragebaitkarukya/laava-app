@@ -149,3 +149,16 @@ export function warmVoice(): void {
   warmedAt = Date.now();
   void fetch(VOICE_URL.replace(/\/speak$/, '/warm'), { method: 'POST', headers: { Authorization: `Bearer ${FREELLMAPI_CONFIG.apiKey}` } }).catch(() => {});
 }
+
+/**
+ * A speaker with no voice: the same pacing (each line takes about as long as it would to say, 14 letters a second),
+ * nothing heard, no subtitles, the island not "speaking". Teach mode uses it once the month's voice messages are used
+ * (owner, 2026-11-16: "everything can be done ... but only in text ... without any voice of the agent").
+ */
+export const quietSpeaker = new Speaker({
+  fetchVoice: async function* (text) {
+    const seconds = text.length / 14;
+    yield { pcm: new Int16Array(Math.round(seconds * 22_050)), chars: [...text], starts: [...text].map((_, i) => i / 14) };
+  },
+  audio: () => ({ now: () => performance.now() / 1000, play: () => {}, stop: () => {} }),
+});

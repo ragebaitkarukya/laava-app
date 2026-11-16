@@ -13,7 +13,7 @@ import { TEACH_PROMPT } from './prompt';
 const FIRST_WORD_MS = 10_000;
 
 export async function askTutor(
-  request: { question: string; listing: string; image: string | null; screenFacts?: string; turn: string },
+  request: { question: string; listing: string; image: string | null; screenFacts?: string; turn: string; aloud?: boolean },
   onDelta: (piece: string) => void,
   signal: AbortSignal
 ): Promise<string> {
@@ -39,8 +39,8 @@ export async function askTutor(
         maxTokens: route.maxTokens,
         reasoningEffort: route.reasoningEffort,
         countsAsMessage: true,
-        // A lesson is always said aloud: one voice message.
-        voice: true,
+        // Said aloud, a lesson is one voice message; once those are used it is written only, one agent message.
+        voice: request.aloud !== false,
         turn: request.turn,
         signal: attempt.signal,
         onDelta: (piece) => {
@@ -50,7 +50,8 @@ export async function askTutor(
       });
       if (text.trim()) return text;
     } catch (err) {
-      if (signal.aborted) throw err;
+      // The plan's answer (used up, signed out) is the answer: another model would be a way round it.
+      if (signal.aborted || (err as { plan?: boolean }).plan) throw err;
       // A model that already began the lesson is not swapped mid-way: what it said stands.
       if (wrote) return '';
       last = err;

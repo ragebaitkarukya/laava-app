@@ -73,7 +73,7 @@ export interface TeachDeps {
   /** The voice: each line said in turn; `onStart` when it starts being heard. */
   speaker: { begin(turn?: string): void; say(text: string, onStart?: (seconds: number) => void, cue?: { word: string; run: () => void }): void; end(): void; done(): Promise<void>; stop(): void };
   /** Marks on the screen (null when the screen could not be read: then marks are skipped). */
-  marks: { push(text: string): string; end(): string } | null;
+  marks: { push(text: string): string; flush(): void; end(): string } | null;
   /** The SlipPad's notes, opened at the first note. */
   notes: (title: string) => { write(text: string, ms: number): void; end(): void };
   /** Each line as it is given out, for the chat (everything said is written there too). */
@@ -120,6 +120,7 @@ export async function teach(deps: TeachDeps, fallbackTitle: string): Promise<{ s
         if (act.kind === 'mark') {
           if (!deps.marks) return;
           deps.marks.push(`${act.line}\n`);
+          deps.marks.flush(); // drawn now, while its words are said, even when it has to be pointed at
           await wait(MARK_MS);
         } else {
           pad ??= deps.notes(reader.title ?? fallbackTitle);

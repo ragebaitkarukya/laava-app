@@ -68,7 +68,7 @@ it('plays a lesson: each action when its line is heard, one pen at a time, every
         return LESSON;
       },
       speaker,
-      marks: { push: (t) => (log.push(`mark ${t.trim()}`), ''), end: () => (log.push('marks over'), '') },
+      marks: { push: (t) => (log.push(`mark ${t.trim()}`), ''), flush: () => void log.push('drawn now'), end: () => (log.push('marks over'), '') },
       notes: (title) => {
         log.push(`notes "${title}"`);
         return { write: (text, ms) => log.push(`write ${text} (${ms} ms)`), end: () => log.push('notes over') };
@@ -87,6 +87,8 @@ it('plays a lesson: each action when its line is heard, one pen at a time, every
   expect(log).toContain('cue on Chlorophyll');
   // The first mark is made only once its line is heard.
   expect(log.indexOf('mark !underline 4 "Chlorophyll"')).toBeGreaterThan(log.indexOf('heard: Look at th'));
+  // Each mark is drawn the moment it is made, not when the lesson ends.
+  expect(log[log.indexOf('mark !underline 4 "Chlorophyll"') + 1]).toBe('drawn now');
   expect(log.slice(-2)).toEqual(['marks over', 'notes over']);
 });
 

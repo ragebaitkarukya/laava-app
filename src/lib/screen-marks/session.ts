@@ -67,6 +67,15 @@ export class MarkSession {
     return shown;
   }
 
+  /**
+   * Finds and draws now whatever is waiting to be pointed at, with its note, instead of when the reply ends. A
+   * spoken lesson calls it after each mark: its marks belong to the words being said, and one the reader could not
+   * match used to appear only after the whole lesson had been spoken (owner, 2026-11-17).
+   */
+  flush(): void {
+    this.marksOver();
+  }
+
   /** The reply has ended; returns the last of it to show. */
   end(): string {
     const shown = this.stream.end();

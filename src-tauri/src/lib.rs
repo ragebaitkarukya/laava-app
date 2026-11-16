@@ -264,6 +264,8 @@ pub fn run() {
     .manage(computer::InstalledApps::default())
     .manage(desktop::LastForeground::default())
     .manage(desktop::WantsKeyboard::default())
+    // asklaava:// links: how the sign-in page (auth.asklaava.com) hands the browser's answer back (src/lib/supabase.ts).
+    .plugin(tauri_plugin_deep_link::init())
     .plugin(tauri_plugin_http::init())
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_updater::Builder::new().build())

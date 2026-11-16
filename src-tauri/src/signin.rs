@@ -1,4 +1,6 @@
-//! The way back from signing in. Google sign-in happens in the user's own browser; when it is
+//! The way back from signing in on this computer itself: what a development build uses, and what the sign-in
+//! page (auth.asklaava.com) offers when its asklaava:// link did not open the installed app.
+//! Google sign-in happens in the user's own browser; when it is
 //! done the browser is sent to an address on this computer, and this is what answers there: it
 //! hands the page the query it came with (a one-time code) and shows the person a page telling
 //! them to go back to AskLaava. It listens only on 127.0.0.1, only while a sign-in is under way,

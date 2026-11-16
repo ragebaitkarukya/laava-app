@@ -22,6 +22,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
+import { targetDir } from './target-dir.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const env = Object.fromEntries(
@@ -46,7 +47,7 @@ if (!skipBuild) {
   });
 }
 
-const bundle = path.join(ROOT, 'src-tauri/target/release/bundle/nsis');
+const bundle = path.join(targetDir(ROOT), 'release/bundle/nsis');
 const installerName = `AskLaava_${version}_x64-setup.exe`;
 const installer = readFileSync(path.join(bundle, installerName));
 const signature = readFileSync(path.join(bundle, `${installerName}.sig`), 'utf8').trim();

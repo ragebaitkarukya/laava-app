@@ -18,11 +18,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
+import { targetDir } from '../../scripts/target-dir.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
 const OUT = path.join(ROOT, 'measurements/real');
-const SHOT = path.join(ROOT, 'src-tauri/target/release/examples/screen_probe.exe');
-const OCR = path.join(ROOT, 'src-tauri/target/release/examples/ocr_probe.exe');
+const SHOT = path.join(targetDir(ROOT), 'release/examples/screen_probe.exe');
+const OCR = path.join(targetDir(ROOT), 'release/examples/ocr_probe.exe');
 const QUESTION = process.argv[2] ?? 'Mark the vocabulary and interesting words on this page';
 mkdirSync(OUT, { recursive: true });
 

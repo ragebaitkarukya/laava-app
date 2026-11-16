@@ -18,9 +18,10 @@ import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { targetDir } from '../../scripts/target-dir.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
-const PROBE = ['release', 'debug'].map((p) => path.join(ROOT, `src-tauri/target/${p}/examples/ocr_probe.exe`)).find((p) => existsSync(p));
+const PROBE = ['release', 'debug'].map((p) => path.join(targetDir(ROOT), `${p}/examples/ocr_probe.exe`)).find((p) => existsSync(p));
 if (!PROBE) throw new Error('build the probe first: cargo build --release --example ocr_probe (in src-tauri)');
 const OUT = path.join(ROOT, 'measurements/ocr');
 const UPSCALES = process.argv.slice(2).length ? process.argv.slice(2).map(Number) : [1, 1.5, 2];

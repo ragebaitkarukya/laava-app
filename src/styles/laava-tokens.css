@@ -2250,3 +2250,25 @@ img.laava-app-avatar {
 .laava-upgrade-pill:active {
   transform: scale(0.96);
 }
+
+/*
+ * The job's small card in the chat (owner, 2026-11-17): a plain sharp-cornered rectangle, light, in the island's
+ * glow: the job's own colour with the island's periwinkle and rose travelling along its lower edge, the way the
+ * light travels on the island. Only the background moves (a registered property), so nothing is laid out again.
+ */
+.laava-track-now.laava-job-colour {
+  border-radius: 0;
+  background:
+    radial-gradient(34% 150% at var(--laava-gx) 118%, color-mix(in srgb, #8f9bff 70%, transparent) 0%, color-mix(in srgb, #8f9bff 28%, transparent) 42%, transparent 74%),
+    radial-gradient(26% 170% at 104% 40%, color-mix(in srgb, #ff4f93 46%, transparent) 0%, transparent 70%),
+    radial-gradient(40% 160% at -6% 0%, color-mix(in srgb, #2fe0a8 34%, transparent) 0%, transparent 70%),
+    linear-gradient(100deg, color-mix(in oklch, var(--job) 55%, #fff), var(--job));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 80%),
+    0 10px 24px rgb(0 0 0 / 45%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .laava-track-now.laava-job-colour {
+    animation: laava-glow-orbit 8s ease-in-out infinite;
+  }
+}

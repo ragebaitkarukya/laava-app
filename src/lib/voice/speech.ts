@@ -18,7 +18,8 @@ export interface VoiceChunk {
   /** Seconds from the start of the phrase, one per character in `chars`. */
   starts?: number[];
 }
-export type FetchVoice = (text: string, signal: AbortSignal) => AsyncIterable<VoiceChunk>;
+/** `turn`: the reply it belongs to (what the user said), which the voice route counts as one voice message. */
+export type FetchVoice = (text: string, signal: AbortSignal, turn?: string) => AsyncIterable<VoiceChunk>;
 
 /** The speakers: a clock, and samples played at a time on it. */
 export interface AudioOut {
@@ -173,6 +174,8 @@ interface Phrase {
   waiting: Promise<void> | null;
   ended: boolean;
   failed: boolean;
+  /** The voice route refused: this month's voice messages are used, so nothing more is said (not even by Windows). */
+  usedUp?: boolean;
   fetching: boolean;
 }
 
@@ -210,9 +213,13 @@ export class Speaker {
   };
   getSnapshot = (): SpeechSnapshot => this.snapshot;
 
-  /** A reply starts: whatever was being said stops. */
-  begin(): void {
+  /** The reply being said: sent with each phrase so the voice route counts it as one voice message. */
+  private turn: string | undefined;
+
+  /** A reply starts (`turn`: what the user said, counted as one voice message): whatever was being said stops. */
+  begin(turn?: string): void {
     this.stop();
+    this.turn = turn;
     this.finished = false;
   }
 
@@ -286,13 +293,16 @@ export class Speaker {
       p.fetching = true;
       void (async () => {
         try {
-          for await (const chunk of this.deps.fetchVoice(p.text, signal)) {
+          for await (const chunk of this.deps.fetchVoice(p.text, signal, this.turn)) {
             if (signal.aborted) return;
             p.chunks.push(chunk);
             p.wake();
           }
-        } catch {
-          if (!signal.aborted) p.failed = true;
+        } catch (err) {
+          if (!signal.aborted) {
+            p.failed = true;
+            p.usedUp = (err as { usedUp?: boolean } | null)?.usedUp === true;
+          }
         } finally {
           p.ended = true;
           p.wake();
@@ -337,6 +347,11 @@ export class Speaker {
       while (!p.chunks.length && !p.ended && !signal.aborted) await this.next(p);
       if (signal.aborted) return;
       const words = p.text.split(/\s+/).filter(Boolean);
+      if (!p.chunks.length && p.usedUp) {
+        // No voice messages left this month: the reply stays written, and nothing is said.
+        this.stop();
+        return;
+      }
       if (!p.chunks.length) {
         // The voice service could not say it: the computer's own voice does, after what is queued, so the reply is never silent.
         await this.heard;

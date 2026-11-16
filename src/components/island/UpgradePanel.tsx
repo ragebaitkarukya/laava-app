@@ -78,9 +78,9 @@ export const UpgradePanel: React.FC = () => {
               </p>
               <p className="mt-2 text-[12.5px] leading-[1.45] text-slate-600">To try AskLaava and use it now and then.</p>
               <ul className="mt-4 flex flex-1 flex-col gap-2 border-t border-slate-900/[0.07] pt-4">
-                <Feature>{FREE_PLAN.messages} messages a month</Feature>
                 <Feature>{FREE_PLAN.tasks} agent messages a month</Feature>
-                <Feature>Drawings and 3D models, each one agent message</Feature>
+                <Feature>{FREE_PLAN.voice} voice messages a month</Feature>
+                <Feature>Replies, drawings, 3D models and jobs are agent messages</Feature>
               </ul>
               <button type="button" disabled className="mt-5 h-10 rounded-full bg-white/70 text-[13px] font-semibold text-slate-500 ring-1 ring-slate-900/10">
                 You're on Free

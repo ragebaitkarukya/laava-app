@@ -293,8 +293,8 @@ function Account() {
   const { usage } = useUsage();
   const [step, setStep] = useState<'idle' | 'confirm' | 'deleting'>('idle');
   const [trouble, setTrouble] = useState<string | null>(null);
-  const messages = usage?.messages ?? { used: 0, limit: FREE_PLAN.messages };
   const tasks = usage?.tasks ?? { used: 0, limit: FREE_PLAN.tasks };
+  const voice = usage?.voice ?? { used: 0, limit: FREE_PLAN.voice };
   return (
     <>
       <Heading title="Account" about="Your plan, usage, and account." />
@@ -302,11 +302,11 @@ function Account() {
         <div className="px-4 py-4">
           <p className="text-[14px] font-semibold">You&rsquo;re on the Free plan.</p>
           <p className="mt-1 text-[12.5px] leading-[1.45] text-[var(--laava-muted)]">
-            Talk to AskLaava {messages.limit} times a month and send {tasks.limit} agent messages.{usage ? ` Your usage resets in ${untilReset(usage.resetsAt)}.` : ''}
+            Every month: {tasks.limit} agent messages (anything AskLaava writes, draws, builds or does for you) and {voice.limit} voice messages (when it answers out loud).{usage ? ` Your usage resets in ${untilReset(usage.resetsAt)}.` : ''}
           </p>
           <div className="mt-4 flex gap-6">
-            <PlanMeter label="Messages" used={messages.used} limit={messages.limit} />
             <PlanMeter label="Agent messages" used={tasks.used} limit={tasks.limit} />
+            <PlanMeter label="Voice messages" used={voice.used} limit={voice.limit} />
           </div>
           <button type="button" onClick={() => upgradePanel.set(true)} className="laava-upgrade-pill mt-5 !h-10 !px-6 !text-[13.5px]">
             Upgrade AskLaava

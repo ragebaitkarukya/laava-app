@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { AlertCircle } from 'lucide-react';
-import { brainService, newTurn } from '../../lib/freellmapi';
+import { brainService, isVoiceUsedUp, newTurn } from '../../lib/freellmapi';
 import { CHAT_ROUTES, MARKING_CHAT_ROUTES } from '../../lib/model-routes';
 import { questionOnScreen, type Look } from '../../lib/screen-marks/look';
 import { MarkSession, type PointAt } from '../../lib/screen-marks/session';
@@ -151,6 +151,10 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
   /** Agents could not be asked about the last message (their model was busy), so it was answered as chat. */
   const [agentsBusy, setAgentsBusy] = useState(false);
+  /** This month's voice messages are used (the route said so): spoken questions are answered in writing, with this note. */
+  const voiceUsedUp = useRef(false);
+  const voiceNoteText = useRef('');
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [listening, setListening] = useState(false);
 
@@ -178,7 +182,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         // A job that stopped because research needs Chrome: the steps to add it, under its card.
         if (job.needs === 'chrome') setMessages((prev) => [...prev, { id: `assistant-chrome-${job.id}`, role: 'assistant', content: CHROME_NEEDED, timestamp: Date.now(), chromeSetup: job.request }]);
         if (!spokenJobs.current.delete(job.id) || job.status === 'stopped' || !job.result) return;
-        speaker.begin();
+        // Read aloud, the result is a voice message of its own (when there are any left).
+        speaker.begin(newTurn());
         speaker.push(job.result.split('\n').slice(0, 3).join(' '));
         speaker.end();
       }),
@@ -239,10 +244,15 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
   const sendMessage = async (text: string, base: ConversationEntry[] = messages, spoken = false) => {
     if (!text.trim()) return;
+    // One id for what the user said: its reply, its sketch and its 3D model count once together, as one agent message,
+    // or as one voice message when the reply is said aloud.
+    const turn = newTurn();
     // A spoken question is answered aloud as well as in writing (owner, 2026-11-16); a typed one in writing only, and
-    // it quiets whatever was still being said.
-    if (spoken) speaker.begin();
+    // it quiets whatever was still being said. With this month's voice messages used, a spoken one is written only.
+    const voice = spoken && !voiceUsedUp.current;
+    if (voice) speaker.begin(turn);
     else speaker.stop();
+    setVoiceNote(spoken && !voice ? voiceNoteText.current : null);
     setErrorNotice(null);
     setAgentsBusy(false);
     stickToBottomRef.current = true;
@@ -269,8 +279,6 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
 
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
-    // One id for what the user said: its reply and its sketch are counted together (a sketch makes it a task).
-    const turn = newTurn();
     // An agent's entry reaches the models as a note of what it was asked and what came of it.
     // The models hear the latest part of the conversation (it is one conversation for good, and grows).
     const historyPayload = recentForModels(newHistory).map((m) =>
@@ -298,7 +306,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
       if (abortController.signal.aborted) return;
       abortControllerRef.current = null;
       setIsStreaming(false);
-      if (spoken) speaker.push(CHROME_NEEDED);
+      if (voice) speaker.push(CHROME_NEEDED);
       speaker.end();
       setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: CHROME_NEEDED, timestamp: Date.now(), chromeSetup: text }]);
       return;
@@ -315,7 +323,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         setIsStreaming(false);
         // A message that asked for several separate things has a card for each, all working at once.
         setMessages((prev) => [...prev, ...jobIds.map((jobId) => ({ id: `agent-${jobId}`, agentJobId: jobId }))]);
-        if (spoken) for (const jobId of jobIds) spokenJobs.current.add(jobId);
+        if (voice) for (const jobId of jobIds) spokenJobs.current.add(jobId);
         speaker.end();
         return;
       }
@@ -323,7 +331,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         abortControllerRef.current = null;
         setIsStreaming(false);
         setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: check.message, timestamp: Date.now() }]);
-        if (spoken) speaker.push(check.message);
+        if (voice) speaker.push(check.message);
         speaker.end();
         return;
       }
@@ -394,8 +402,11 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
     const screenFacts = describeScreen(await readScreenFacts(), isVisualQuery);
     if (abortController.signal.aborted) return;
 
-    await brainService.streamChat(historyPayload, {
+    // The reply, said aloud (one voice message) or written only (one agent message). Asked aloud with this month's
+    // voice messages used, it is asked again to be written, and the chat says why.
+    const reply = (aloud: boolean): Promise<void> => brainService.streamChat(historyPayload, {
       turn,
+      voice: aloud,
       routes: marks ? MARKING_CHAT_ROUTES : CHAT_ROUTES,
       maxTokens: marks ? MARKING_MAX_TOKENS : CHAT_MAX_TOKENS,
       marksListing: marks?.listing,
@@ -413,7 +424,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           const delta = marks ? marks.push(piece) : piece;
           if (!delta) return;
           if (!held) {
-            if (spoken) speaker.push(delta);
+            if (aloud) speaker.push(delta);
             streamedTextRef.current += delta;
             // A question about the screen: the sketch starts as soon as the reply's first sentences say what was there,
             // not when the whole reply is in (owner, 2026-11-16: the SlipPad came 7 to 8 seconds after the voice).
@@ -451,7 +462,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           if (textBlocks(reply.content).length > 1) setReveal({ id: reply.id, shown: 1 });
           setMessages((prev) => [...prev, reply]);
           // A reply that had to be checked first is said only once it is whole and checked.
-          if (spoken && held) speaker.push(reply.content);
+          if (aloud && held) speaker.push(reply.content);
           speaker.end();
           // The island asks it too (it shows only while the chat is not in front): answered there, it is answered here.
           onOffer3D?.(offer3d ? (yes) => answerOffer(reply, yes, yes ? 'Yes, make it in 3D' : null, messagesRef.current) : null);
@@ -460,18 +471,26 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         },
         onError: (err) => {
           speaker.stop();
+          if (aloud && isVoiceUsedUp(err)) {
+            voiceUsedUp.current = true;
+            voiceNoteText.current = err.message;
+            setVoiceNote(err.message);
+            void reply(false);
+            return;
+          }
           setIsStreaming(false);
           setStreamingDelta('');
           setErrorNotice(err.message || 'Connection interrupted.');
         },
       },
     });
+    await reply(voice);
   };
 
   /** Teach mode: looks at the screen, asks the tutor, and plays the lesson (voice, marks, notes); its words end up in the chat. */
   async function teachLesson(text: string, turn: string, abortController: AbortController) {
     const signal = abortController.signal;
-    speaker.begin();
+    speaker.begin(turn);
     const marked = focusArea.get();
     let look: Look | null = null;
     try {
@@ -658,6 +677,12 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         )}
 
         {jobCard}
+
+        {voiceNote && (
+          <p role="status" className="rounded-[var(--laava-radius-card)] border border-[var(--laava-border)] px-3 py-2 text-[12px] leading-[1.45] text-[var(--laava-muted)]">
+            {voiceNote}
+          </p>
+        )}
 
         {agentsBusy && (
           <p role="status" className="rounded-[var(--laava-radius-card)] border border-[var(--laava-border)] px-3 py-2 text-[12px] leading-[1.45] text-[var(--laava-status-warning)]">

@@ -63,13 +63,15 @@ export async function* readVoice(body: ReadableStream<Uint8Array>): AsyncIterabl
   if (last) yield last;
 }
 
-const fetchVoice: FetchVoice = async function* (text, signal) {
+const fetchVoice: FetchVoice = async function* (text, signal, turn) {
   const res = await fetch(VOICE_URL, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${FREELLMAPI_CONFIG.apiKey}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${FREELLMAPI_CONFIG.apiKey}`, 'Content-Type': 'application/json', ...(turn ? { 'x-laava-turn': turn } : {}) },
     body: JSON.stringify({ text }),
     signal,
   });
+  // 402: this month's voice messages are used (the speaker then says nothing more, not even with Windows' voice).
+  if (res.status === 402) throw Object.assign(new Error('voice messages used up'), { usedUp: true });
   if (!res.ok || !res.body) throw new Error(`voice ${res.status}`);
   yield* readVoice(res.body);
 };

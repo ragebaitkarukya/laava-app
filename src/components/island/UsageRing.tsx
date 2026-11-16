@@ -16,7 +16,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FREELLMAPI_CONFIG, learnRouter } from '../../lib/freellmapi';
+import { FREELLMAPI_CONFIG, FREE_PLAN, learnRouter } from '../../lib/freellmapi';
 import { supabase } from '../../lib/supabase';
 
 const CACHE = 'laava.usage';
@@ -29,8 +29,10 @@ const cached = (): Usage | null => {
 };
 
 export interface Usage {
-  messages: { used: number; limit: number };
+  /** Agent messages: typed replies, sketches, 3D models, background jobs. */
   tasks: { used: number; limit: number };
+  /** Voice messages: replies said aloud (missing from a count saved before 0.4.1). */
+  voice?: { used: number; limit: number };
   resetsAt: string;
 }
 
@@ -122,9 +124,10 @@ export const UsageRing: React.FC = () => {
     refresh();
   };
 
-  const part = usage ? Math.min(1, usage.messages.used / usage.messages.limit) : 0;
-  const spent = usage ? usage.messages.used >= usage.messages.limit : false;
-  const label = usage ? `${usage.messages.limit - usage.messages.used} of ${usage.messages.limit} messages left this month` : 'Messages left this month';
+  // The ring is the agent messages, what nearly everything uses; voice messages are in the card.
+  const part = usage ? Math.min(1, usage.tasks.used / usage.tasks.limit) : 0;
+  const spent = usage ? usage.tasks.used >= usage.tasks.limit : false;
+  const label = usage ? `${usage.tasks.limit - usage.tasks.used} of ${usage.tasks.limit} agent messages left this month` : 'Agent messages left this month';
   return (
     <>
       {/* Move as well as enter: a ring that appears under a pointer already resting there gets no "enter" until it moves. */}
@@ -140,9 +143,9 @@ export const UsageRing: React.FC = () => {
           <div className="laava-usage-card" role="status" style={{ left: at.x, top: at.y }}>
             {usage ? (
               <>
-                <Meter label="Messages" used={usage.messages.used} limit={usage.messages.limit} />
-                <div className="my-3 h-px bg-[var(--laava-border)]" />
                 <Meter label="Agent messages" used={usage.tasks.used} limit={usage.tasks.limit} />
+                <div className="my-3 h-px bg-[var(--laava-border)]" />
+                <Meter label="Voice messages" used={usage.voice?.used ?? 0} limit={usage.voice?.limit ?? FREE_PLAN.voice} />
                 <p className="mt-3 text-[11.5px] text-[var(--laava-muted)]">Starts again in {untilReset(usage.resetsAt)}</p>
               </>
             ) : (

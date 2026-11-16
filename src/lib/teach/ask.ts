@@ -39,6 +39,8 @@ export async function askTutor(
         maxTokens: route.maxTokens,
         reasoningEffort: route.reasoningEffort,
         countsAsMessage: true,
+        // A lesson is always said aloud: one voice message.
+        voice: true,
         turn: request.turn,
         signal: attempt.signal,
         onDelta: (piece) => {

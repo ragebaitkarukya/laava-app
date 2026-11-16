@@ -27,7 +27,7 @@ const HOURLY_CHARS = 6000;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info',
+  'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info, x-laava-turn',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const refuse = (status: number, code: string, message: string) => new Response(JSON.stringify({ error: { code, message } }), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -62,6 +62,9 @@ function restFor(status: number, body: string): number {
  * said whose it is, and never past its own expiry.
  */
 const known = new Map<string, { user: string; until: number }>();
+/** Turns already counted as a voice message, by user: the rest of the reply's phrases are spoken without asking again. */
+const spoken = new Map<string, number>();
+const SPOKEN_MS = 10 * 60_000;
 const KNOWN_MS = 5 * 60_000;
 async function userOf(token: string): Promise<string | null> {
   const had = known.get(token);
@@ -107,6 +110,18 @@ Deno.serve(async (req) => {
   if (usedThisHour + text.length > HOURLY_CHARS) return refuse(429, 'voice_busy', 'AskLaava has talked a lot this hour; replies are written for now.');
   if (!KEYS.length) return refuse(503, 'no_voice', 'The voice is not set up.');
 
+  // Speaking is a voice message (owner, 2026-11-16: 7 a month). The reply's turn was counted as one by the model route
+  // (asked as "voice"), or is counted here now (a job's result read aloud); a turn counted as an agent message, or no
+  // voice messages left, is not spoken. Asked alongside the voice itself, so it costs no time. Copies of the app from
+  // before 0.4.1 send no turn: their speech is counted a voice message a minute.
+  const turnHeader = req.headers.get('x-laava-turn') ?? '';
+  const turn = /^[A-Za-z0-9-]{8,64}$/.test(turnHeader) ? turnHeader : `legacy-${user}-${Math.floor(Date.now() / 60_000)}`;
+  const spokenKey = `${user}|${turn}`;
+  const counted: Promise<boolean> =
+    (spoken.get(spokenKey) ?? 0) > Date.now()
+      ? Promise.resolve(true)
+      : Promise.resolve(admin.rpc('meter', { p_user: user, p_kind: 'voice', p_turn: turn })).then(({ data, error }) => !error && data?.[0]?.allowed === true, () => false);
+
   for (const i of keyOrder()) {
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE}/stream/with-timestamps?output_format=${FORMAT}`, {
       method: 'POST',
@@ -114,6 +129,12 @@ Deno.serve(async (req) => {
       body: JSON.stringify({ text, model_id: MODEL }),
     }).catch(() => null);
     if (res?.ok && res.body) {
+      if (!(await counted)) {
+        await res.body.cancel().catch(() => {});
+        return refuse(402, 'voice_used_up', 'All 7 voice messages of this month are used.');
+      }
+      if (spoken.size > 5000) spoken.clear();
+      spoken.set(spokenKey, Date.now() + SPOKEN_MS);
       said[i] += text.length;
       perUser.set(user, { hour, chars: usedThisHour + text.length });
       return new Response(res.body, { status: 200, headers: { ...CORS, 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' } });

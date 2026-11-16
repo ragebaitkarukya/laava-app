@@ -47,13 +47,19 @@ export function planTrouble(status: number, body: string, resetsAt?: string | nu
   if (status === 401) return 'Sign in again to keep using AskLaava.';
   if (status !== 402) return null;
   const back = comesBack(resetsAt);
+  if (body.includes('voice_used_up')) return `You've used all ${FREE_PLAN.voice} voice messages for this month, so I'll answer in writing. They come back ${back}.`;
   if (body.includes('sketches_used_up')) return `Drawings use agent messages, and you've used all ${FREE_PLAN.tasks} for this month, so I can't draw this. They come back ${back}.`;
-  if (body.includes('tasks_used_up')) return `You've used all ${FREE_PLAN.tasks} agent messages for this month, so I can't do that for you. They come back ${back}.`;
-  return `You've used all ${FREE_PLAN.messages} messages for this month. They come back ${back}.`;
+  return `You've used all ${FREE_PLAN.tasks} agent messages for this month. They come back ${back}.`;
 }
 
-/** The free plan, as the route counts it (supabase/functions/model FREE): messages a month, and agent messages. */
-export const FREE_PLAN = { messages: 30, tasks: 10 } as const;
+/**
+ * The free plan, as the route counts it (supabase/functions/model FREE; owner, 2026-11-16): agent messages a month
+ * (typed replies, sketches, 3D models, background jobs) and voice messages (replies said aloud, teach lessons).
+ */
+export const FREE_PLAN = { tasks: 14, voice: 7 } as const;
+
+/** A refusal because the month's voice messages are used: the reply is given in writing instead. */
+export const isVoiceUsedUp = (err: unknown) => (err as { code?: string } | null)?.code === 'voice_used_up';
 
 /**
  * Whether the route counts by turn (one id per thing the user said, sent with its reply and its sketch, so a
@@ -154,11 +160,13 @@ export class FreeLLMAPIService {
       maxTokens?: number;
       /** The id of what the user said (newTurn); its sketch carries the same one. */
       turn?: string;
+      /** The reply will be said aloud: one voice message instead of an agent message. */
+      voice?: boolean;
       callbacks: StreamCallbacks;
       signal?: AbortSignal;
     }
   ): Promise<void> {
-    const { model, activeWindow, screenContext, screenSnapshot, screenFacts, turnNote, marksListing, userProfile, maxTokens, turn, callbacks, signal } = options;
+    const { model, activeWindow, screenContext, screenSnapshot, screenFacts, turnNote, marksListing, userProfile, maxTokens, turn, voice, callbacks, signal } = options;
     const messages = buildLaavaMessages(history, { activeWindow, screenContext, screenSnapshot, screenFacts, turnNote, marksListing, userProfile });
     const asked: readonly ModelRoute[] = options.routes?.length ? options.routes : [{ model: model ?? FREELLMAPI_CONFIG.defaultModel, maxTokens: maxTokens ?? 1000 }];
     // A picture of the screen goes only to models that can see: the others refuse it, and "auto" may pick one of them.
@@ -184,6 +192,7 @@ export class FreeLLMAPIService {
           // The reply to what the user said is the one request that counts as a message; a second model
           // tried because the first stayed silent is the same message.
           countsAsMessage: i === 0,
+          voice,
           turn,
           signal: attempt.signal,
           onDelta: (delta) => {
@@ -223,6 +232,8 @@ export class FreeLLMAPIService {
     reasoningEffort?: 'none' | 'low';
     /** This request is the reply to a message of the user's: the route counts it against the free plan. */
     countsAsMessage?: boolean;
+    /** The reply will be said aloud: counted as a voice message, not an agent message (with countsAsMessage). */
+    voice?: boolean;
     /** This request is the SlipPad's sketch for what the user said: one agent task if it draws (the route decides). */
     sketch?: boolean;
     /** The id of what the user said (newTurn), which ties a reply and its sketch together. */
@@ -230,7 +241,7 @@ export class FreeLLMAPIService {
     signal?: AbortSignal;
     onDelta: (delta: string) => void;
   }): Promise<string> {
-    const { messages, model = FREELLMAPI_CONFIG.defaultModel, temperature, maxTokens, reasoningEffort, countsAsMessage, sketch, turn, signal, onDelta } = request;
+    const { messages, model = FREELLMAPI_CONFIG.defaultModel, temperature, maxTokens, reasoningEffort, countsAsMessage, voice, sketch, turn, signal, onDelta } = request;
     // Turns and sketches go only to a route that has said it counts them (see routerCountsTurns).
     const byTurn = routerCountsTurns && Boolean(turn);
 
@@ -253,8 +264,10 @@ export class FreeLLMAPIService {
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
           'Content-Type': 'application/json',
-          'x-laava-kind': countsAsMessage ? 'message' : sketch && byTurn ? 'sketch' : 'follow',
-          ...(byTurn ? { 'x-laava-turn': turn! } : {}),
+          // A reply said aloud always goes as a voice message with its turn (every live route counts turns since 0.3.0;
+          // the voice route speaks only for a turn counted as one), even before this session has heard the route say so.
+          'x-laava-kind': countsAsMessage ? (voice && turn ? 'voice' : 'message') : sketch && byTurn ? 'sketch' : 'follow',
+          ...(byTurn || (voice && turn) ? { 'x-laava-turn': turn! } : {}),
         },
         body: JSON.stringify({
           model: targetModel,
@@ -272,7 +285,7 @@ export class FreeLLMAPIService {
         breaker.recordFailure();
         const errorText = res.ok ? 'Response stream unavailable' : await res.text().catch(() => '');
         const plan = planTrouble(res.status, errorText, res.headers.get('x-laava-resets-at'));
-        if (plan) throw Object.assign(new Error(plan), { plan: true });
+        if (plan) throw Object.assign(new Error(plan), { plan: true, code: errorText.match(/"code":"([a-z_]+)"/)?.[1] });
         throw new Error(`AI Gateway HTTP ${res.status}: ${errorText}`);
       }
       breaker.recordSuccess();

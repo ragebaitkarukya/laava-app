@@ -10,7 +10,7 @@
  *      refused, rate-limited or down,
  *   4. hands the answer back as it arrives.
  *
- *   POST /model/chat/completions      header x-laava-kind: message | sketch | follow,
+ *   POST /model/chat/completions      header x-laava-kind: message | voice | sketch | follow,
  *                                     x-laava-turn: one id per thing the user said
  *   POST /model/audio/transcriptions  (dictation; follow work)
  *   GET  /model/usage                 what is used and what is left
@@ -19,8 +19,9 @@
  * that the step in which an agent starts acting (its first tool call) is one
  * task: that is decided here, from the model's own answer, not by the app.
  *
- * A SlipPad sketch is one task too, and then the message it answered costs
- * nothing (owner, 2026-11-14); a sketch model that answers NONE costs no task.
+ * Each thing the user says counts once (x-laava-turn ties a reply, its sketch and its 3D model): a typed reply,
+ * a sketch or a 3D model is an agent message, a reply said aloud a voice message (owner, 2026-11-16); a sketch
+ * model that answers NONE costs nothing.
  * That is also read from the model's answer here (sketch.ts). Every answer
  * carries x-laava-router: 2, which is how the app knows it may send turns and
  * sketches (an older router would refuse the header).
@@ -32,7 +33,11 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { peekSketch } from './sketch.ts';
 
-const FREE = { messages: 30, tasks: 10 };
+/**
+ * The free plan (owner, 2026-11-16): 14 agent messages (typed replies, sketches, 3D models, background jobs) and 7 voice
+ * messages (replies said aloud, teach-mode lessons) a month. One thing said counts once (see migration 20261116020000).
+ */
+const FREE = { tasks: 14, voice: 7 };
 
 interface Provider {
   base: string;
@@ -70,7 +75,7 @@ const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, content-type, x-laava-kind, x-laava-turn, apikey, x-client-info',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'x-laava-messages-left, x-laava-tasks-left, x-laava-resets-at, x-laava-router',
+  'Access-Control-Expose-Headers': 'x-laava-messages-left, x-laava-tasks-left, x-laava-voice-left, x-laava-resets-at, x-laava-router',
   // What this router understands (see the top): the app sends turns and sketches only to one that says 2 or more.
   'x-laava-router': '2',
 };
@@ -84,18 +89,22 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
 interface Meter {
   allowed: boolean;
   left: Record<string, string>;
-  /** What /usage answers with: what is used of each, out of how many, and when the month starts again. */
-  usage: { messages: { used: number; limit: number }; tasks: { used: number; limit: number }; resetsAt: string };
+  /**
+   * What /usage answers with: agent messages (tasks) and voice messages, out of how many, and when the month starts
+   * again. `messages` repeats the voice messages for copies of the app from before 0.4.1, which read it.
+   */
+  usage: { tasks: { used: number; limit: number }; voice: { used: number; limit: number }; messages: { used: number; limit: number }; resetsAt: string };
 }
-async function meter(user: string, kind: 'message' | 'task' | 'sketch' | 'follow' | 'peek', turn: string | null = null): Promise<Meter> {
+async function meter(user: string, kind: 'message' | 'task' | 'sketch' | 'voice' | 'follow' | 'peek', turn: string | null = null): Promise<Meter> {
   const { data, error } = await admin.rpc('meter', turn ? { p_user: user, p_kind: kind, p_turn: turn } : { p_user: user, p_kind: kind });
   if (error || !data?.[0]) throw new Error(`meter: ${error?.message ?? 'no row'}`);
-  const row = data[0] as { allowed: boolean; used_messages: number; used_tasks: number; resets_at: string };
-  const usage = { messages: { used: row.used_messages, limit: FREE.messages }, tasks: { used: row.used_tasks, limit: FREE.tasks }, resetsAt: row.resets_at };
+  const row = data[0] as { allowed: boolean; used_tasks: number; used_voice: number; resets_at: string };
+  const voice = { used: row.used_voice, limit: FREE.voice };
+  const usage = { tasks: { used: row.used_tasks, limit: FREE.tasks }, voice, messages: voice, resetsAt: row.resets_at };
   return {
     allowed: row.allowed,
     usage,
-    left: { 'x-laava-messages-left': String(Math.max(0, FREE.messages - row.used_messages)), 'x-laava-tasks-left': String(Math.max(0, FREE.tasks - row.used_tasks)), 'x-laava-resets-at': row.resets_at },
+    left: { 'x-laava-voice-left': String(Math.max(0, FREE.voice - row.used_voice)), 'x-laava-messages-left': String(Math.max(0, FREE.voice - row.used_voice)), 'x-laava-tasks-left': String(Math.max(0, FREE.tasks - row.used_tasks)), 'x-laava-resets-at': row.resets_at },
   };
 }
 
@@ -351,11 +360,16 @@ Deno.serve(async (req) => {
       const asked = req.headers.get('x-laava-kind');
       const turnHeader = req.headers.get('x-laava-turn') ?? '';
       const turn = /^[A-Za-z0-9-]{8,64}$/.test(turnHeader) ? turnHeader : null;
-      const kind = !agentStep && asked === 'message' ? 'message' : 'follow';
+      // A typed reply is an agent message, a reply said aloud a voice message; both are counted once per turn.
+      const kind = agentStep ? 'follow' : asked === 'message' ? 'message' : asked === 'voice' ? 'voice' : 'follow';
       // A sketch is follow work until its model's answer shows it is drawing (below).
       const sketch = !agentStep && asked === 'sketch';
-      const spent = await meter(user, kind, kind === 'message' ? turn : null);
-      if (!spent.allowed) return refuse(402, kind === 'message' ? 'messages_used_up' : 'plan_used_up', kind === 'message' ? `All ${FREE.messages} free messages of this month are used.` : 'The free plan is used up.', spent.left);
+      const spent = await meter(user, kind, kind === 'follow' ? null : turn);
+      if (!spent.allowed) {
+        if (kind === 'voice') return refuse(402, 'voice_used_up', `All ${FREE.voice} voice messages of this month are used.`, spent.left);
+        if (kind === 'message') return refuse(402, 'tasks_used_up', `All ${FREE.tasks} agent messages of this month are used.`, spent.left);
+        return refuse(402, 'plan_used_up', 'The free plan is used up.', spent.left);
+      }
 
       const res = await upstream(String(body.model ?? 'auto'), '/chat/completions', (providerModel, key) => ({
         method: 'POST',
@@ -371,7 +385,7 @@ Deno.serve(async (req) => {
         const task = await meter(user, 'sketch', turn);
         if (!task.allowed) {
           await stream.cancel().catch(() => {});
-          return refuse(402, 'sketches_used_up', `Sketches use agent tasks, and all ${FREE.tasks} of this month are used.`, task.left);
+          return refuse(402, 'sketches_used_up', `Sketches use agent messages, and all ${FREE.tasks} of this month are used.`, task.left);
         }
         return new Response(stream, { status: res.status, headers: { ...headers, ...task.left } });
       }
@@ -382,7 +396,7 @@ Deno.serve(async (req) => {
       const answer = await res.json();
       if (!answer?.choices?.[0]?.message?.tool_calls?.length) return json(200, answer, headers);
       const task = await meter(user, 'task');
-      if (!task.allowed) return refuse(402, 'tasks_used_up', `All ${FREE.tasks} free agent tasks of this month are used.`, task.left);
+      if (!task.allowed) return refuse(402, 'tasks_used_up', `All ${FREE.tasks} agent messages of this month are used.`, task.left);
       return json(200, answer, { ...headers, ...task.left });
     }
   } catch (err) {

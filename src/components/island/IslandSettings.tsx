@@ -54,7 +54,8 @@ const set = (change: Partial<Settings>) => settingsStore.set(change);
 function Heading({ title, about }: { title: string; about: string }) {
   return (
     <header className="mb-4">
-      <h2 className="text-[20px] font-semibold tracking-tight">{title}</h2>
+      {/* Bold and large, so it reads as the page's heading and not as one more thing to click (owner, 2026-11-16). */}
+      <h2 className="text-[23px] font-bold tracking-tight">{title}</h2>
       <p className="mt-0.5 text-[13px] text-[var(--laava-muted)]">{about}</p>
     </header>
   );

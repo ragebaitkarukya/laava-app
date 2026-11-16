@@ -10,6 +10,7 @@ import React, { useState } from 'react';
 import { Check, AlertCircle, PenLine, Square, X, RotateCcw, PanelTopOpen, Trash2 } from 'lucide-react';
 import type { LessonController } from '../../lib/lesson-controller';
 import { useLesson } from '../notepad/useLesson';
+import { playSound } from '../../lib/sounds';
 import { actionButton } from './jobCardStyles';
 
 // Not while it is only being decided whether to draw (most questions get no sketch): a notice that came and went
@@ -71,7 +72,10 @@ export const LessonJobCard: React.FC<{ lesson: LessonController; onShowCard: () 
         )}
         {(status === 'done' || status === 'cancelled') && (
           // Closed here, a SlipPad is gone for good (closing it on the screen only hides it: it opens again from here).
-          <button type="button" className={actionButton} onClick={() => lesson.clear()}>
+          <button type="button" className={actionButton} onClick={() => {
+              playSound('erase');
+              lesson.clear();
+            }}>
             <Trash2 className="size-3.5" /> Remove
           </button>
         )}

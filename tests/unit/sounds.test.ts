@@ -30,7 +30,31 @@ describe("AskLaava's sounds", () => {
       createGain() {
         return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (node: unknown) => node };
       }
+      sampleRate = 8000;
+      createBuffer(_channels: number, length: number) {
+        const data = new Float32Array(length);
+        return { getChannelData: () => data };
+      }
+      createBufferSource() {
+        return { buffer: null, connect: (node: unknown) => node, start: () => void started++, stop: () => {} };
+      }
+      createBiquadFilter() {
+        return { type: '', Q: { value: 0 }, frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (node: unknown) => node };
+      }
     }
+
+    // Owner, 2026-11-16: an eraser rubbing a sketch away, then a whoosh, on Vanish and on closing a SlipPad or a 3D card.
+    it('erases with four quick rubs and a whoosh, short and soft', async () => {
+      const { ERASE } = await import('../../src/lib/sounds.ts');
+      vi.stubGlobal('AudioContext', FakeContext);
+      started = 0;
+      playSound('erase');
+      expect(started).toBe(ERASE.rubs.length + 1);
+      expect(ERASE.rubs).toHaveLength(4);
+      expect(ERASE.whoosh.at + ERASE.whoosh.ms).toBeLessThanOrEqual(700);
+      for (let i = 1; i < ERASE.rubs.length; i++) expect(ERASE.rubs[i].gain).toBeLessThan(ERASE.rubs[i - 1].gain); // each rub softer
+      expect(ERASE.whoosh.to).toBeLessThan(ERASE.whoosh.from); // the whoosh falls away
+    });
     afterEach(() => {
       vi.unstubAllGlobals();
       settingsStore.set({ sounds: true });

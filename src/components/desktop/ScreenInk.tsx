@@ -159,7 +159,7 @@ function Sheet({ sheet, marks, button, vanishing, away }: { sheet: number; marks
           className="laava-vanish pointer-events-auto absolute"
           style={{ left: button.x, top: button.y, width: button.w, height: button.h }}
           onClick={() => {
-            playSound('tap');
+            playSound('erase');
             screenInk.vanish();
           }}
           title="Erase what AskLaava drew on your screen"

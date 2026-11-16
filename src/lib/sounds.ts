@@ -7,7 +7,32 @@
 
 import { settingsStore } from './settings';
 
-export type Sound = 'tap' | 'start' | 'done' | 'fail' | 'thump' | 'settle' | 'open';
+export type Sound = 'tap' | 'start' | 'done' | 'fail' | 'thump' | 'settle' | 'open' | 'erase';
+
+/** One rub of an eraser on paper: a burst of filtered noise. When it starts and how long it lasts (ms), how loud (0..1), and the paper's pitch (Hz) as the stroke goes. */
+export interface Rub {
+  at: number;
+  ms: number;
+  gain: number;
+  hz: number;
+  to: number;
+}
+
+/**
+ * Erasing a sketch (owner, 2026-11-16: "a pencil rubbing, vanishing sound ... like a whoosh ... when we vanish or close
+ * the card, SlipPad, 3D, everything"): four quick rubs back and forth, each a little softer, the paper's pitch rising on
+ * the push and falling on the pull, then a soft whoosh as the last of the graphite is brushed away. Made from noise,
+ * like the tones above: no sound file.
+ */
+export const ERASE: { rubs: readonly Rub[]; whoosh: { at: number; ms: number; gain: number; from: number; to: number } } = {
+  rubs: [
+    { at: 0, ms: 95, gain: 0.16, hz: 2600, to: 3600 },
+    { at: 105, ms: 90, gain: 0.13, hz: 3400, to: 2400 },
+    { at: 205, ms: 85, gain: 0.1, hz: 2500, to: 3300 },
+    { at: 298, ms: 80, gain: 0.07, hz: 3100, to: 2200 },
+  ],
+  whoosh: { at: 330, ms: 300, gain: 0.07, from: 2800, to: 380 },
+};
 
 /** One tone: its pitch in Hz, when it starts and how long it rings (ms), and how loud (0..1). */
 export interface Tone {
@@ -20,7 +45,7 @@ export interface Tone {
 }
 
 /** What each sound is made of. Soft sine tones; nothing longer than a third of a second in all. */
-export const SOUNDS: Record<Sound, readonly Tone[]> = {
+export const SOUNDS: Record<Exclude<Sound, 'erase'>, readonly Tone[]> = {
   tap: [{ hz: 880, at: 0, ms: 45, gain: 0.03 }],
   start: [
     { hz: 587, at: 0, ms: 80, gain: 0.045 },
@@ -62,6 +87,7 @@ export function playSound(sound: Sound): void {
   try {
     context ??= new AudioContext();
     if (context.state === 'suspended') void context.resume();
+    if (sound === 'erase') return erase(context);
     const now = context.currentTime;
     for (const tone of SOUNDS[sound]) {
       const start = now + tone.at / 1000;
@@ -82,6 +108,53 @@ export function playSound(sound: Sound): void {
   } catch {
     // No sound is never a reason for anything else to fail.
   }
+}
+
+let noise: AudioBuffer | null = null;
+
+/** The eraser: each rub is noise through a band-pass sweeping over the paper's pitch, then a low-passed whoosh. */
+export function erase(ctx: BaseAudioContext): void {
+  if (!noise) {
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    // Pink-ish noise (white noise smoothed a little): softer, more like paper than hiss.
+    let last = 0;
+    for (let i = 0; i < data.length; i++) {
+      last = last * 0.55 + (Math.random() * 2 - 1) * 0.45;
+      data[i] = last;
+    }
+  }
+  const now = ctx.currentTime;
+  const burst = (at: number, ms: number, gain: number, filter: BiquadFilterNode) => {
+    const start = now + at / 1000;
+    const end = start + ms / 1000;
+    const source = ctx.createBufferSource();
+    source.buffer = noise;
+    const volume = ctx.createGain();
+    // A rub swells in and dies away, with no click at either end.
+    volume.gain.setValueAtTime(0, start);
+    volume.gain.linearRampToValueAtTime(gain, start + (end - start) * 0.35);
+    volume.gain.exponentialRampToValueAtTime(0.0001, end);
+    source.connect(filter).connect(volume).connect(ctx.destination);
+    source.start(start, Math.random() * 0.5);
+    source.stop(end + 0.02);
+    return { start, end };
+  };
+  for (const rub of ERASE.rubs) {
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 1.1;
+    const { start, end } = burst(rub.at, rub.ms, rub.gain, band);
+    band.frequency.setValueAtTime(rub.hz, start);
+    band.frequency.exponentialRampToValueAtTime(rub.to, end);
+  }
+  const w = ERASE.whoosh;
+  const low = ctx.createBiquadFilter();
+  low.type = 'lowpass';
+  low.Q.value = 0.7;
+  const { start, end } = burst(w.at, w.ms, w.gain, low);
+  low.frequency.setValueAtTime(w.from, start);
+  low.frequency.exponentialRampToValueAtTime(w.to, end);
 }
 
 /** Taps for everything pressable inside AskLaava's own surfaces. Returns a function that stops it. */

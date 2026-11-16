@@ -339,8 +339,13 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
         voiceRef.current.stop();
       } else if (e.key === 'Escape') {
         const card = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-card-index]');
-        if (card && slipPadRef.current?.contains(card)) setCardOpen(Number(card.dataset.cardIndex), false);
-        else if ((document.activeElement as HTMLElement | null)?.closest('[data-scene3d]')) setSceneOpen(false);
+        if (card && slipPadRef.current?.contains(card)) {
+          playSound('erase');
+          setCardOpen(Number(card.dataset.cardIndex), false);
+        } else if ((document.activeElement as HTMLElement | null)?.closest('[data-scene3d]')) {
+          playSound('erase');
+          setSceneOpen(false);
+        }
         else if (surface !== 'hidden') dispatch({ type: 'escape' });
       }
     };
@@ -397,7 +402,11 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
               cardIndex={i}
               cardCount={cardCount}
               onAsk={askInChat}
-              onClose={() => setCardOpen(i, false)}
+              onClose={() => {
+                // A sketch put away is rubbed out (owner, 2026-11-16: the eraser sound on everything that vanishes).
+                playSound('erase');
+                setCardOpen(i, false);
+              }}
             />
           </div>
         ))}
@@ -413,6 +422,7 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
             dockPosition={cardsAnchor}
             onAsk={askInChat}
             onClose={() => {
+              playSound('erase');
               setSceneOpen(false);
               scene3d.cancel();
             }}

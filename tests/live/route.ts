@@ -37,7 +37,7 @@ export async function signIn() {
   const { data: link } = await admin.auth.admin.generateLink({ type: 'magiclink', email: user.email });
   const { data: session } = await anon.auth.verifyOtp({ type: 'magiclink', token_hash: link.properties!.hashed_token });
   const token = session.session!.access_token;
-  const { data: before } = await admin.from('usage').select('messages, tasks, follow_left').eq('user_id', user.id).maybeSingle();
+  const { data: before } = await admin.from('usage').select('messages, tasks, voice, follow_left, counted_turn, voice_turn').eq('user_id', user.id).maybeSingle();
   // Trials are follow-up requests: give them room, and give back whatever they used.
   await admin.from('usage').update({ follow_left: 999 }).eq('user_id', user.id);
 

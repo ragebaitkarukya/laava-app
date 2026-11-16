@@ -4,13 +4,15 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Island, type Mood } from './Island';
+import { Island, type GlowShape, type Mood } from './Island';
 
 const LABEL: Record<Mood, string> = { listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' };
 
 export default function IslandPreview() {
   const asked = new URLSearchParams(window.location.search).get('mood');
   const mood: Mood = asked === 'thinking' || asked === 'speaking' ? asked : 'listening';
+  const shapeAsked = new URLSearchParams(window.location.search).get('shape');
+  const shape: GlowShape = shapeAsked === 'orbit' || shapeAsked === 'twin' ? shapeAsked : 'wrap';
   // A microphone level that rises and falls, as if someone were talking.
   const [level, setLevel] = useState(0.06);
   useEffect(() => {
@@ -27,6 +29,7 @@ export default function IslandPreview() {
         onClose={() => {}}
         status={{ label: LABEL[mood], tone: 'working', mood, ...(mood === 'listening' ? { voice: level } : {}) }}
         busy
+        glowShape={shape}
         homeRows={0}
         notice={null}
         home={null}

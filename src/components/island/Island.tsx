@@ -100,8 +100,11 @@ export type Mood = 'listening' | 'thinking' | 'speaking';
  * made, done, a failure, a question waiting.
  */
 export type Glow = Mood | 'working' | 'making' | 'done' | 'error' | 'asking';
-function GlowEdge({ glow }: { glow: Glow }) {
-  return <span className="laava-glow" data-glow={glow} aria-hidden />;
+/** Where the glow sits and how it moves (laava-tokens.css): wrap (the default), orbit or twin. */
+export type GlowShape = 'wrap' | 'orbit' | 'twin';
+
+function GlowEdge({ glow, shape }: { glow: Glow; shape: GlowShape }) {
+  return <span className="laava-glow" data-glow={glow} data-shape={shape} aria-hidden />;
 }
 
 function MoodSign({ mood, level }: { mood: Mood; level?: number }) {
@@ -127,6 +130,8 @@ export interface IslandProps {
   status: { label: string; tone: 'idle' | 'working' | 'done' | 'error'; count?: number; glyph?: IconKind; voice?: number; mood?: Mood; glow?: Glow };
   /** The glow on a notice (what it is about: done, a failure, a question). */
   noticeGlow?: Glow | null;
+  /** Where the glow sits and how it moves. */
+  glowShape?: GlowShape;
   /** Something is at work: the bead becomes the pill even when the island was put away. */
   busy: boolean;
   /** Kept open whatever the pointer does (the introduction tour opens it and shows things in it). */
@@ -147,7 +152,7 @@ const DOT: Record<IslandProps['status']['tone'], string> = {
   error: 'bg-[var(--laava-status-error)]',
 };
 
-export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onClose, status, busy, held = false, homeRows, notice, noticeGlow = null, home, chat, settings }) => {
+export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onClose, status, busy, held = false, homeRows, notice, noticeGlow = null, glowShape = 'wrap', home, chat, settings }) => {
   const heldRef = useRef(held);
   heldRef.current = held;
   const { openOnHover } = useSettings();
@@ -300,14 +305,14 @@ export const Island: React.FC<IslandProps> = ({ surface, tab, onTab, onOpen, onC
                 ) : (
                   <ChevronDown className="relative size-4 shrink-0 text-[var(--laava-muted)]" aria-hidden />
                 )}
-                {pillGlow && <GlowEdge glow={pillGlow} />}
+                {pillGlow && <GlowEdge glow={pillGlow} shape={glowShape} />}
               </button>
             )}
 
             {layer(
               'notice',
               <>
-                {notice && noticeGlow && <GlowEdge glow={noticeGlow} />}
+                {notice && noticeGlow && <GlowEdge glow={noticeGlow} shape={glowShape} />}
                 <div className="laava-glow-above size-full">{notice}</div>
               </>
             )}

@@ -1471,11 +1471,13 @@
 /* Home's Update button: a small pill under the greeting, only while a downloaded update waits. */
 .laava-update-chip {
   margin-top: 6px;
-  height: 24px;
-  padding: 0 12px;
+  height: 26px;
+  padding: 0 13px;
   border-radius: 999px;
-  background: #fff;
-  color: #1d1d1d;
+  /* Fresh mint: a new version, never mistaken for Upgrade's pearl. */
+  background: linear-gradient(135deg, #e9fff6 0%, #8fe8c7 100%);
+  color: #0f2a20;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%), 0 3px 12px rgb(60 220 160 / 28%);
   font-size: 11.5px;
   font-weight: 600;
   transition: transform 150ms var(--laava-ease-out), opacity 200ms var(--laava-ease-out);
@@ -2011,6 +2013,78 @@ img.laava-app-avatar {
 .laava-glow[data-glow='done'] { --glow: #46d977; } /* leaf */
 .laava-glow[data-glow='error'] { --glow: #ff4a4a; }
 .laava-glow[data-glow='asking'] { --glow: #ffc928; }
+/*
+ * Where the glow sits and how it moves (owner, 2026-11-16: the light on the far right alone was HeyClicky's; place it
+ * right, a little at the bottom and a little at the left, and give it movement). data-shape picks one of three.
+ */
+@property --laava-gx {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 96%;
+}
+.laava-glow[data-shape] {
+  top: -10px;
+  right: -12px;
+  bottom: -14px;
+  left: -12px;
+  width: auto;
+  filter: blur(9px);
+}
+.laava-glow[data-shape]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Wrap: the light curls round the bottom-right corner and along the bottom, drifting left and back; a soft echo at the
+   bottom-left breathes against it. */
+.laava-glow[data-shape='wrap'] {
+  background:
+    radial-gradient(48% 130% at var(--laava-gx) 108%, var(--glow) 0%, color-mix(in srgb, var(--glow) 50%, transparent) 38%, transparent 72%),
+    radial-gradient(22% 150% at 103% 45%, color-mix(in srgb, var(--glow) 75%, transparent) 0%, transparent 70%);
+  animation: laava-glow-wrap 7s ease-in-out infinite;
+}
+.laava-glow[data-shape='wrap']::before {
+  background: radial-gradient(26% 120% at 3% 112%, color-mix(in srgb, var(--glow) 65%, transparent) 0%, transparent 70%);
+  animation: laava-glow-echo 7s ease-in-out infinite;
+}
+@keyframes laava-glow-wrap {
+  0%, 100% { --laava-gx: 94%; }
+  50% { --laava-gx: 60%; }
+}
+@keyframes laava-glow-echo {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.85; }
+}
+/* Orbit: a pool of light travels the whole bottom edge, right to left and back; the right corner keeps a low glow. */
+.laava-glow[data-shape='orbit'] {
+  background:
+    radial-gradient(32% 120% at var(--laava-gx) 110%, var(--glow) 0%, color-mix(in srgb, var(--glow) 45%, transparent) 40%, transparent 72%),
+    radial-gradient(18% 140% at 103% 50%, color-mix(in srgb, var(--glow) 55%, transparent) 0%, transparent 70%);
+  animation: laava-glow-orbit 9s ease-in-out infinite;
+}
+@keyframes laava-glow-orbit {
+  0%, 100% { --laava-gx: 92%; }
+  50% { --laava-gx: 8%; }
+}
+/* Twin: two lights, bottom-right and bottom-left, breathing in turn. */
+.laava-glow[data-shape='twin'] {
+  background: radial-gradient(38% 140% at 97% 108%, var(--glow) 0%, color-mix(in srgb, var(--glow) 45%, transparent) 40%, transparent 72%);
+  animation: laava-glow-twin 4.8s ease-in-out infinite;
+}
+.laava-glow[data-shape='twin']::before {
+  background: radial-gradient(30% 130% at 3% 108%, var(--glow) 0%, color-mix(in srgb, var(--glow) 40%, transparent) 40%, transparent 72%);
+  animation: laava-glow-twin 4.8s ease-in-out infinite reverse;
+}
+@keyframes laava-glow-twin {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .laava-glow[data-shape],
+  .laava-glow[data-shape]::before { animation: none; }
+}
+
 /* What is on the pill or a notice stays over its glow. */
 [data-layer] > button > :not(.laava-glow),
 .laava-glow-above {
@@ -2152,12 +2226,13 @@ img.laava-app-avatar {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  color: #0b1220;
-  background: linear-gradient(180deg, #cfe6ff 0%, #8fc2ff 100%);
+  /* AskLaava's pearl, the cursor's colours (owner, 2026-11-16: the light blue was HeyClicky's). */
+  color: #2a1f2a;
+  background: linear-gradient(135deg, #ffffff 0%, #fbd0e4 46%, #bcdffa 100%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 70%),
-    0 0 0 1px rgb(120 170 255 / 55%),
-    0 4px 12px rgb(80 140 255 / 25%);
+    inset 0 1px 0 rgb(255 255 255 / 85%),
+    0 0 0 1px rgb(255 255 255 / 35%),
+    0 4px 14px rgb(247 160 205 / 30%);
   transition: transform 150ms var(--laava-ease-out), filter 150ms var(--laava-ease-out);
 }
 .laava-upgrade-pill:hover {

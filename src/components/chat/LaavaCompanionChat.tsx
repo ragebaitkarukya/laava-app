@@ -26,6 +26,7 @@ import { speaker } from '../../lib/voice/app-speaker';
 import { shownWhileArriving, textBlocks, typingMs } from '../../lib/chat-blocks';
 import { asksForResearch, CHROME_NEEDED, researchNeedsChrome } from '../../lib/chrome';
 import { ChromeSetupCard } from './ChromeSetupCard';
+import { installUpdate, useUpdateState } from '../../lib/updates';
 import { asksToTeach, teach } from '../../lib/teach/teach';
 import { askTutor } from '../../lib/teach/ask';
 import type { NotesPad } from '../../lib/lesson-controller';
@@ -39,6 +40,8 @@ export interface ChatMessage {
   offer3d?: boolean;
   /** Research needs the AskLaava extension in Chrome first: the steps are shown under the reply; this is what to research once it is added. */
   chromeSetup?: string;
+  /** A newer AskLaava is ready (this version): the note says so, with the button to update. */
+  updateTo?: string;
 }
 
 /**
@@ -163,6 +166,21 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const streamedTextRef = useRef('');
+  /**
+   * A newer AskLaava is ready (owner, 2026-11-16: people miss the update in Settings): after the next reply the chat
+   * says so, once per version, with the button to update right there.
+   */
+  const update = useUpdateState();
+  const updateNow = useRef(update);
+  updateNow.current = update;
+  const updateToldFor = useRef<string | null>(null);
+  const updateNote = (): ChatMessage[] => {
+    const u = updateNow.current;
+    if (u.status !== 'ready' || updateToldFor.current === u.version) return [];
+    updateToldFor.current = u.version;
+    return [{ id: `assistant-update-${u.version}`, role: 'assistant', content: `Psst: a newer me (AskLaava ${u.version}) is ready. Updating takes a few seconds, and I'll be right back.`, timestamp: Date.now() + 1, updateTo: u.version }];
+  };
+
   /** The newest reply's short messages, shown one by one: how many are showing so far. */
   const [reveal, setReveal] = useState<{ id: string; shown: number } | null>(null);
   useEffect(() => {
@@ -460,7 +478,7 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
           const reply: ChatMessage = { id: `assistant-${Date.now()}`, role: 'assistant', content: shown(fullText), timestamp: Date.now(), ...(offer3d ? { offer3d } : {}) };
           // Its first message was already showing as it arrived; the rest follow one by one.
           if (textBlocks(reply.content).length > 1) setReveal({ id: reply.id, shown: 1 });
-          setMessages((prev) => [...prev, reply]);
+          setMessages((prev) => [...prev, reply, ...updateNote()]);
           // A reply that had to be checked first is said only once it is whole and checked.
           if (aloud && held) speaker.push(reply.content);
           speaker.end();
@@ -658,6 +676,11 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
                   )}
                   {msg.offer3d && showing >= blocks.length && <Offer3D onAnswer={(yes) => answerOffer(msg, yes)} />}
                   {msg.chromeSetup !== undefined && <ChromeSetupCard request={msg.chromeSetup} onResearch={(request) => void sendMessage(request)} />}
+                  {msg.updateTo && (update.status === 'ready' || update.status === 'installing') && 'version' in update && update.version === msg.updateTo && (
+                    <button type="button" className="laava-update-chip laava-enter" disabled={update.status === 'installing'} onClick={() => void installUpdate()}>
+                      {update.status === 'installing' ? 'Updating…' : `Update to ${update.version}`}
+                    </button>
+                  )}
                 </div>
               );
             })()

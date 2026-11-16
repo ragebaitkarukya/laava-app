@@ -9,7 +9,6 @@ import { Bot, Plug, Settings as GearIcon } from 'lucide-react';
 import pkg from '../../../package.json';
 import { callShell, isDesktopShell } from '../../lib/desktop-shell';
 import { settingsStore, useSettings, type Settings } from '../../lib/settings';
-import { checkForUpdate, installUpdate, useUpdateState } from '../../lib/updates';
 import { deleteAccount, logOut, whoIsSignedIn } from '../../lib/connected-apps';
 import { settingsSection, useSettingsSection, type SettingsSection } from '../../lib/settings-section';
 import { IntegrationsPage } from './IntegrationsPage';
@@ -146,7 +145,7 @@ function MicrophonePicker({ chosen }: { chosen: string }) {
         ))}
       </select>
       <p className="mt-1 text-[12px] text-[var(--laava-muted)]">
-        {microphones.length === 0 ? 'No microphone found.' : missing ? 'The one you chose is not connected, so the default is used.' : 'What dictation listens to. Only AskLaava uses this choice; Windows keeps its own.'}
+        {microphones.length === 0 ? 'No microphone found. Hard to hear you like this.' : missing ? "Your pick isn't plugged in, so Windows' default is standing in." : 'The mic AskLaava listens with. Windows keeps its own setting; we leave it alone.'}
       </p>
     </div>
   );
@@ -155,29 +154,28 @@ function MicrophonePicker({ chosen }: { chosen: string }) {
 function General({ s }: { s: Settings }) {
   return (
     <>
-      <Heading title="General" about="How the island behaves." />
+      <Heading title="General" about="How the little island at the top behaves." />
       <Group label="Voice">
         <MicrophonePicker chosen={s.microphoneId} />
       </Group>
       <Group label="The island">
-        <Row title="Open when the pointer rests on it" about="Off, it opens only on a click or Alt + Space.">
+        <Row title="Open when the pointer rests on it" about="Off, it waits for a click or Alt + Space.">
           <Switch on={s.openOnHover} onChange={(openOnHover) => set({ openOnHover })} label="Open when the pointer rests on it" />
         </Row>
       </Group>
       {isDesktopShell && (
         <Group label="On this PC">
-          <Row title="Start with Windows" about="The island is at the top of the screen from the moment you log in.">
+          <Row title="Start with Windows" about="Up and ready the moment you log in.">
             <Switch on={s.startWithWindows} onChange={(startWithWindows) => set({ startWithWindows })} label="Start with Windows" />
           </Row>
-          <Row title="Show in screenshots, recordings and screen sharing" about="Off: AskLaava is left out of them, so only you see it. AskLaava's own look at your screen never includes itself.">
+          <Row title="Show in screenshots, recordings and screen sharing" about="Off, AskLaava stays out of your screenshots, recordings and calls. Only you see it.">
             <Switch on={s.showInCaptures} onChange={(showInCaptures) => set({ showInCaptures })} label="Show in screenshots, recordings and screen sharing" />
           </Row>
         </Group>
       )}
       {isDesktopShell && (
         <Group label="AskLaava">
-          <UpdateRow />
-          <Row title="The introduction" about="AskLaava shows you around again, with its own cursor.">
+          <Row title="The introduction" about="The one-minute tour, one more time.">
             <button
               type="button"
               onClick={() => window.dispatchEvent(new Event('laava:tour'))}
@@ -193,60 +191,34 @@ function General({ s }: { s: Settings }) {
   );
 }
 
-/** Updates: a newer version, once downloaded, is one press away; or ask now whether there is one. */
-function UpdateRow() {
-  const update = useUpdateState();
-  const ready = update.status === 'ready' || update.status === 'installing';
-  const about = {
-    idle: `You have ${pkg.version}. AskLaava also looks by itself every few hours.`,
-    checking: 'Looking for a newer version…',
-    none: `${pkg.version} is the newest version.`,
-    failed: "Couldn't reach the update server. Try again in a moment.",
-    ready: `${'version' in update ? update.version : ''} is ready. AskLaava closes for a few seconds and comes back.`,
-    installing: 'Updating. AskLaava closes for a few seconds and comes back.',
-  }[update.status];
-  return (
-    <Row title={ready ? 'An update is ready' : 'Updates'} about={about}>
-      <button
-        type="button"
-        disabled={update.status === 'checking' || update.status === 'installing'}
-        onClick={() => void (ready ? installUpdate() : checkForUpdate())}
-        className={`h-8 shrink-0 rounded-full px-3.5 text-[12px] font-medium transition-transform duration-150 active:scale-[0.97] disabled:opacity-50 ${ready ? 'bg-[var(--laava-accent)] text-[var(--laava-accent-ink)]' : 'border border-[var(--laava-border-strong)]'}`}
-      >
-        {ready && 'version' in update ? `Update to ${update.version}` : 'Check for updates'}
-      </button>
-    </Row>
-  );
-}
-
 /** What agents may and may not touch. These are the limits the app itself enforces (src-tauri/src/computer.rs), not preferences. */
 const REACH: { what: string; rule: string; allowed: boolean }[] = [
   { what: 'Your folders', rule: 'Desktop, Documents, Downloads, Pictures, Music, Videos and the rest of your user folder.', allowed: true },
   { what: 'Your apps', rule: 'Anything in the Start menu, opened by name.', allowed: true },
   { what: 'Websites', rule: 'Opened in your browser.', allowed: true },
-  { what: 'Deleting', rule: 'Goes to the Recycle Bin, so you can get it back.', allowed: true },
-  { what: 'Saved logins, keys, app data', rule: 'Never opened or changed.', allowed: false },
-  { what: 'Programs and scripts found in folders', rule: 'Never run.', allowed: false },
-  { what: 'Commands', rule: 'Agents cannot run a command line.', allowed: false },
+  { what: 'Deleting', rule: 'Goes to the Recycle Bin, so nothing is really gone.', allowed: true },
+  { what: 'Saved logins, keys, app data', rule: 'Hands off. Always.', allowed: false },
+  { what: 'Programs and scripts found in folders', rule: 'Never run. Not even the harmless-looking ones.', allowed: false },
+  { what: 'Commands', rule: 'No command line. Not even a little one.', allowed: false },
 ];
 
 function Agents({ s }: { s: Settings }) {
   return (
     <>
-      <Heading title="Agents" about="The work AskLaava does for you in the background." />
+      <Heading title="Agents" about="The jobs AskLaava gets done while you get on with yours." />
       <Group label="Doing things">
-        <Row title="Let AskLaava do things on this PC" about="Off, it only talks: “open Spotify” gets a reply, nothing opens.">
+        <Row title="Let AskLaava do things on this PC" about="Off, it's all talk: ask it to open Spotify and it only tells you how.">
           <Switch on={s.agentsEnabled} onChange={(agentsEnabled) => set({ agentsEnabled })} label="Let AskLaava do things on this PC" />
         </Row>
       </Group>
       <Group label="Telling you">
-        <Row title="Show me when a job is done" about="The island opens a little with the result, then goes back.">
+        <Row title="Show me when a job is done" about="The island peeks out with the result, then tucks itself away.">
           <Switch on={s.notifyWhenDone} onChange={(notifyWhenDone) => set({ notifyWhenDone })} label="Show me when a job is done" />
         </Row>
-        <Row title="Get out of the way" about="When a job opens an app or a page, the island closes so you can see it.">
+        <Row title="Get out of the way" about="When a job opens something, the island ducks out of the way.">
           <Switch on={s.stepAside} onChange={(stepAside) => set({ stepAside })} label="Get out of the way" />
         </Row>
-        <Row title="Sounds" about="A soft tap when you press something, and a few notes when a job starts and when it ends.">
+        <Row title="Sounds" about="Little taps and chimes. Nothing that will startle the cat.">
           <Switch on={s.sounds} onChange={(sounds) => set({ sounds })} label="Sounds" />
         </Row>
       </Group>
@@ -257,7 +229,7 @@ function Agents({ s }: { s: Settings }) {
           </Row>
         ))}
       </Group>
-      <p className="px-1 text-[12px] leading-[1.5] text-[var(--laava-muted)]">These limits are part of AskLaava. Nothing you or a web page tells an agent can change them.</p>
+      <p className="px-1 text-[12px] leading-[1.5] text-[var(--laava-muted)]">These rules are built in. No prompt, web page or sweet talk changes them.</p>
     </>
   );
 }
@@ -297,12 +269,12 @@ function Account() {
   const voice = usage?.voice ?? { used: 0, limit: FREE_PLAN.voice };
   return (
     <>
-      <Heading title="Account" about="Your plan, usage, and account." />
+      <Heading title="Account" about="Your plan, what you've used, and the exits." />
       <Group label="Plan">
         <div className="px-4 py-4">
-          <p className="text-[14px] font-semibold">You&rsquo;re on the Free plan.</p>
+          <p className="text-[14px] font-semibold">You&rsquo;re on Free.</p>
           <p className="mt-1 text-[12.5px] leading-[1.45] text-[var(--laava-muted)]">
-            Every month: {tasks.limit} agent messages (anything AskLaava writes, draws, builds or does for you) and {voice.limit} voice messages (when it answers out loud).{usage ? ` Your usage resets in ${untilReset(usage.resetsAt)}.` : ''}
+            Each month you get {tasks.limit} agent messages (anything AskLaava writes, draws, builds or does for you) and {voice.limit} voice messages (when it talks back).{usage ? ` Fresh ones in ${untilReset(usage.resetsAt)}.` : ''}
           </p>
           <div className="mt-4 flex gap-6">
             <PlanMeter label="Agent messages" used={tasks.used} limit={tasks.limit} />
@@ -316,11 +288,11 @@ function Account() {
       <Group label="Account">
         <ActionRow title="Log out" about={who?.email || undefined} onClick={() => void logOut()} />
         {step === 'idle' ? (
-          <ActionRow title="Delete account" about="Permanently erase your account and all its data." danger onClick={() => setStep('confirm')} />
+          <ActionRow title="Delete account" about="Gone for good. No undo, no take-backs." danger onClick={() => setStep('confirm')} />
         ) : (
           <div className="flex flex-col gap-3 px-3.5 py-3">
             <p className="text-[12.5px] leading-[1.5] text-[var(--laava-muted)]">
-              This deletes your AskLaava account for good: your connected apps (and the access AskLaava had to them), your sign-in, and every chat and setting on this PC. It cannot be undone. What this month&rsquo;s free plan has used is kept, under a one-way fingerprint of your email, so signing up again continues from it.
+              This wipes your AskLaava account for good: your connected apps (and the access AskLaava had to them), your sign-in, and every chat and setting on this PC. There&rsquo;s no undo. One thing stays: what you&rsquo;ve used this month, kept as a one-way fingerprint of your email, so signing up again doesn&rsquo;t mean a fresh plan.
             </p>
             {trouble && (
               <p role="alert" className="text-[12.5px] text-[var(--laava-status-error)]">
@@ -341,15 +313,15 @@ function Account() {
                 }}
                 className="h-8 rounded-full bg-[var(--laava-status-error)] px-3.5 text-[12px] font-semibold text-white transition-transform duration-150 active:scale-[0.97] disabled:opacity-60"
               >
-                {step === 'deleting' ? 'Deleting…' : 'Yes, delete everything'}
+                {step === 'deleting' ? 'Deleting…' : 'Yes, delete it all'}
               </button>
               <button type="button" disabled={step === 'deleting'} onClick={() => setStep('idle')} className="h-8 rounded-full px-3.5 text-[12px] font-medium text-[var(--laava-muted)] hover:text-[var(--laava-text)]">
-                Keep my account
+                Actually, keep it
               </button>
             </div>
           </div>
         )}
-        {isDesktopShell && <ActionRow title="Quit AskLaava" about="Closes AskLaava. Any job still running stops." danger onClick={() => void callShell('quit_app')} />}
+        {isDesktopShell && <ActionRow title="Quit AskLaava" about="Closes AskLaava. Jobs in the middle of something stop too." danger onClick={() => void callShell('quit_app')} />}
       </Group>
     </>
   );
@@ -359,7 +331,7 @@ function Shortcuts() {
   return (
     <>
       <Group label="Shortcuts">
-        <Row title="Open AskLaava" about="Opens the island ready to type. Press again to put it away.">
+        <Row title="Talk to AskLaava" about="Hold, say it, let go. It answers out loud.">
           <Keys keys={['Alt', 'Space']} />
         </Row>
         <Row title="Close">
@@ -372,7 +344,7 @@ function Shortcuts() {
           <Keys keys={['Shift', 'Enter']} />
         </Row>
       </Group>
-      <p className="-mt-3 mb-5 px-1 text-[12px] leading-[1.5] text-[var(--laava-muted)]">You cannot change these yet. To talk instead of type, use the round button next to the message field.</p>
+      <p className="-mt-3 mb-5 px-1 text-[12px] leading-[1.5] text-[var(--laava-muted)]">You can&rsquo;t change these yet. Soon.</p>
     </>
   );
 }

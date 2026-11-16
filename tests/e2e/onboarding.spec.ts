@@ -7,8 +7,8 @@ import { test, expect } from '@playwright/test';
  */
 
 /** A Supabase session in the page's storage, as supabase-js keeps it, for a user called `name`. */
-async function signedInAs(page: import('@playwright/test').Page, name: string) {
-  await page.addInitScript((fullName) => {
+async function signedInAs(page: import('@playwright/test').Page, name: string, lastSignIn = '2026-01-01T00:00:01Z') {
+  await page.addInitScript(([fullName, lastSignIn]) => {
     const payload = btoa(JSON.stringify({ sub: 'u1', exp: Math.floor(Date.now() / 1000) + 3600, role: 'authenticated' })).replace(/=+$/, '');
     const session = {
       access_token: `x.${payload}.y`,
@@ -16,10 +16,10 @@ async function signedInAs(page: import('@playwright/test').Page, name: string) {
       token_type: 'bearer',
       expires_in: 3600,
       expires_at: Math.floor(Date.now() / 1000) + 3600,
-      user: { id: 'u1', aud: 'authenticated', email: 'riya@example.com', user_metadata: { full_name: fullName }, app_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+      user: { id: 'u1', aud: 'authenticated', email: 'riya@example.com', user_metadata: { full_name: fullName }, app_metadata: {}, created_at: '2026-01-01T00:00:00Z', last_sign_in_at: lastSignIn },
     };
     localStorage.setItem('sb-gdawgslubzadzlnaywhw-auth-token', JSON.stringify(session));
-  }, name);
+  }, [name, lastSignIn]);
   await page.route('**/auth/v1/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   // The apps on offer in Integrations, as AskLaava's server lists them for a signed-in user.
   await page.route('**/functions/v1/apps', (route) =>
@@ -40,10 +40,10 @@ test('a new computer is welcomed, and offered only Google to sign in with, with 
   await expect(card.getByRole('textbox')).toHaveCount(0); // no email, no password
   await card.getByRole('button', { name: 'Privacy Policy' }).click();
   await expect(card).toContainText('AskLaava only looks at your screen when you ask it something');
-  await expect(card).toContainText('manasj9202@gmail.com');
+  await expect(card).toContainText('hello@asklaava.com');
   await card.getByRole('button', { name: 'Back' }).click();
   await card.getByRole('button', { name: 'Terms' }).click();
-  await expect(card).toContainText('20 messages and 10 agent tasks');
+  await expect(card).toContainText('14 Asks and 7 Talk-backs a month');
   // The island is not there yet: AskLaava has no home until the introduction is over.
   await expect(page.locator('.laava-island')).toHaveCount(0);
 });
@@ -85,7 +85,7 @@ test('signed in, it says hello by first name, goes up to the top, and AskLaava s
   await expect(island).toHaveAttribute('data-view', 'home');
   // Line 6, "Hold Alt and Space": the island listens (no microphone).
   await page.clock.runFor(8_400);
-  await expect(island.getByText('Listening…')).toBeVisible();
+  await expect(island.getByText('Listening', { exact: true })).toBeVisible();
 
   // To the end: the tour is gone and the island is AskLaava's own again; greeted by the name Google gave.
   // Line 12, "Connect Gmail...": Integrations, and a loop drawn by hand round Gmail, gone again at line 13.
@@ -114,4 +114,15 @@ test('signed in, it says hello by first name, goes up to the top, and AskLaava s
   await expect(page.locator('.laava-island')).toHaveCount(1);
   await expect(page.getByRole('dialog', { name: 'Welcome to AskLaava' })).toHaveCount(0);
   await expect(page.locator('.laava-tour')).toHaveCount(0); // not again by itself
+});
+
+test('signing in again after the first time: welcomed back and taken straight to AskLaava, with no introduction', async ({ page }) => {
+  await signedInAs(page, 'Riya Sharma', '2026-03-05T10:00:00Z');
+  await page.goto('/');
+  const card = page.getByRole('dialog', { name: 'Welcome to AskLaava' });
+  await expect(card.getByRole('heading', { name: 'Welcome back, Riya.' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Give me a home' })).toHaveCount(0);
+  await expect(page.locator('.laava-island')).toHaveCount(1);
+  await expect(page.locator('.laava-onboard')).toHaveCount(0);
+  await expect(page.locator('.laava-tour-line')).toHaveCount(0);
 });

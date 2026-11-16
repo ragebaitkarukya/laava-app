@@ -73,4 +73,17 @@ export async function signInWithGoogle(): Promise<string> {
   return (await signedInName()) ?? '';
 }
 
+/** A new account's first sign-in comes this soon after the account is made (both times are the server's). */
+const FIRST_SIGN_IN_WITHIN_MS = 60_000;
+
+/**
+ * Whether the signed-in account has just been made: this is its first sign-in ever. The introduction plays
+ * then and never again (owner, 2026-11-17), so signing out and in does not bring it back.
+ */
+export async function isFirstSignIn(): Promise<boolean> {
+  const user = (await supabase.auth.getSession()).data.session?.user;
+  if (!user?.last_sign_in_at) return false;
+  return Date.parse(user.last_sign_in_at) - Date.parse(user.created_at) < FIRST_SIGN_IN_WITHIN_MS;
+}
+
 export const signOut = () => supabase.auth.signOut();

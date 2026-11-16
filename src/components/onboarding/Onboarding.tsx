@@ -1,7 +1,7 @@
 /**
- * The first minutes with AskLaava, once per computer: a card in the middle of
- * the screen to sign in with Google, a hello by name, then the card itself
- * rises to where AskLaava lives. Asked to meet AskLaava, the same surface draws
+ * Signing in: a card in the middle of the screen to sign in with Google. Someone who has signed in before is
+ * welcomed back and taken straight to AskLaava. On an account's first sign-in ever: a hello by name, then the
+ * card itself rises to where AskLaava lives. Asked to meet AskLaava, the same surface draws
  * in to the island's small bar, the island takes its place (one black shape
  * from the first card to the app), and the introduction tour begins there, on
  * the real island (components/tour).
@@ -12,7 +12,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { SafeMarkdown } from '../chat/SafeMarkdown';
-import { firstName, signedInName, signInWithGoogle } from '../../lib/supabase';
+import { firstName, isFirstSignIn, signedInName, signInWithGoogle } from '../../lib/supabase';
 import { settingsStore } from '../../lib/settings';
 import { playSound, tapOnPress } from '../../lib/sounds';
 import privacy from '../../../docs/privacy-policy.md?raw';
@@ -25,6 +25,9 @@ export interface OnboardingProps {
   /** Signs in and gives the user's name. The real one by default; tests pass their own. */
   signIn?: () => Promise<string>;
 }
+
+/** How long "Welcome back" stays before someone who has met AskLaava before is taken straight to it. */
+const WELCOME_BACK_MS = 1400;
 
 const button = 'laava-raised laava-press rounded-full bg-white px-5 py-2.5 text-[14px] font-semibold text-[#111] disabled:opacity-60';
 const quiet = 'text-[12px] text-[var(--laava-muted)] underline decoration-[var(--laava-border-strong)] underline-offset-2 transition-colors duration-150 hover:text-white';
@@ -44,6 +47,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onDone, signIn = signInW
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [reading, setReading] = useState<'terms' | 'privacy' | null>(null);
+  /** Someone signing in again: no introduction, they have heard it. */
+  const [back, setBack] = useState(false);
   useEffect(() => tapOnPress(), []);
 
   /** Each step lands with a low thump; the last one, the island coming to rest, with a brighter one. */
@@ -52,17 +57,18 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onDone, signIn = signInW
     setStep(next);
   };
 
-  const greet = (full: string) => {
+  const greet = async (full: string) => {
     const first = firstName(full);
     setName(first);
     if (first) settingsStore.set({ userName: first });
+    setBack(!(await isFirstSignIn().catch(() => false)));
     go('hello');
   };
 
   // Back from Google in a browser, or already signed in on this computer: straight to the hello.
   useEffect(() => {
     let alive = true;
-    void signedInName().then((full) => alive && full !== null && greet(full));
+    void signedInName().then((full) => alive && full !== null && void greet(full));
     return () => {
       alive = false;
     };
@@ -72,15 +78,21 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onDone, signIn = signInW
   // The surface becomes the island's small bar, and only then is the island itself put in its place.
   useEffect(() => {
     if (step !== 'leaving') return;
-    const timer = window.setTimeout(() => onDone(true), LEAVE_MS);
+    const timer = window.setTimeout(() => onDone(!back), LEAVE_MS);
     return () => window.clearTimeout(timer);
-  }, [step, onDone]);
+  }, [step, onDone, back]);
+  useEffect(() => {
+    if (step !== 'hello' || !back) return;
+    const timer = window.setTimeout(() => go('leaving'), WELCOME_BACK_MS);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the welcome back shows
+  }, [step, back]);
 
   const start = async () => {
     setBusy(true);
     setTrouble(null);
     try {
-      greet(await signIn());
+      await greet(await signIn());
     } catch (err) {
       setTrouble(err instanceof Error ? err.message : "Couldn't sign in. Try again.");
     } finally {
@@ -131,14 +143,16 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onDone, signIn = signInW
           </>
         ) : step === 'hello' ? (
           <>
-            <h1 className="text-[22px] font-bold tracking-[-0.02em]">{name ? `Hi, ${name}.` : 'Hi.'}</h1>
-            <p className="mt-1.5 text-[14px] text-[var(--laava-muted)]">I'm AskLaava.</p>
+            <h1 className="text-[22px] font-bold tracking-[-0.02em]">{back ? `Welcome back${name ? `, ${name}` : ''}.` : name ? `Hi, ${name}.` : 'Hi.'}</h1>
+            <p className="mt-1.5 text-[14px] text-[var(--laava-muted)]">{back ? 'Right where you left me.' : "I'm AskLaava."}</p>
             <div className="grid flex-1 place-items-center">
               <Mark />
             </div>
-            <button type="button" className={button} onClick={() => go('home')}>
-              Give me a home
-            </button>
+            {!back && (
+              <button type="button" className={button} onClick={() => go('home')}>
+                Give me a home
+              </button>
+            )}
           </>
         ) : step === 'home' ? (
           <>

@@ -52,8 +52,6 @@ interface DesktopCompanionProps {
   tour?: boolean;
 }
 
-/** Asks for the introduction tour again (Settings > General). */
-export const TOUR_REQUEST = 'laava:tour';
 
 /** The 3D card brings three.js with it: loaded the first time something is built in 3D, not before. */
 const Scene3DCard = lazy(() => import('../scene3d/Scene3DCard').then((m) => ({ default: m.Scene3DCard })));
@@ -61,16 +59,11 @@ const Scene3DCard = lazy(() => import('../scene3d/Scene3DCard').then((m) => ({ d
 export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionName = 'AskLaava', tour = false }) => {
   const [surface, dispatch] = useReducer(surfaceReducer, 'hidden');
   const [tab, setTab] = useState<IslandTab>('home');
-  // The introduction tour: on after onboarding, or when asked for again from Settings.
+  // The introduction tour: once, straight after an account's first sign-in (see isFirstSignIn).
   const [touring, setTouring] = useState(tour);
   const [tourListening, setTourListening] = useState(false);
   const [tourAsk, setTourAsk] = useState(false);
   const [tourLevel, setTourLevel] = useState(0.06);
-  useEffect(() => {
-    const again = () => setTouring(true);
-    window.addEventListener(TOUR_REQUEST, again);
-    return () => window.removeEventListener(TOUR_REQUEST, again);
-  }, []);
   // The tour's "Listening…": the bars move as if someone were talking (no microphone is used).
   useEffect(() => {
     if (!tourListening) return;

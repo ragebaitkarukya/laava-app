@@ -4,7 +4,7 @@
   "version": "1.1.0",
   "description": "Lets AskLaava on this PC search and read web pages in your Chrome for its research.",
   "minimum_chrome_version": "116",
-  "permissions": ["scripting", "storage", "alarms"],
+  "permissions": ["scripting", "storage", "alarms", "offscreen"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": { "service_worker": "background.js" },
   "action": {

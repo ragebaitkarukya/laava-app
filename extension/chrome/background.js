@@ -4,7 +4,8 @@
  * It connects to AskLaava on this PC (a WebSocket on 127.0.0.1, see src-tauri/src/chrome.rs) and does two
  * things when AskLaava asks, for its research:
  *   search {query}  Google's results page (Bing's when Google asks for a check or finds nothing), read for
- *                   its results: title, address, snippet.
+ *                   its results: title, address, snippet. Fetched quietly in the background and read in a page
+ *                   Chrome never shows (offscreen.html); a tab only when that gives nothing.
  *   read {url}      a web page's HTML: fetched quietly in the background (with the user's own Chrome session) when
  *                   that gives the page; only a page that builds itself with scripts is opened in a tab.
  * Research stays out of the user's way (owner, 2026-11-17: "the user can use their PC normally"): the tabs it needs
@@ -94,6 +95,8 @@ async function workWindowId() {
   }
   const win = await chrome.windows.create({ url: 'about:blank', focused: false, state: 'minimized' });
   workWindow = win.id;
+  // Chrome does not always honour "minimized" on a new window (owner's PC, 2026-11-17): it is asked again.
+  await chrome.windows.update(win.id, { state: 'minimized' }).catch(() => {});
   return workWindow;
 }
 
@@ -204,9 +207,34 @@ async function inPage(tabId, func, args, ms) {
 // What AskLaava asks for
 // ---------------------------------------------------------------------------
 
+/** Reads a fetched results page in the page Chrome never shows. */
+async function parseResults(kind, html) {
+  const open = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
+  if (!open.length) await chrome.offscreen.createDocument({ url: 'offscreen.html', reasons: ['DOM_PARSER'], justification: 'Read search results fetched in the background, so research opens no tabs.' }).catch(() => {});
+  const answer = await chrome.runtime.sendMessage({ target: 'offscreen', kind, html, max: RESULTS });
+  return answer && answer.ok ? answer : null;
+}
+
+/** A results page fetched in the background, with the user's own session, and read; null when it gives nothing. */
+async function quietResults(kind, address) {
+  try {
+    const res = await fetch(address, { credentials: 'include', redirect: 'follow', signal: AbortSignal.timeout(SEARCH_LOAD_MS) });
+    if (!res.ok || /\/sorry\/|consent\.google\./.test(res.url || '')) return null;
+    const found = await parseResults(kind, await res.text());
+    return found && !found.blocked && found.results.length ? found : null;
+  } catch {
+    return null;
+  }
+}
+
 async function search(query) {
   if (!query.trim()) throw new Error('Nothing to search for.');
   const q = encodeURIComponent(query.trim());
+  // Quietly first: no tab, nothing on the user's screen.
+  const quietGoogle = await quietResults('google', `https://www.google.com/search?q=${q}&hl=en`);
+  if (quietGoogle) return { engine: 'google', results: quietGoogle.results };
+  const quietBing = await quietResults('bing', `https://www.bing.com/search?q=${q}&setlang=en`);
+  if (quietBing) return { engine: 'bing', results: quietBing.results };
   let why;
   try {
     const google = await inTab(`https://www.google.com/search?q=${q}&hl=en`, SEARCH_LOAD_MS, (tabId) => inPage(tabId, asklaavaGoogleResults, [RESULTS], SCRIPT_MS));

@@ -191,6 +191,9 @@ export const DesktopCompanion: React.FC<DesktopCompanionProps> = ({ companionNam
   // Small sounds: a tap on anything pressed, notes when a job starts and when it ends (Settings can turn them off).
   useEffect(() => tapOnPress(), []);
   useEffect(() => agents.on('started', () => playSound('start')), [agents]);
+  // A job has started: the island folds away at once, so whatever the job does on the screen can be seen (owner,
+  // 2026-11-17: it stayed open over the work until the pointer went over it and away). Its progress is in the pill.
+  useEffect(() => agents.on('started', () => settingsStore.get().stepAside && !touringNow.current && dispatch({ type: 'collapse' })), [agents]);
   // A newer version is fetched in the background and put in place only when nothing is in the way.
   const [updating, setUpdating] = useState<string | null>(null);
   useEffect(

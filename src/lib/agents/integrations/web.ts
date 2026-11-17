@@ -207,12 +207,12 @@ export function wakeEngines(): void {
 const ASK_DEADLINE_MS = 40_000;
 
 /** One model call for research, on the routes for it, each tried in turn until one answers. */
-const askModel: ResearchDeps['ask'] = async (messages, { maxTokens, signal }) => {
+const askModel: ResearchDeps['ask'] = async (messages, { maxTokens, signal, run }) => {
   let lastError: unknown = null;
   for (const route of RESEARCH_ROUTES) {
     const deadline = AbortSignal.timeout(ASK_DEADLINE_MS);
     try {
-      const text = await brainService.streamCompletion({ model: route.model, messages, temperature: 0.2, maxTokens: Math.min(maxTokens, route.maxTokens), reasoningEffort: route.reasoningEffort, signal: signal ? AbortSignal.any([signal, deadline]) : deadline, onDelta: () => {} });
+      const text = await brainService.streamCompletion({ model: route.model, messages, research: run, temperature: 0.2, maxTokens: Math.min(maxTokens, route.maxTokens), reasoningEffort: route.reasoningEffort, signal: signal ? AbortSignal.any([signal, deadline]) : deadline, onDelta: () => {} });
       if (text.trim()) return text;
     } catch (err) {
       if (signal?.aborted) throw err;
@@ -237,10 +237,12 @@ export function webTools(fetchPage: FetchPage = shellFetchPage, ask: ResearchDep
       const question = requireString(args, 'question');
       // Research runs in the user's own Chrome: without the extension, the user is shown how to add it instead.
       if (await needsChrome()) return { summary: 'Needs AskLaava in Chrome first', data: { needs: 'chrome' }, final: CHROME_NEEDED, needs: 'chrome' as const };
+      // Every model call of this run carries its id: the route counts the run once, as the week's deep research.
+      const run = crypto.randomUUID();
       const found = await research(question, {
         search: (q, signal) => searchWeb(q, fetchPage, signal, browser),
         fetchPage: readWebPage,
-        ask,
+        ask: (messages, options) => ask(messages, { ...options, run }),
         signal: ctx.signal,
         progress: (label, kind) => ctx.progress?.(label, kind),
       });

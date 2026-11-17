@@ -7,7 +7,14 @@ import { brainService, FREE_PLAN, isVoiceUsedUp, planTrouble } from '../../src/l
 
 describe('the free plan', () => {
   it('is 14 agent messages and 7 voice messages a month', () => {
-    expect(FREE_PLAN).toEqual({ tasks: 14, voice: 7 });
+    expect(FREE_PLAN).toEqual({ tasks: 14, voice: 7, research: 1 });
+  });
+
+  it("says what really stopped a job: a long job or the week's research, not used-up Asks", () => {
+    const long = planTrouble(402, '{"error":{"code":"job_too_long"}}');
+    expect(long).toContain('carry on');
+    expect(long).not.toContain('Asks for this month');
+    expect(planTrouble(402, '{"error":{"code":"research_used_up"}}', new Date(Date.now() + 3 * 86_400_000 + 60_000).toISOString())).toBe("You've used this week's deep research. The next one is ready in 3 days.");
   });
 
   it('says plainly what is used up, and when it comes back', () => {

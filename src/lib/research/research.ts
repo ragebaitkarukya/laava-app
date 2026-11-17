@@ -77,7 +77,7 @@ export interface ResearchDeps {
   search: (query: string, signal?: AbortSignal) => Promise<SearchResult[]>;
   fetchPage: (url: string, signal?: AbortSignal) => Promise<string>;
   /** One model call: the messages in, the text out. `json` asks for one JSON object back. */
-  ask: (messages: { role: 'system' | 'user'; content: string }[], options: { json?: boolean; maxTokens: number; signal?: AbortSignal }) => Promise<string>;
+  ask: (messages: { role: 'system' | 'user'; content: string }[], options: { json?: boolean; maxTokens: number; signal?: AbortSignal; run?: string }) => Promise<string>;
   /** Each stage as it starts, for the job's trail ("Searching …", "Reading nasa.gov"). */
   progress?: (label: string, kind: 'search' | 'read' | 'look' | 'write') => void;
   signal?: AbortSignal;

@@ -37,7 +37,9 @@ import { peekSketch } from './sketch.ts';
  * The free plan (owner, 2026-11-16): 14 agent messages (typed replies, sketches, 3D models, background jobs) and 7 voice
  * messages (replies said aloud, teach-mode lessons) a month. One thing said counts once (see migration 20261116020000).
  */
-const FREE = { tasks: 14, voice: 7 };
+const FREE = { tasks: 14, voice: 7, research: 1 };
+/** One deep research in any seven days (owner, 2026-11-17). */
+const RESEARCH_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface Provider {
   base: string;
@@ -93,17 +95,22 @@ interface Meter {
    * What /usage answers with: agent messages (tasks) and voice messages, out of how many, and when the month starts
    * again. `messages` repeats the voice messages for copies of the app from before 0.4.1, which read it.
    */
-  usage: { tasks: { used: number; limit: number }; voice: { used: number; limit: number }; messages: { used: number; limit: number }; resetsAt: string };
+  usage: { tasks: { used: number; limit: number }; voice: { used: number; limit: number }; messages: { used: number; limit: number }; research: { used: number; limit: number; backAt: string | null }; resetsAt: string };
+  /** When the next deep research may start (null: now). */
+  researchBack: string | null;
 }
-async function meter(user: string, kind: 'message' | 'task' | 'sketch' | 'voice' | 'follow' | 'peek', turn: string | null = null): Promise<Meter> {
+async function meter(user: string, kind: 'message' | 'task' | 'sketch' | 'voice' | 'research' | 'follow' | 'peek', turn: string | null = null): Promise<Meter> {
   const { data, error } = await admin.rpc('meter', turn ? { p_user: user, p_kind: kind, p_turn: turn } : { p_user: user, p_kind: kind });
   if (error || !data?.[0]) throw new Error(`meter: ${error?.message ?? 'no row'}`);
-  const row = data[0] as { allowed: boolean; used_tasks: number; used_voice: number; resets_at: string };
+  const row = data[0] as { allowed: boolean; used_tasks: number; used_voice: number; resets_at: string; research_at: string | null };
+  const back = row.research_at ? new Date(new Date(row.research_at).getTime() + RESEARCH_WEEK_MS) : null;
+  const researchBack = back && back.getTime() > Date.now() ? back.toISOString() : null;
   const voice = { used: row.used_voice, limit: FREE.voice };
-  const usage = { tasks: { used: row.used_tasks, limit: FREE.tasks }, voice, messages: voice, resetsAt: row.resets_at };
+  const usage = { tasks: { used: row.used_tasks, limit: FREE.tasks }, voice, messages: voice, research: { used: researchBack ? 1 : 0, limit: FREE.research, backAt: researchBack }, resetsAt: row.resets_at };
   return {
     allowed: row.allowed,
     usage,
+    researchBack,
     left: { 'x-laava-voice-left': String(Math.max(0, FREE.voice - row.used_voice)), 'x-laava-messages-left': String(Math.max(0, FREE.voice - row.used_voice)), 'x-laava-tasks-left': String(Math.max(0, FREE.tasks - row.used_tasks)), 'x-laava-resets-at': row.resets_at },
   };
 }
@@ -360,15 +367,18 @@ Deno.serve(async (req) => {
       const asked = req.headers.get('x-laava-kind');
       const turnHeader = req.headers.get('x-laava-turn') ?? '';
       const turn = /^[A-Za-z0-9-]{8,64}$/.test(turnHeader) ? turnHeader : null;
-      // A typed reply is an agent message, a reply said aloud a voice message; both are counted once per turn.
-      const kind = agentStep ? 'follow' : asked === 'message' ? 'message' : asked === 'voice' ? 'voice' : 'follow';
+      // A typed reply is an agent message, a reply said aloud a voice message; both are counted once per turn. A deep
+      // research run's calls share its id: the first is the week's research, the rest of the run is free.
+      const kind = agentStep ? 'follow' : asked === 'message' ? 'message' : asked === 'voice' ? 'voice' : asked === 'research' && turn ? 'research' : 'follow';
       // A sketch is follow work until its model's answer shows it is drawing (below).
       const sketch = !agentStep && asked === 'sketch';
       const spent = await meter(user, kind, kind === 'follow' ? null : turn);
       if (!spent.allowed) {
         if (kind === 'voice') return refuse(402, 'voice_used_up', `All ${FREE.voice} voice messages of this month are used.`, spent.left);
         if (kind === 'message') return refuse(402, 'tasks_used_up', `All ${FREE.tasks} agent messages of this month are used.`, spent.left);
-        return refuse(402, 'plan_used_up', 'The free plan is used up.', spent.left);
+        if (kind === 'research') return refuse(402, 'research_used_up', "This week's deep research is used.", { ...spent.left, 'x-laava-resets-at': spent.researchBack ?? spent.left['x-laava-resets-at'] });
+        // Follow-up work for one Ask has run out: the job is long, the month's Asks are not used up (owner, 2026-11-17).
+        return refuse(402, 'job_too_long', 'This job has used all the work one Ask covers.', spent.left);
       }
 
       const res = await upstream(String(body.model ?? 'auto'), '/chat/completions', (providerModel, key) => ({

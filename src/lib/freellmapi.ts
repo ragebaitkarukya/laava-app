@@ -49,6 +49,8 @@ export function planTrouble(status: number, body: string, resetsAt?: string | nu
   const back = comesBack(resetsAt);
   // The plan's names (owner, 2026-11-16): Asks are agent messages, Talk-backs are voice messages.
   if (body.includes('voice_used_up')) return `You've used all ${FREE_PLAN.voice} Talk-backs for this month, so I'll answer in writing. They come back ${back}.`;
+  if (body.includes('research_used_up')) return `You've used this week's deep research. The next one is ready ${back}.`;
+  if (body.includes('job_too_long')) return 'This job ran longer than one Ask covers, so I stopped here. Ask me to carry on and I will.';
   if (body.includes('sketches_used_up')) return `Drawings use Asks, and you've used all ${FREE_PLAN.tasks} for this month, so I can't draw this. They come back ${back}.`;
   return `You've used all ${FREE_PLAN.tasks} Asks for this month. They come back ${back}.`;
 }
@@ -57,7 +59,7 @@ export function planTrouble(status: number, body: string, resetsAt?: string | nu
  * The free plan, as the route counts it (supabase/functions/model FREE; owner, 2026-11-16): agent messages a month
  * (typed replies, sketches, 3D models, background jobs) and voice messages (replies said aloud, teach lessons).
  */
-export const FREE_PLAN = { tasks: 14, voice: 7 } as const;
+export const FREE_PLAN = { tasks: 14, voice: 7, research: 1 } as const;
 
 /** A refusal because the month's voice messages are used: the reply is given in writing instead. */
 export const isVoiceUsedUp = (err: unknown) => (err as { code?: string } | null)?.code === 'voice_used_up';
@@ -239,10 +241,12 @@ export class FreeLLMAPIService {
     sketch?: boolean;
     /** The id of what the user said (newTurn), which ties a reply and its sketch together. */
     turn?: string;
+    /** The id of the deep research run this call is part of: the route counts the run once, as the week's research. */
+    research?: string;
     signal?: AbortSignal;
     onDelta: (delta: string) => void;
   }): Promise<string> {
-    const { messages, model = FREELLMAPI_CONFIG.defaultModel, temperature, maxTokens, reasoningEffort, countsAsMessage, voice, sketch, turn, signal, onDelta } = request;
+    const { messages, model = FREELLMAPI_CONFIG.defaultModel, temperature, maxTokens, reasoningEffort, countsAsMessage, voice, sketch, turn, research, signal, onDelta } = request;
     // Turns and sketches go only to a route that has said it counts them (see routerCountsTurns).
     const byTurn = routerCountsTurns && Boolean(turn);
 
@@ -267,8 +271,8 @@ export class FreeLLMAPIService {
           'Content-Type': 'application/json',
           // A reply said aloud always goes as a voice message with its turn (every live route counts turns since 0.3.0;
           // the voice route speaks only for a turn counted as one), even before this session has heard the route say so.
-          'x-laava-kind': countsAsMessage ? (voice && turn ? 'voice' : 'message') : sketch && byTurn ? 'sketch' : 'follow',
-          ...(byTurn || (voice && turn) ? { 'x-laava-turn': turn! } : {}),
+          'x-laava-kind': research ? 'research' : countsAsMessage ? (voice && turn ? 'voice' : 'message') : sketch && byTurn ? 'sketch' : 'follow',
+          ...(research ? { 'x-laava-turn': research } : byTurn || (voice && turn) ? { 'x-laava-turn': turn! } : {}),
         },
         body: JSON.stringify({
           model: targetModel,

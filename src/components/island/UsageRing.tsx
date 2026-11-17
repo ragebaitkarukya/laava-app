@@ -33,6 +33,8 @@ export interface Usage {
   tasks: { used: number; limit: number };
   /** Voice messages: replies said aloud (missing from a count saved before 0.4.1). */
   voice?: { used: number; limit: number };
+  /** Deep research: one a week; `backAt` is when the next may start (missing from a count saved before 0.4.7). */
+  research?: { used: number; limit: number; backAt: string | null };
   resetsAt: string;
 }
 
@@ -54,13 +56,13 @@ export async function fetchUsage(): Promise<Usage | null> {
   }
 }
 
-function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
+function Meter({ label, used, limit, per = 'month' }: { label: string; used: number; limit: number; per?: 'month' | 'week' }) {
   const spent = used >= limit;
   return (
     <div>
       <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-[var(--laava-muted)]">{label}</p>
       <p className="mt-1 text-[12.5px] text-[var(--laava-muted)]">
-        <span className="text-[19px] font-bold tabular-nums text-white">{used}</span> / {limit} this month
+        <span className="text-[19px] font-bold tabular-nums text-white">{used}</span> / {limit} this {per}
       </p>
       <div className="laava-usage-bar" data-spent={spent} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used}>
         <span style={{ transform: `scaleX(${Math.min(1, used / limit)})` }} />
@@ -146,6 +148,9 @@ export const UsageRing: React.FC = () => {
                 <Meter label="Asks" used={usage.tasks.used} limit={usage.tasks.limit} />
                 <div className="my-3 h-px bg-[var(--laava-border)]" />
                 <Meter label="Talk-backs" used={usage.voice?.used ?? 0} limit={usage.voice?.limit ?? FREE_PLAN.voice} />
+                <div className="my-3 h-px bg-[var(--laava-border)]" />
+                <Meter label="Deep research" used={usage.research?.used ?? 0} limit={usage.research?.limit ?? FREE_PLAN.research} per="week" />
+                {usage.research?.backAt && <p className="mt-1.5 text-[11.5px] text-[var(--laava-muted)]">Next one in {untilReset(usage.research.backAt)}</p>}
                 <p className="mt-3 text-[11.5px] text-[var(--laava-muted)]">Starts again in {untilReset(usage.resetsAt)}</p>
               </>
             ) : (

@@ -8,7 +8,7 @@ import { withoutMarks } from '../../lib/screen-marks/marks';
 import { isDesktopShell, readScreenFacts } from '../../lib/desktop-shell';
 import { asksAboutScreen, describeScreen } from '../../lib/screen-facts';
 import { asksForScreenInk } from '../../lib/presentation-policy';
-import { claimsAction, NO_ACTION_NOTE, NOTHING_DONE } from '../../lib/agents/action-claims';
+import { asksForAction, claimsAction, NO_ACTION_NOTE, NOTHING_DONE } from '../../lib/agents/action-claims';
 import { TypingDots } from './TypingDots';
 import { focusArea, FOCUS_NOTE, useFocusArea, type Area } from '../../lib/focus-area';
 import type { ConversationMode } from '../../lib/assistant-surface';
@@ -354,7 +354,8 @@ export const LaavaCompanionChat: React.FC<LaavaCompanionChatProps> = ({
         return;
       }
       setAgentsBusy(check.because === 'unavailable');
-      unhandledAsk = check.because;
+      // Only a request to act is held and checked; a question that merely looked like a job is simply answered.
+      unhandledAsk = asksForAction(text) ? check.because : null;
     }
     const held = unhandledAsk !== null;
     const shown = (reply: string) => (unhandledAsk && claimsAction(reply) ? NOTHING_DONE[unhandledAsk] : reply);

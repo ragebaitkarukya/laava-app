@@ -6,7 +6,7 @@
  *     model was never told which window was in front.
  */
 import { describe, it, expect } from 'vitest';
-import { claimsAction, NO_ACTION_NOTE, NOTHING_DONE } from '../../src/lib/agents/action-claims.ts';
+import { asksForAction, claimsAction, NO_ACTION_NOTE, NOTHING_DONE } from '../../src/lib/agents/action-claims.ts';
 import { buildLaavaMessages } from '../../src/lib/laava-persona.ts';
 import { asksAboutScreen, describeScreen } from '../../src/lib/screen-facts.ts';
 
@@ -115,5 +115,12 @@ describe('what the model is told is on the screen', () => {
   it('sends the picture too when the question is about what is on screen', () => {
     for (const question of ['what is the title of this video?', "what's playing?", 'can you see my screen?', 'what am I watching', 'what tab is open', 'look at this error']) expect(asksAboutScreen(question), question).toBe(true);
     for (const question of ['hello', 'tell me a joke', 'why is the sky blue?']) expect(asksAboutScreen(question), question).toBe(false);
+  });
+});
+
+describe('which messages are held for a claim check', () => {
+  it('holds requests to act, and lets answers through', () => {
+    for (const m of ['close spotify', 'open Chrome', 'play apocalypse', 'delete old-notes.txt', 'send it to Riya']) expect(asksForAction(m), m).toBe(true);
+    for (const m of ['Summarise this page for me', 'what does this error mean?', 'explain this graph', 'who sings apocalypse?']) expect(asksForAction(m), m).toBe(false);
   });
 });

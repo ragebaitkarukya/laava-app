@@ -25,6 +25,15 @@ const CLAIMS: readonly RegExp[] = [
   new RegExp(`^\\W*(?:done|all done|all set|there you go|${DID}|${DOING})\\b`, 'i'),
 ];
 
+/**
+ * Whether a message asks for something to be done on the computer (open, close, play, delete...), as opposed to an
+ * answer (summarise, explain, what is this). Only a reply to such a message is checked for claims: a summary of a page
+ * naturally says things like "it was launched in 2021" (owner, 2026-11-17: "summarise this page" was refused).
+ */
+export function asksForAction(message: string): boolean {
+  return /\b(?:open|close|quit|exit|launch|start|run|play|pause|resume|skip|stop|mute|unmute|delete|remove|trash|move|copy|rename|send|email|create|make|save|install|uninstall|download|turn (?:on|off)|switch (?:on|off)|set)\b/i.test(message);
+}
+
 /** Whether a reply says, in so many words, that AskLaava did or is doing something on the computer. */
 export function claimsAction(reply: string): boolean {
   // Sentence by sentence, so "^" also catches a deed that opens a later sentence.

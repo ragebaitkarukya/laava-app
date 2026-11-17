@@ -5,9 +5,12 @@
  * things when AskLaava asks, for its research:
  *   search {query}  Google's results page (Bing's when Google asks for a check or finds nothing), read for
  *                   its results: title, address, snippet.
- *   read {url}      a web page, given a few seconds to finish if scripts build it, and its HTML handed back.
- * Each is opened in a tab of a minimized window, at most three at a time, muted, and closed as soon as it is
- * read. Only web pages: never this PC's or its local network's, never files.
+ *   read {url}      a web page's HTML: fetched quietly in the background (with the user's own Chrome session) when
+ *                   that gives the page; only a page that builds itself with scripts is opened in a tab.
+ * Research stays out of the user's way (owner, 2026-11-17: "the user can use their PC normally"): the tabs it needs
+ * open in ONE window of its own, minimized and never focused, kept while it works and closed a little after; never
+ * in the user's own windows. At most three tabs at a time, muted, each closed as soon as it is read. Only web pages:
+ * never this PC's or its local network's, never files.
  *
  * Pairing: AskLaava shows a code (Settings > Integrations > Chrome); the user types it into this extension's
  * popup once. AskLaava answers with a token, kept in chrome.storage.local, and the extension reconnects with it
@@ -33,6 +36,10 @@ const MAX_CHARS = 3 * 1024 * 1024;
 /** Said to AskLaava while connected: it keeps the connection (and this worker) alive. */
 const PING_MS = 20000;
 const RETRY_MS = 5000;
+/** A page fetched in the background is used when it carries at least this much text; a thinner one is opened in a tab. */
+const ENOUGH_TEXT = 1500;
+/** The work window is closed this long after its last tab. */
+const WINDOW_IDLE_MS = 45000;
 /** Addresses that are files, not pages: opening them in Chrome would download them. AskLaava reads those itself. */
 const FILE = /\.(?:pdf|zip|rar|7z|gz|tgz|tar|exe|msi|dmg|pkg|apk|iso|img|bin|docx?|xlsx?|pptx?|odt|ods|csv|mp3|mp4|m4a|mov|avi|mkv|wav|flac|jpe?g|png|gif|webp|svg)$/i;
 
@@ -40,8 +47,9 @@ const FILE = /\.(?:pdf|zip|rar|7z|gz|tgz|tar|exe|msi|dmg|pkg|apk|iso|img|bin|doc
 // Tabs
 // ---------------------------------------------------------------------------
 
-/** The minimized window the tabs open in (made when first needed; it closes with its last tab). */
+/** The minimized window the tabs open in: made when first needed, kept (with a blank tab) while research goes on. */
 let workWindow = null;
+let idleTimer = 0;
 /** Every tab this extension opened and has not closed yet. */
 const opened = new Set();
 let opening = Promise.resolve();
@@ -69,24 +77,29 @@ chrome.windows.onRemoved.addListener((id) => {
   if (id === workWindow) workWindow = null;
 });
 
-/** Opens `url` in a tab out of the way: in the minimized window, else (if Chrome will not make one) in the background. */
-function openTab(url) {
-  const made = opening.then(async () => {
-    if (workWindow !== null) {
-      try {
-        return (await chrome.tabs.create({ windowId: workWindow, url, active: false })).id;
-      } catch {
-        workWindow = null;
-      }
-    }
+/**
+ * The work window, made once: minimized and never focused, holding a blank tab so it does not close (and come back
+ * up) between pages. Never one of the user's own windows: if Chrome will not make it, the page is not opened.
+ */
+async function workWindowId() {
+  clearTimeout(idleTimer);
+  if (workWindow !== null) {
     try {
-      const win = await chrome.windows.create({ url, focused: false, state: 'minimized' });
-      workWindow = win.id;
-      return win.tabs[0].id;
+      const win = await chrome.windows.get(workWindow);
+      if (win.state !== 'minimized') await chrome.windows.update(workWindow, { state: 'minimized' }).catch(() => {});
+      return workWindow;
     } catch {
-      return (await chrome.tabs.create({ url, active: false })).id;
+      workWindow = null;
     }
-  });
+  }
+  const win = await chrome.windows.create({ url: 'about:blank', focused: false, state: 'minimized' });
+  workWindow = win.id;
+  return workWindow;
+}
+
+/** Opens `url` in a tab of the work window, out of the user's way. */
+function openTab(url) {
+  const made = opening.then(async () => (await chrome.tabs.create({ windowId: await workWindowId(), url, active: false })).id);
   opening = made.catch(() => {});
   return made.then(async (id) => {
     opened.add(id);
@@ -100,6 +113,13 @@ async function closeTab(id) {
   opened.delete(id);
   await chrome.tabs.remove(id).catch(() => {});
   await remember();
+  // The research may go on: the window stays a little while, then goes.
+  if (opened.size === 0 && workWindow !== null) {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (opened.size === 0 && workWindow !== null) void chrome.windows.remove(workWindow).catch(() => {});
+    }, WINDOW_IDLE_MS);
+  }
 }
 
 /** Resolves once the tab has loaded, or after `ms` whatever its state (the page is then read as it stands). */
@@ -200,9 +220,29 @@ async function search(query) {
   throw new Error(`${why}, and Bing found nothing.`);
 }
 
+/** Roughly how much readable text an HTML page carries (scripts, styles and tags left out). */
+const textIn = (html) => html.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').length;
+
+/** The page fetched in the background, with the user's own session, or null when it needs a tab (scripts, a check). */
+async function fetched(url) {
+  try {
+    const res = await fetch(url, { credentials: 'include', redirect: 'follow', signal: AbortSignal.timeout(READ_LOAD_MS), headers: { Accept: 'text/html,application/xhtml+xml' } });
+    if (!asklaavaMayRead(res.url || url)) throw new Error('The page went to an address on this computer or its network, so it was not read.');
+    if (res.status >= 400) return null;
+    if (!/html/i.test(res.headers.get('content-type') || '')) return null;
+    const html = (await res.text()).slice(0, MAX_CHARS);
+    return textIn(html) >= ENOUGH_TEXT ? { html, url: res.url || url } : null;
+  } catch (err) {
+    if (err && /this computer/.test(err.message)) throw err;
+    return null;
+  }
+}
+
 async function read(url) {
   if (!asklaavaMayRead(url)) throw new Error('Only web pages are read, never ones on this computer or its network.');
   if (FILE.test(new URL(url).pathname)) throw new Error('That is a file, not a page.');
+  const quiet = await fetched(url);
+  if (quiet) return quiet;
   return inTab(url, READ_LOAD_MS, async (tabId, landed) => {
     const page = await inPage(tabId, asklaavaPageSnapshot, [SETTLE_MS, MAX_CHARS], SETTLE_MS + SCRIPT_MS);
     if (!page || !page.html) throw new Error('The page gave nothing to read.');

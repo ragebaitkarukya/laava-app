@@ -42,4 +42,4 @@ export const NOTHING_DONE = {
 
 /** The note the chat model gets for such a turn, so it rarely needs correcting. */
 export const NO_ACTION_NOTE =
-  "No agent ran for the user's last message, so nothing was done on the computer: nothing was opened, closed, played, moved or changed. If they asked for an action, say in one plain sentence that you can't do that one yet. Never say or imply that it was done or is being done.";
+  "No agent ran for the user's last message, so nothing was done on the computer: nothing was opened, closed, played, moved or changed. Answering is still yours to do: summarising, explaining or reading what is on their screen, answering a question, writing text for them to read. Do that fully. Only if they asked you to DO something on the computer (open, close, play, move, delete, send or change something), say in one plain sentence that you can't do that one yet. Never say or imply that something was done or is being done on the computer.";

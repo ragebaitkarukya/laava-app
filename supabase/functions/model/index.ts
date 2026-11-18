@@ -55,7 +55,29 @@ const PROVIDERS: Record<string, Provider> = {
 
 /** Where each model the app asks for can be had, in the order to try: [provider, that provider's name for it]. */
 function routesFor(model: string): [string, string][] {
-  if (model.startsWith('gemini-')) return [['gemini', model]];
+  if (model.startsWith('gemini-')) {
+    // Intelligent fallback chain: if a specific Gemini model is overloaded (503) or exhausted (429),
+    // automatically fall back to another capable Gemini model rather than failing the user's turn.
+    if (model === 'gemini-3.6-flash') {
+      return [['gemini', 'gemini-3.6-flash'], ['gemini', 'gemini-3.5-flash'], ['gemini', 'gemini-3-flash-preview']];
+    }
+    if (model === 'gemini-3.5-flash') {
+      return [['gemini', 'gemini-3.5-flash'], ['gemini', 'gemini-3.6-flash'], ['gemini', 'gemini-3-flash-preview']];
+    }
+    if (model === 'gemini-3.1-flash-lite') {
+      return [['gemini', 'gemini-3.1-flash-lite'], ['gemini', 'gemini-3-flash-preview']];
+    }
+    if (model === 'gemini-3-flash-preview') {
+      return [['gemini', 'gemini-3-flash-preview'], ['gemini', 'gemini-3.1-flash-lite']];
+    }
+    if (model === 'gemini-robotics-er-2-preview') {
+      return [['gemini', 'gemini-robotics-er-2-preview'], ['gemini', 'gemini-3-flash-preview']];
+    }
+    if (model === 'gemini-2.0-flash' || model === 'gemini-1.5-flash' || model === 'gemini-2.5-flash') {
+      return [['gemini', 'gemini-3.1-flash-lite'], ['gemini', 'gemini-3-flash-preview']];
+    }
+    return [['gemini', model]];
+  }
   switch (model) {
     case 'gpt-oss-120b':
       return [['groq', 'openai/gpt-oss-120b'], ['ollama', 'gpt-oss:120b']];
@@ -67,7 +89,7 @@ function routesFor(model: string): [string, string][] {
     case 'whisper-large-v3-turbo':
       return [['groq', model]];
     case 'auto':
-      return [['gemini', 'gemini-3.1-flash-lite'], ['groq', 'openai/gpt-oss-20b'], ['openrouter', 'google/gemma-4-31b-it:free']];
+      return [['gemini', 'gemini-3.1-flash-lite'], ['gemini', 'gemini-3-flash-preview'], ['groq', 'openai/gpt-oss-20b'], ['openrouter', 'google/gemma-4-31b-it:free']];
     default:
       return [];
   }
@@ -81,10 +103,22 @@ const CORS = {
   // What this router understands (see the top): the app sends turns and sketches only to one that says 2 or more.
   'x-laava-router': '2',
 };
+
+/** Redacts any accidental API keys, tokens or credentials from error responses before returning to clients. */
+function sanitize(message: string): string {
+  if (!message) return '';
+  return message
+    .replace(/AQ\.[A-Za-z0-9_-]{20,}/g, '[REDACTED_GEMINI_KEY]')
+    .replace(/AIza[0-9A-Za-z_-]{35}/g, '[REDACTED_KEY]')
+    .replace(/sk-[A-Za-z0-9_-]{20,}/g, '[REDACTED_KEY]')
+    .replace(/gsk_[A-Za-z0-9_-]{20,}/g, '[REDACTED_KEY]');
+}
+
 const json = (status: number, body: unknown, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, ...extra, 'Content-Type': 'application/json' } });
 /** An error in the shape OpenAI clients read: { error: { message, code } }. */
-const refuse = (status: number, code: string, message: string, extra: Record<string, string> = {}) => json(status, { error: { message, code } }, extra);
+const refuse = (status: number, code: string, message: string, extra: Record<string, string> = {}) =>
+  json(status, { error: { message: sanitize(message), code } }, extra);
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
@@ -116,11 +150,12 @@ async function meter(user: string, kind: 'message' | 'task' | 'sketch' | 'voice'
 }
 
 /**
- * How many of a provider's keys one request may try: three, and more for a provider with many keys (Gemini has
- * two dozen, and a key whose daily allowance is spent refuses in a fraction of a second, so trying a few more is
- * cheap and finds one that still has some).
+ * How many of a provider's keys one request may try:
+ * Scales cleanly from small pools to 94+ keys (tries up to 35 keys).
+ * Rapid refusals (429/403/503) take milliseconds, so scanning ensures finding a healthy key with remaining quota.
  */
-const keysToTry = (count: number) => Math.min(count, Math.max(3, Math.ceil(count / 4)));
+const keysToTry = (count: number) => Math.min(count, Math.max(5, Math.min(35, Math.ceil(count * 0.4))));
+
 /** A key that has not begun to answer in this long gives way to the next (a provider under load hangs rather than refusing). */
 const FIRST_ANSWER_MS = 9000;
 /**
@@ -155,26 +190,22 @@ export function restFor(status: number | null, message: string, streak: number):
   if (status === 402) return REST_MS.unpaid;
   if (status === 401 || status === 403) return REST_MS.refused;
   if (status === 429 && /per ?day|PerDay|daily/i.test(message)) return untilPacificMidnight();
+  // Upstream temporary capacity spike: brief 15s pause before retrying this model on this key
+  if (status === 503 && /high demand|temporarily|overloaded/i.test(message)) return 15_000;
   return REST_MS.limited * Math.min(Math.max(streak, 1), 4);
 }
 
 /**
- * How requests are spread. Every request is its own run of this function, and many run at once: two people
- * asking at the same moment are simply two runs. For each request the keys of a provider are put in an order of
- * their own: from a random shuffle, each next key is the better of two, judged by how many requests it has in
- * flight right now, how fast it has been answering lately and whether it has just failed ("the power of two
- * choices": load spreads evenly without every request going to the one best key). Keys that are resting come
- * last. What a run learns (a key limited for a model, how fast each key is) lasts as long as this instance of
- * the function, which is many requests. The only state shared between users that matters is the count of what
- * each person has used, and that is one atomic step in the database (public.meter).
+ * How requests are spread. Every request is its own run of this function.
+ * With 94 Gemini keys, requests are dispersed evenly using a leveled round-robin:
+ * keys with fewer served requests, zero active connections, and low 60s RPM are preferred first.
  */
 const resting = new Map<string, number>();
 
 /**
  * A rest of a day (a key's daily allowance spent) is shared by every copy of this function through
- * public.key_rest, so a copy started fresh does not try those keys again (2026-11-15: 57 Gemini keys, a dozen of
- * them spent on a model by midday). A key is named there by a short fingerprint of it, never the key itself, so a
- * rest follows its key wherever it sits in the list.
+ * public.key_rest, so a copy started fresh does not try those keys again. A key is named there by a short
+ * fingerprint of it, never the key itself, so a rest follows its key wherever it sits in the list.
  */
 const SHARED_REST_MIN_MS = 10 * 60_000;
 const fingerprints = new Map<string, string>(); // "gemini:3" -> fingerprint
@@ -214,35 +245,55 @@ interface KeyHealth {
   ms: number;
   /** Failures in a row. */
   streak: number;
+  /** Total successful requests served (for leveled round-robin quota balancing). */
+  served: number;
+  /** Timestamps (ms) of calls started in the last 60 seconds (for 15 RPM guard). */
+  recentCalls: number[];
 }
 const health = new Map<string, KeyHealth>();
 const healthOf = (id: string): KeyHealth => {
   let h = health.get(id);
-  if (!h) health.set(id, (h = { inFlight: 0, ms: 1500, streak: 0 }));
+  if (!h) health.set(id, (h = { inFlight: 0, ms: 1500, streak: 0, served: 0, recentCalls: [] }));
   return h;
 };
-const busyness = (h: KeyHealth) => h.ms + h.inFlight * 2000 + h.streak * 4000;
 
-function shuffled<T>(items: T[]): T[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+/**
+ * Calculates a key's fitness score (lower is better/fresher):
+ * 1. Protects against Google 15 RPM: penalizes keys with 10+ calls in the last 60s.
+ * 2. Levels quota consumption: favors keys with lower total served count.
+ * 3. Balances concurrency: avoids piling onto keys with inFlight requests.
+ */
+const busyness = (h: KeyHealth, now: number): number => {
+  h.recentCalls = h.recentCalls.filter((t) => now - t < 60_000);
+  const rpm = h.recentCalls.length;
+  const rpmPenalty = rpm >= 10 ? 30_000 + rpm * 5_000 : rpm * 300;
+  const dispersal = h.served * 10;
+  return h.ms + h.inFlight * 3000 + h.streak * 5000 + rpmPenalty + dispersal;
+};
 
-/** The order to try one provider's keys in for a model (see above). */
+let globalRrCursor = 0;
+
+/** The order to try one provider's keys in for a model with fair equal dispersal across all keys. */
 function keyOrder(name: string, providerModel: string, count: number, now = Date.now()): number[] {
   const all = Array.from({ length: count }, (_, i) => i);
-  const awake = shuffled(all.filter((i) => (resting.get(`${name}:${i}:${providerModel}`) ?? 0) <= now));
-  const tired = shuffled(all.filter((i) => !awake.includes(i)));
-  const out: number[] = [];
-  while (awake.length > 1) {
-    const [a, b] = [healthOf(`${name}:${awake[0]}`), healthOf(`${name}:${awake[1]}`)];
-    out.push(awake.splice(busyness(a) <= busyness(b) ? 0 : 1, 1)[0]);
-  }
-  return [...out, ...awake, ...tired];
+  const awake = all.filter((i) => (resting.get(`${name}:${i}:${providerModel}`) ?? 0) <= now);
+  const tired = all.filter((i) => !awake.includes(i));
+
+  // Round-robin offset so evaluation starts smoothly across the entire pool
+  const offset = (globalRrCursor++) % Math.max(1, awake.length);
+  const rotated = [...awake.slice(offset), ...awake.slice(0, offset)];
+
+  // Sort awake keys by busyness (least used, lowest active RPM, lowest latency first)
+  rotated.sort((a, b) => {
+    const ha = healthOf(`${name}:${a}`);
+    const hb = healthOf(`${name}:${b}`);
+    return busyness(ha, now) - busyness(hb, now);
+  });
+
+  // Resting keys come last, sorted by soonest to awaken
+  tired.sort((a, b) => (resting.get(`${name}:${a}:${providerModel}`) ?? 0) - (resting.get(`${name}:${b}:${providerModel}`) ?? 0));
+
+  return [...rotated, ...tired];
 }
 
 interface Attempt {
@@ -253,7 +304,7 @@ interface Attempt {
 // 402 (a provider wants payment: Ollama's credit ran out, 2026-11-13) and 413 (it will not take a request this
 // long: Groq's free tier is small) say nothing about the request itself: another provider or key may take it, so
 // both move on like a refusal, rather than being the answer.
-const answered = (res: Response | null): boolean => !!res && ![401, 402, 403, 413, 429].includes(res.status) && res.status < 500;
+const answered = (res: Response | null): boolean => !!res && ![401, 402, 403, 413, 429, 503].includes(res.status) && res.status < 500;
 
 /**
  * Sends one request upstream. The keys of each provider that has the model are tried in their order; a key that
@@ -298,6 +349,7 @@ async function upstream(model: string, path: string, makeInit: (providerModel: s
       running++;
       h.inFlight++;
       const began = Date.now();
+      h.recentCalls.push(began);
       const tooSlow = setTimeout(() => control.abort(), FIRST_ANSWER_MS);
       clearTimeout(hedge);
       if (hedgeMs) hedge = setTimeout(launch, hedgeMs);
@@ -316,11 +368,12 @@ async function upstream(model: string, path: string, makeInit: (providerModel: s
           if (answered(res)) {
             h.ms = h.ms * 0.7 + (Date.now() - began) * 0.3;
             h.streak = 0;
+            h.served++;
             finish(res!);
             return;
           }
           // What the refusal says decides how long this key is left alone (its first 600 characters are enough).
-          const message = res && (res.status === 429 || res.status === 402) ? (await res.text().catch(() => '')).slice(0, 600) : '';
+          const message = res && (res.status === 429 || res.status === 402 || res.status === 503) ? (await res.text().catch(() => '')).slice(0, 600) : '';
           if (!message) await res?.body?.cancel().catch(() => {});
           if (res?.status !== 413 && res?.status !== 400) h.streak++;
           const restMs = restFor(res?.status ?? null, message, h.streak);
